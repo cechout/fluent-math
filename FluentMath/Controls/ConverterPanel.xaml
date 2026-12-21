@@ -53,28 +53,32 @@
                     Style="{ThemeResource SubtitleTextBlockStyle}"
                     Text="{x:Bind Title}" />
 
-                <!--  compact mode toggle  -->
-                <!--  (the Windows Calculator keep on top glyph)  -->
-                <Button
-                    Width="32"
-                    Height="32"
-                    Padding="0"
-                    Click="CompactButton_Click"
-                    Style="{StaticResource SubtleBarButtonStyle}">
-                    <FontIcon FontSize="16" Glyph="&#xEE49;" />
-                </Button>
+                <!--  (the header buttons stand 4 apart, a toolbar, closer than the title is to them)  -->
+                <StackPanel Orientation="Horizontal" Spacing="4">
 
-                <!--  extended mode toggle  -->
-                <!--  (flat while off, an accent button while on; the code-behind swaps the style)  -->
-                <Button
-                    x:Name="ExtendedButton"
-                    Width="32"
-                    Height="32"
-                    Padding="0"
-                    Click="ExtendedButton_Click"
-                    Style="{StaticResource SubtleBarButtonStyle}">
-                    <FontIcon FontSize="16" Glyph="&#xE8FD;" />
-                </Button>
+                    <!--  compact mode toggle  -->
+                    <!--  (the Windows Calculator keep on top glyph)  -->
+                    <Button
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        Click="CompactButton_Click"
+                        Style="{StaticResource SubtleBarButtonStyle}">
+                        <FontIcon FontSize="16" Glyph="&#xEE49;" />
+                    </Button>
+
+                    <!--  extended mode toggle  -->
+                    <!--  (flat while off, an accent button while on; the code-behind swaps the style)  -->
+                    <Button
+                        x:Name="ExtendedButton"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        Click="ExtendedButton_Click"
+                        Style="{StaticResource SubtleBarButtonStyle}">
+                        <FontIcon FontSize="16" Glyph="&#xE8FD;" />
+                    </Button>
+                </StackPanel>
             </StackPanel>
 
             <!--  planned: history flyout  -->
