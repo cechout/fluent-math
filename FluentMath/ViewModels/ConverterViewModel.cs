@@ -223,10 +223,6 @@ namespace FluentMath.ViewModels
         {
             _source.Refresh();
             ApplyUnits();
-
-            // the page lives as long as the app, so the subscriptions are never taken back
-            _numbers.Changed += SettingsChanged;
-            _precision.Changed += SettingsChanged;
         }
 
         private void UnitsChanged()
