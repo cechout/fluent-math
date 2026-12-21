@@ -241,7 +241,7 @@
                 -->
                 <controls:SettingsExpander
                     x:Name="PrecisionExpander"
-                    Description="How many digits a converted amount keeps"
+                    Description="How many decimals a converted amount keeps"
                     Header="Precision"
                     IsExpanded="False">
 
@@ -253,9 +253,9 @@
                                 SelectionChanged="ConverterComboBox_SelectionChanged" />
                         </controls:SettingsCard>
 
-                        <controls:SettingsCard Header="Unit Digits">
+                        <controls:SettingsCard Header="Unit Decimals">
                             <ComboBox
-                                x:Name="UnitDigitsComboBox"
+                                x:Name="UnitDecimalsComboBox"
                                 Width="70"
                                 SelectionChanged="ConverterComboBox_SelectionChanged" />
                         </controls:SettingsCard>

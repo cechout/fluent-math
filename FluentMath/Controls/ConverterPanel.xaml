@@ -266,11 +266,17 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!--  (the top margin clears the scroll bar the top line reaches down with)  -->
+            <!--
+                (the negative sides reach the window edge over the margin of the panel, as on the scientific page;
+                the top margin clears the scroll bar the top line reaches down with)
+            -->
             <Rectangle
                 Height="1"
-                Margin="4,4,4,2"
-                Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                Margin="-4,4,-4,2"
+                HorizontalAlignment="Stretch"
+                Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+                RadiusX="0.5"
+                RadiusY="0.5" />
 
             <ScrollViewer
                 Grid.Row="1"

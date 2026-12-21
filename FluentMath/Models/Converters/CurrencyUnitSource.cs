@@ -22,7 +22,7 @@ namespace FluentMath.Models.Converters
         public IReadOnlyList<UnitInfo> Units { get; private set; } = new List<UnitInfo>();
         public string DefaultFrom => "EUR";
         public string DefaultTo => "USD";
-        public bool RoundsToDecimals => true;
+        public bool IsMoney => true;
         public string EmptyText => "No rates available";
         public string DateText { get; private set; } = "";
         public bool CanRefresh => true;

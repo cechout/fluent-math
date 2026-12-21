@@ -184,10 +184,10 @@ namespace FluentMath.Views
             ConverterSettings settings = SettingsService.Instance.Converter;
 
             FillRange(CurrencyDecimalsComboBox, ConverterSettings.MinCurrencyDecimals, ConverterSettings.MaxCurrencyDecimals);
-            FillRange(UnitDigitsComboBox, ConverterSettings.MinUnitDigits, ConverterSettings.MaxUnitDigits);
+            FillRange(UnitDecimalsComboBox, ConverterSettings.MinUnitDecimals, ConverterSettings.MaxUnitDecimals);
 
             CurrencyDecimalsComboBox.SelectedIndex = settings.CurrencyDecimals - ConverterSettings.MinCurrencyDecimals;
-            UnitDigitsComboBox.SelectedIndex = settings.UnitDigits - ConverterSettings.MinUnitDigits;
+            UnitDecimalsComboBox.SelectedIndex = settings.UnitDecimals - ConverterSettings.MinUnitDecimals;
         }
 
         private static void FillRange(ComboBox comboBox, int min, int max)
@@ -203,7 +203,7 @@ namespace FluentMath.Views
             ConverterSettings settings = SettingsService.Instance.Converter;
 
             settings.CurrencyDecimals = CurrencyDecimalsComboBox.SelectedIndex + ConverterSettings.MinCurrencyDecimals;
-            settings.UnitDigits = UnitDigitsComboBox.SelectedIndex + ConverterSettings.MinUnitDigits;
+            settings.UnitDecimals = UnitDecimalsComboBox.SelectedIndex + ConverterSettings.MinUnitDecimals;
         }
 
 

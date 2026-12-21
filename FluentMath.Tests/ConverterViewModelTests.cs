@@ -241,7 +241,7 @@ namespace FluentMath.Tests
         public void ASettingsChangeRedrawsWithoutTouchingTheInput()
         {
             var numbers = new CalculatorSettings { DecimalMark = DecimalMark.Dot };
-            var precision = new ConverterSettings { UnitDigits = 10 };
+            var precision = new ConverterSettings { UnitDecimals = 4 };
             ConverterViewModel viewModel = ViewModel(numbers: numbers, precision: precision);
             viewModel.BottomUnit = Unit(viewModel, "c");
             Type(viewModel, "1234.5");
@@ -253,10 +253,10 @@ namespace FluentMath.Tests
             Assert.Equal("1 234,5", viewModel.TopText);
             Assert.Equal("12,345", viewModel.BottomText);
 
-            precision.UnitDigits = 6;
+            precision.UnitDecimals = 2;
             Type(viewModel, "67");
 
-            Assert.Equal("12,3457", viewModel.BottomText);
+            Assert.Equal("12,35", viewModel.BottomText);
         }
 
         [Fact]

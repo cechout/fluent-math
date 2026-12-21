@@ -335,7 +335,7 @@ namespace FluentMath.ViewModels
             {
                 string plain = "0";
                 if (amount is double a && _source.Convert(TopUnit.Id, row.Unit.Id, a) is double converted)
-                    plain = UnitFormat.Amount(converted, _source.RoundsToDecimals, _precision);
+                    plain = UnitFormat.Amount(converted, _source.IsMoney, _precision);
 
                 row.Update(plain, UnitFormat.Display(plain, _numbers));
             }
@@ -357,7 +357,7 @@ namespace FluentMath.ViewModels
             if (from != null && to != null && amount is double a
                 && _source.Convert(from.Id, to.Id, a) is double converted)
             {
-                _result = UnitFormat.Amount(converted, _source.RoundsToDecimals, _precision);
+                _result = UnitFormat.Amount(converted, _source.IsMoney, _precision);
             }
 
             string input = UnitFormat.Display(_input, _numbers);
@@ -378,7 +378,7 @@ namespace FluentMath.ViewModels
 
             double? rate = _source.Convert(TopUnit.Id, BottomUnit.Id, 1);
             RateText = rate is double r
-                ? $"1 {TopUnit.Symbol} = {UnitFormat.Display(UnitFormat.Rate(r, _source.RoundsToDecimals, _precision), _numbers)} {BottomUnit.Symbol}"
+                ? $"1 {TopUnit.Symbol} = {UnitFormat.Display(UnitFormat.Rate(r, _source.IsMoney, _precision), _numbers)} {BottomUnit.Symbol}"
                 : "";
         }
 

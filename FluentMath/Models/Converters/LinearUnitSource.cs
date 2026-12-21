@@ -18,7 +18,7 @@ namespace FluentMath.Models.Converters
         public IReadOnlyList<UnitInfo> Units { get; }
         public string DefaultFrom { get; }
         public string DefaultTo { get; }
-        public bool RoundsToDecimals => false;
+        public bool IsMoney => false;
         public string EmptyText => "";
         public string DateText => "";
         public bool CanRefresh => false;
