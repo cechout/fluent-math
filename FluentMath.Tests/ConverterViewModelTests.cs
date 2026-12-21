@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using FluentMath.Models;
 using FluentMath.Models.Converters;
 using FluentMath.Persistence.Services;
@@ -283,6 +284,97 @@ namespace FluentMath.Tests
 
             Assert.Equal("No rates available", viewModel.RateText);
             Assert.Equal("0", viewModel.BottomText);
+        }
+
+
+        // === extended mode ===
+
+        private static string Row(ConverterViewModel viewModel, string id)
+        {
+            foreach (UnitValue row in viewModel.ExtendedValues)
+                if (row.Unit.Id == id) return row.Text;
+
+            throw new ArgumentException(id);
+        }
+
+        [Fact]
+        public void ExtendedListsEveryUnitButTheTopOne()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            Assert.Empty(viewModel.ExtendedValues);
+
+            viewModel.IsExtended = true;
+            Type(viewModel, "5");
+
+            Assert.Equal(new[] { "b", "c" }, viewModel.ExtendedValues.Select(v => v.Unit.Id));
+            Assert.Equal("0.5 b", Row(viewModel, "b"));
+            Assert.Equal("0.05 c", Row(viewModel, "c"));
+
+            viewModel.IsExtended = false;
+            Assert.Empty(viewModel.ExtendedValues);
+        }
+
+        [Fact]
+        public void ExtendedHandsTheInputToTheTopLine()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            viewModel.ActivateLine(top: false);
+            Type(viewModel, "3");
+
+            viewModel.IsExtended = true;
+
+            Assert.True(viewModel.IsTopActive);
+            Assert.Equal("30", viewModel.TopText);
+            Assert.Equal("0.3 c", Row(viewModel, "c"));
+
+            Type(viewModel, "4");
+            Assert.Equal("4", viewModel.TopText);
+        }
+
+        [Fact]
+        public void APickMovesItsUnitAndValueUp()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            viewModel.IsExtended = true;
+            Type(viewModel, "500");
+
+            viewModel.PickExtended(viewModel.ExtendedValues.First(v => v.Unit.Id == "c"));
+
+            Assert.Equal("c", viewModel.TopUnit!.Id);
+            Assert.Equal("b", viewModel.BottomUnit!.Id);
+            Assert.Equal("5", viewModel.TopText);
+            Assert.Equal("500 a", Row(viewModel, "a"));
+            Assert.Equal("50 b", Row(viewModel, "b"));
+
+            Type(viewModel, "2");
+            Assert.Equal("2", viewModel.TopText);
+            Assert.Equal("200 a", Row(viewModel, "a"));
+        }
+
+        [Fact]
+        public void APickOfTheBottomUnitSwapsThePair()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            viewModel.IsExtended = true;
+            Type(viewModel, "20");
+
+            viewModel.PickExtended(viewModel.ExtendedValues.First(v => v.Unit.Id == "b"));
+
+            Assert.Equal("b", viewModel.TopUnit!.Id);
+            Assert.Equal("a", viewModel.BottomUnit!.Id);
+            Assert.Equal("2", viewModel.TopText);
+
+            viewModel.IsExtended = false;
+            Assert.Equal("20", viewModel.BottomText);
+        }
+
+        [Fact]
+        public void ExtendedFooterSaysWhenThereAreNoRates()
+        {
+            var rates = new RateTable { Rates = { ["EUR"] = 1, ["USD"] = 1.08427 } };
+
+            Assert.Equal("No rates available", ViewModel(new CurrencyUnitSource(() => null)).ExtendedEmptyText);
+            Assert.Equal("", ViewModel(new CurrencyUnitSource(() => rates)).ExtendedEmptyText);
         }
     }
 }

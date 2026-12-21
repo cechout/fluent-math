@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
@@ -19,6 +20,8 @@ namespace FluentMath.ViewModels
     // the other one is recomputed
     // the lines are kept as plain text with a dot and only dressed with the decimal mark and the grouping
     // on the way out, so a settings change redraws them without touching the input
+    //
+    // the extended mode swaps the bottom line for a list of every other unit, all converted from the top
     public class ConverterViewModel : INotifyPropertyChanged
     {
         // === fields ===
@@ -112,6 +115,28 @@ namespace FluentMath.ViewModels
 
         public bool CanRefresh => _source.CanRefresh;
 
+        // every unit but the top one, converted from the top line; filled only while extended
+        public ObservableCollection<UnitValue> ExtendedValues { get; } = new ObservableCollection<UnitValue>();
+
+        // the top line takes the input while it is on; (not persisted, the panel switches it off on leaving)
+        private bool _isExtended;
+        public bool IsExtended
+        {
+            get => _isExtended;
+            set
+            {
+                if (_isExtended == value) return;
+                _isExtended = value;
+                if (value) ActivateLine(top: true);
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(ExtendedEmptyText));
+                Convert();
+            }
+        }
+
+        // the footer of the list, right of the date, while there is nothing to list
+        public string ExtendedEmptyText => Units.Count == 0 ? _source.EmptyText : "";
+
         // the label of the decimal key
         public string DecimalMarkLabel => _numbers.DecimalMarkText;
 
@@ -158,6 +183,7 @@ namespace FluentMath.ViewModels
             {
                 Units = _source.Units.ToList();
                 OnPropertyChanged(nameof(Units));
+                OnPropertyChanged(nameof(ExtendedEmptyText));
             }
 
             UnitPair? saved = PageStateService.Instance.GetConverterPair(_source.Key);
@@ -239,6 +265,52 @@ namespace FluentMath.ViewModels
         }
 
 
+        // === extended mode ===
+
+        // the picked unit and its value move up into the top line, the top unit drops into the list;
+        // a pick of the bottom unit swaps the pair, so the two line view never shows one unit twice
+        public void PickExtended(UnitValue picked)
+        {
+            if (!IsExtended || TopUnit == null || picked.Unit == TopUnit) return;
+
+            _input = picked.Plain;
+            _replaceOnNextKey = true;
+
+            UnitInfo previousTop = TopUnit;
+            if (picked.Unit == BottomUnit) _bottomUnit = previousTop;
+            _topUnit = picked.Unit;
+            OnPropertyChanged(nameof(TopUnit));
+            OnPropertyChanged(nameof(BottomUnit));
+            UnitsChanged();
+        }
+
+        // the rows are kept while the top unit stays, so a key press only rewrites their values
+        private void UpdateExtendedValues(double? amount)
+        {
+            if (!IsExtended || TopUnit == null)
+            {
+                ExtendedValues.Clear();
+                return;
+            }
+
+            var units = Units.Where(u => u != TopUnit).ToList();
+            if (!units.SequenceEqual(ExtendedValues.Select(v => v.Unit)))
+            {
+                ExtendedValues.Clear();
+                foreach (UnitInfo unit in units) ExtendedValues.Add(new UnitValue(unit));
+            }
+
+            foreach (UnitValue row in ExtendedValues)
+            {
+                string plain = "0";
+                if (amount is double a && _source.Convert(TopUnit.Id, row.Unit.Id, a) is double converted)
+                    plain = UnitFormat.Amount(converted, _source.RoundsToDecimals, _precision);
+
+                row.Update(plain, $"{UnitFormat.Display(plain, _numbers)} {row.Unit.Symbol}");
+            }
+        }
+
+
         // === conversion ===
 
         // parsed invariant; the keypad always types a dot
@@ -247,10 +319,12 @@ namespace FluentMath.ViewModels
             UnitInfo? from = IsTopActive ? TopUnit : BottomUnit;
             UnitInfo? to = IsTopActive ? BottomUnit : TopUnit;
 
+            double? amount = double.TryParse(_input, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+                ? parsed : null;
+
             _result = "0";
-            if (from != null && to != null
-                && double.TryParse(_input, NumberStyles.Float, CultureInfo.InvariantCulture, out double amount)
-                && _source.Convert(from.Id, to.Id, amount) is double converted)
+            if (from != null && to != null && amount is double a
+                && _source.Convert(from.Id, to.Id, a) is double converted)
             {
                 _result = UnitFormat.Amount(converted, _source.RoundsToDecimals, _precision);
             }
@@ -259,6 +333,8 @@ namespace FluentMath.ViewModels
             string result = UnitFormat.Display(_result, _numbers);
             TopText = IsTopActive ? input : result;
             BottomText = IsTopActive ? result : input;
+
+            UpdateExtendedValues(amount);
         }
 
         private void UpdateRateText()
@@ -291,5 +367,29 @@ namespace FluentMath.ViewModels
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
+    }
+
+    // one row of the extended list:
+    // the value as plain text with a dot, which moves up into the top line on a pick, and as shown
+    public class UnitValue : INotifyPropertyChanged
+    {
+        public UnitInfo Unit { get; }
+        public string Plain { get; private set; } = "0";
+        public string Text { get; private set; } = "";
+
+        public UnitValue(UnitInfo unit)
+        {
+            Unit = unit;
+        }
+
+        public void Update(string plain, string text)
+        {
+            Plain = plain;
+            if (Text == text) return;
+            Text = text;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 }

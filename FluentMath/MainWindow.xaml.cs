@@ -64,6 +64,7 @@ namespace FluentMath
         private const double CompactReturnKeyOverhang = 2; // how far the return key reaches past the top edge
 
         private readonly WindowManager _windowManager;
+        private double? _pageMinHeight; // in px; a page that needs more than FullMinHeight, see SetPageMinHeight
 
         // the full window bounds for the way back; (the dragged compact size per page is in PageStateService)
         private bool _isCompact;
@@ -232,13 +233,34 @@ namespace FluentMath
             presenter.IsMaximizable = true;
 
             _windowManager.MinWidth = FullMinWidth;
-            _windowManager.MinHeight = FullMinHeight;
+            _windowManager.MinHeight = Math.Max(FullMinHeight, _pageMinHeight ?? 0);
 
             AppWindow.MoveAndResize(_fullBounds);
             if (_fullWasMaximized) presenter.Maximize();
 
             _isCompact = false;
             ShowCompactChrome(false);
+        }
+
+        // a page raises the floor of the full window, e.g. a converter showing every unit; (null = the default)
+        // a window below the new floor grows down to it, and up instead where the screen ends
+        public void SetPageMinHeight(double? height)
+        {
+            _pageMinHeight = height;
+            if (_isCompact) return;
+
+            double minHeight = Math.Max(FullMinHeight, height ?? 0);
+            _windowManager.MinHeight = minHeight;
+
+            if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized }) return;
+
+            double scale = this.GetDpiForWindow() / 96.0;
+            int minPixels = (int)Math.Ceiling(minHeight * scale);
+            if (AppWindow.Size.Height >= minPixels) return;
+
+            RectInt32 work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+            int y = Math.Max(work.Y, Math.Min(AppWindow.Position.Y, work.Y + work.Height - minPixels));
+            AppWindow.MoveAndResize(new RectInt32(AppWindow.Position.X, y, AppWindow.Size.Width, minPixels));
         }
 
         // top right of the work area of the current screen, on every way in; the gap is measured to the
