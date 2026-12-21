@@ -13,6 +13,7 @@
     <Grid
         x:Name="RootGrid"
         Margin="4"
+        SizeChanged="RootGrid_SizeChanged"
         ColumnSpacing="2.5"
         RowSpacing="2.5">
         <Grid.RowDefinitions>
@@ -252,6 +253,7 @@
         <!--
             every unit but the top one, in place of the bottom picker, the bottom line and the rate line;
             a click moves its unit and value up into the top line
+            only as high as its rows, up to a share of the page; what it leaves goes to the top line and the pad
             as many columns as the widest item of each lets fit, filled row by row, set against the right edge
             a divider under the top line; the footer only holds the empty text while there are no rates
         -->
@@ -259,6 +261,7 @@
             Grid.Row="3"
             Grid.RowSpan="3"
             Grid.Column="0"
+            x:Name="ExtendedList"
             Grid.ColumnSpan="3"
             Visibility="{x:Bind ViewModel.IsExtended, Mode=OneWay}">
             <Grid.RowDefinitions>

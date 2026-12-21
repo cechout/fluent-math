@@ -1,3 +1,4 @@
+using System;
 using FluentMath.ViewModels;
 using FluentMath.Views;
 using Microsoft.UI.Text;
@@ -34,7 +35,7 @@ namespace FluentMath.Controls
 
         // --- extended mode ---
         private const double ExtendedMinHeight = 580; // in px, the full window while the list is shown
-        private const double ExtendedListWeight = 4; // the star share of the list; (an amount line is 1, the pad 4)
+        private const double ExtendedListWeight = 4; // the most of the star space the list takes, against the top line and the pad
 
         // --- key labels ---
         // key font drops to smaller size once the number pad is shorter than this
@@ -125,8 +126,26 @@ namespace FluentMath.Controls
         {
             bool on = ViewModel.IsExtended;
             ExtendedButton.Style = (Style)Application.Current.Resources[on ? "AccentButtonStyle" : "SubtleBarButtonStyle"];
-            AmountRow2.Height = new GridLength(on ? ExtendedListWeight : 1, GridUnitType.Star);
+            AmountRow2.Height = on ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+            LimitExtendedList();
             MainWindow.Instance.SetPageMinHeight(this, on ? ExtendedMinHeight : null);
+        }
+
+        // the list row is Auto, so a short list hands its room to the top line and the pad; a long one stops at
+        // the share it would have as a star row of ExtendedListWeight, and scrolls
+        // (the bottom picker and the rate line are collapsed, so the fixed rows are the header and the top picker)
+        private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            LimitExtendedList();
+        }
+
+        private void LimitExtendedList()
+        {
+            double stars = AmountRow1.Height.Value + ExtendedListWeight + PadRow.Height.Value;
+            double fixedRows = RootGrid.RowDefinitions[0].ActualHeight + PickerRow1.ActualHeight
+                + ((RootGrid.RowDefinitions.Count - 1) * RootGrid.RowSpacing);
+
+            ExtendedList.MaxHeight = Math.Max(0, (RootGrid.ActualHeight - fixedRows) * ExtendedListWeight / stars);
         }
 
         private Visibility ShownUnless(bool hidden)
