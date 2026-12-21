@@ -292,7 +292,7 @@ namespace FluentMath.Tests
         private static string Row(ConverterViewModel viewModel, string id)
         {
             foreach (UnitValue row in viewModel.ExtendedValues)
-                if (row.Unit.Id == id) return row.Text;
+                if (row.Unit.Id == id) return $"{row.Value} {row.Unit.Symbol}";
 
             throw new ArgumentException(id);
         }

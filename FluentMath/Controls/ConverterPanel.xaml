@@ -64,25 +64,16 @@
             </StackPanel>
 
             <!--  extended mode toggle  -->
-            <!--  (the list glyph, in the accent color while the mode is on)  -->
+            <!--  (flat while off, an accent button while on; the code-behind swaps the style)  -->
             <Button
+                x:Name="ExtendedButton"
                 Width="32"
                 Height="32"
                 Padding="0"
                 HorizontalAlignment="Right"
                 Click="ExtendedButton_Click"
                 Style="{StaticResource SubtleBarButtonStyle}">
-                <Grid>
-                    <FontIcon
-                        FontSize="16"
-                        Glyph="&#xE8FD;"
-                        Visibility="{x:Bind ShownUnless(ViewModel.IsExtended), Mode=OneWay}" />
-                    <FontIcon
-                        FontSize="16"
-                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                        Glyph="&#xE8FD;"
-                        Visibility="{x:Bind ViewModel.IsExtended, Mode=OneWay}" />
-                </Grid>
+                <FontIcon FontSize="16" Glyph="&#xE8FD;" />
             </Button>
 
             <!--  planned: history flyout  -->
@@ -261,6 +252,7 @@
         <!--
             every unit but the top one, in place of the bottom picker, the bottom line and the rate line;
             a click moves its unit and value up into the top line
+            as many columns as fit at the minimum item width, filled row by row
             the footer holds the date of the rates, and the empty text while there are none
         -->
         <Grid
@@ -274,31 +266,44 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <ListView
-                IsItemClickEnabled="True"
-                ItemClick="ExtendedList_ItemClick"
-                ItemsSource="{x:Bind ViewModel.ExtendedValues}"
-                SelectionMode="None">
-                <ListView.ItemContainerStyle>
-                    <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
-                        <Setter Property="MinHeight" Value="28" />
-                        <Setter Property="Height" Value="28" />
-                        <Setter Property="Padding" Value="7,0,7,0" />
-                        <Setter Property="Margin" Value="0" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="vm:UnitValue">
-                        <TextBlock
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Style="{ThemeResource BodyTextBlockStyle}"
-                            Text="{x:Bind Text, Mode=OneWay}"
-                            TextWrapping="NoWrap" />
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            ItemsStretch="Fill"
+                            MinColumnSpacing="2.5"
+                            MinItemHeight="28"
+                            MinItemWidth="200"
+                            MinRowSpacing="0" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:UnitValue">
+                            <!--  the value in the primary text color, the unit after it in the secondary one  -->
+                            <Button
+                                Padding="7,0,7,0"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                HorizontalContentAlignment="Right"
+                                Click="ExtendedRow_Click"
+                                Style="{StaticResource SubtleBarButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Style="{ThemeResource BodyTextBlockStyle}"
+                                        Text="{x:Bind Value, Mode=OneWay}"
+                                        TextWrapping="NoWrap" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{ThemeResource BodyTextBlockStyle}"
+                                        Text="{x:Bind Unit.Symbol}"
+                                        TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
 
             <Grid
                 Grid.Row="1"

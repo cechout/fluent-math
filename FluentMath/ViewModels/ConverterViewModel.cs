@@ -306,7 +306,7 @@ namespace FluentMath.ViewModels
                 if (amount is double a && _source.Convert(TopUnit.Id, row.Unit.Id, a) is double converted)
                     plain = UnitFormat.Amount(converted, _source.RoundsToDecimals, _precision);
 
-                row.Update(plain, $"{UnitFormat.Display(plain, _numbers)} {row.Unit.Symbol}");
+                row.Update(plain, UnitFormat.Display(plain, _numbers));
             }
         }
 
@@ -375,19 +375,19 @@ namespace FluentMath.ViewModels
     {
         public UnitInfo Unit { get; }
         public string Plain { get; private set; } = "0";
-        public string Text { get; private set; } = "";
+        public string Value { get; private set; } = "";
 
         public UnitValue(UnitInfo unit)
         {
             Unit = unit;
         }
 
-        public void Update(string plain, string text)
+        public void Update(string plain, string value)
         {
             Plain = plain;
-            if (Text == text) return;
-            Text = text;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Text)));
+            if (Value == value) return;
+            Value = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;

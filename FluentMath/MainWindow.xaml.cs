@@ -65,6 +65,7 @@ namespace FluentMath
 
         private readonly WindowManager _windowManager;
         private double? _pageMinHeight; // in px; a page that needs more than FullMinHeight, see SetPageMinHeight
+        private bool _isClosed; // the pages unload after Closed, when the window manager has nothing left to size
 
         // the full window bounds for the way back; (the dragged compact size per page is in PageStateService)
         private bool _isCompact;
@@ -247,7 +248,7 @@ namespace FluentMath
         public void SetPageMinHeight(double? height)
         {
             _pageMinHeight = height;
-            if (_isCompact) return;
+            if (_isCompact || _isClosed) return;
 
             double minHeight = Math.Max(FullMinHeight, height ?? 0);
             _windowManager.MinHeight = minHeight;
@@ -506,6 +507,7 @@ namespace FluentMath
         // its size here, since otherwise only the way back to full does
         private void MainWindow_Closed(object sender, WindowEventArgs args)
         {
+            _isClosed = true;
             if (_isCompact) SaveCompactSize();
 
             PersistenceService.Instance.FlushAll();

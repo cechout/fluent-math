@@ -118,9 +118,9 @@ namespace FluentMath.Controls
             SetExtended(!ViewModel.IsExtended);
         }
 
-        private void ExtendedList_ItemClick(object sender, ItemClickEventArgs e)
+        private void ExtendedRow_Click(object sender, RoutedEventArgs e)
         {
-            if (e.ClickedItem is UnitValue picked) ViewModel.PickExtended(picked);
+            if (sender is FrameworkElement { DataContext: UnitValue picked }) ViewModel.PickExtended(picked);
         }
 
         // the list takes the row of the bottom line and the window a higher floor while it is shown
@@ -129,6 +129,7 @@ namespace FluentMath.Controls
             if (ViewModel.IsExtended == on) return;
 
             ViewModel.IsExtended = on;
+            ExtendedButton.Style = (Style)Application.Current.Resources[on ? "AccentButtonStyle" : "SubtleBarButtonStyle"];
             AmountRow2.Height = new GridLength(on ? ExtendedListWeight : 1, GridUnitType.Star);
             MainWindow.Instance.SetPageMinHeight(on ? ExtendedMinHeight : null);
         }
