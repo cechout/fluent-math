@@ -99,6 +99,7 @@ namespace FluentMath.Tests
             };
             saved.ConverterPairs["Currency"] = new UnitPair { From = "CHF", To = "JPY" };
             saved.CompactSizes["ScientificPage"] = new CompactSize { Width = 350, Height = 530 };
+            saved.ExtendedConverters.Add("Length");
 
             var writer = new PersistenceService(_folder);
             writer.SavePageStateDebounced(saved);
@@ -111,6 +112,7 @@ namespace FluentMath.Tests
             Assert.Equal("JPY", loaded.ConverterPairs["Currency"].To);
             Assert.Equal(350, loaded.CompactSizes["ScientificPage"].Width);
             Assert.Equal(530, loaded.CompactSizes["ScientificPage"].Height);
+            Assert.Equal(new[] { "Length" }, loaded.ExtendedConverters);
         }
 
         [Fact]

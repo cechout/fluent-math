@@ -55,16 +55,17 @@ namespace FluentMath.Controls
         }
 
 
-        // also raised when a cached page is back in the tree
+        // also raised when a cached page is back in the tree, which brings its window floor back with it
         private void ConverterPanel_Loaded(object sender, RoutedEventArgs e)
         {
             PadEntrance.Play(Pad);
+            ApplyExtended();
         }
 
-        // every navigation back is the two line view, and the next page gets the normal window floor
+        // the mode stays, the next page gets the normal window floor
         private void ConverterPanel_Unloaded(object sender, RoutedEventArgs e)
         {
-            SetExtended(false);
+            MainWindow.Instance.SetPageMinHeight(this, null);
         }
 
 
@@ -115,23 +116,17 @@ namespace FluentMath.Controls
 
         private void ExtendedButton_Click(object sender, RoutedEventArgs e)
         {
-            SetExtended(!ViewModel.IsExtended);
-        }
-
-        private void ExtendedRow_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is FrameworkElement { DataContext: UnitValue picked }) ViewModel.PickExtended(picked);
+            ViewModel.WantsExtended = !ViewModel.WantsExtended;
+            ApplyExtended();
         }
 
         // the list takes the row of the bottom line and the window a higher floor while it is shown
-        private void SetExtended(bool on)
+        private void ApplyExtended()
         {
-            if (ViewModel.IsExtended == on) return;
-
-            ViewModel.IsExtended = on;
+            bool on = ViewModel.IsExtended;
             ExtendedButton.Style = (Style)Application.Current.Resources[on ? "AccentButtonStyle" : "SubtleBarButtonStyle"];
             AmountRow2.Height = new GridLength(on ? ExtendedListWeight : 1, GridUnitType.Star);
-            MainWindow.Instance.SetPageMinHeight(on ? ExtendedMinHeight : null);
+            MainWindow.Instance.SetPageMinHeight(this, on ? ExtendedMinHeight : null);
         }
 
         private Visibility ShownUnless(bool hidden)
@@ -139,9 +134,9 @@ namespace FluentMath.Controls
             return hidden ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        private Visibility ShownIfAny(string first, string second)
+        private Visibility ShownIfText(string text)
         {
-            return first.Length > 0 || second.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            return text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
 
@@ -151,7 +146,8 @@ namespace FluentMath.Controls
         // (the two line view first, laid out at once, so the compact floor counts the bottom picker and the rate line)
         private void CompactButton_Click(object sender, RoutedEventArgs e)
         {
-            SetExtended(false);
+            ViewModel.HoldBackExtended(true);
+            ApplyExtended();
             UpdateLayout();
             MainWindow.Instance.EnterCompactMode();
         }
@@ -163,8 +159,11 @@ namespace FluentMath.Controls
             PickerRow1.ActualHeight + PickerRow2.ActualHeight + RateRow.ActualHeight
             + (2 * CompactAmountFloor) + CompactPadFloor + (6 * RootGrid.RowSpacing) + 8);
 
+        // the extended mode waits out compact mode and comes back with the full window
         public void SetCompactLayout(bool compact)
         {
+            ViewModel.HoldBackExtended(compact);
+            ApplyExtended();
             Header.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             AmountRow1.MinHeight = compact ? CompactAmountFloor : AmountFloor;
             AmountRow2.MinHeight = compact ? CompactAmountFloor : AmountFloor;

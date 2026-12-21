@@ -61,20 +61,19 @@
                     Style="{StaticResource SubtleBarButtonStyle}">
                     <FontIcon FontSize="16" Glyph="&#xEE49;" />
                 </Button>
-            </StackPanel>
 
-            <!--  extended mode toggle  -->
-            <!--  (flat while off, an accent button while on; the code-behind swaps the style)  -->
-            <Button
-                x:Name="ExtendedButton"
-                Width="32"
-                Height="32"
-                Padding="0"
-                HorizontalAlignment="Right"
-                Click="ExtendedButton_Click"
-                Style="{StaticResource SubtleBarButtonStyle}">
-                <FontIcon FontSize="16" Glyph="&#xE8FD;" />
-            </Button>
+                <!--  extended mode toggle  -->
+                <!--  (flat while off, an accent button while on; the code-behind swaps the style)  -->
+                <Button
+                    x:Name="ExtendedButton"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    Click="ExtendedButton_Click"
+                    Style="{StaticResource SubtleBarButtonStyle}">
+                    <FontIcon FontSize="16" Glyph="&#xE8FD;" />
+                </Button>
+            </StackPanel>
 
             <!--  planned: history flyout  -->
             <!--<Button
@@ -253,7 +252,7 @@
             every unit but the top one, in place of the bottom picker, the bottom line and the rate line;
             a click moves its unit and value up into the top line
             as many columns as fit at the minimum item width, filled row by row
-            the footer holds the date of the rates, and the empty text while there are none
+            a divider under the top line; the footer only holds the empty text while there are no rates
         -->
         <Grid
             Grid.Row="3"
@@ -262,11 +261,21 @@
             Grid.ColumnSpan="3"
             Visibility="{x:Bind ViewModel.IsExtended, Mode=OneWay}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <!--  (the top margin clears the scroll bar the top line reaches down with)  -->
+            <Rectangle
+                Height="1"
+                Margin="4,4,4,2"
+                Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+            <ScrollViewer
+                Grid.Row="1"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout
@@ -284,7 +293,7 @@
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
                                 HorizontalContentAlignment="Right"
-                                Click="ExtendedRow_Click"
+                                Command="{x:Bind PickCommand}"
                                 Style="{StaticResource SubtleBarButtonStyle}">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock
@@ -306,17 +315,9 @@
             </ScrollViewer>
 
             <Grid
-                Grid.Row="1"
+                Grid.Row="2"
                 Height="26"
-                Visibility="{x:Bind ShownIfAny(ViewModel.DateText, ViewModel.ExtendedEmptyText), Mode=OneWay}">
-                <TextBlock
-                    Margin="7,0,0,0"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Style="{ThemeResource CaptionTextBlockStyle}"
-                    Text="{x:Bind ViewModel.DateText, Mode=OneWay}" />
-
+                Visibility="{x:Bind ShownIfText(ViewModel.ExtendedEmptyText), Mode=OneWay}">
                 <TextBlock
                     Margin="0,0,7,0"
                     HorizontalAlignment="Right"

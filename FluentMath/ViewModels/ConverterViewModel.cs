@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -118,19 +119,38 @@ namespace FluentMath.ViewModels
         // every unit but the top one, converted from the top line; filled only while extended
         public ObservableCollection<UnitValue> ExtendedValues { get; } = new ObservableCollection<UnitValue>();
 
-        // the top line takes the input while it is on; (not persisted, the panel switches it off on leaving)
+        // the mode as it was left, saved per converter; shown unless the panel holds it back (compact mode)
+        private bool _wantsExtended;
+        private bool _holdBackExtended;
+
+        public bool WantsExtended
+        {
+            get => _wantsExtended;
+            set
+            {
+                if (_wantsExtended == value) return;
+                _wantsExtended = value;
+                PageStateService.Instance.SetConverterExtended(_source.Key, value);
+                OnPropertyChanged();
+                UpdateExtended();
+            }
+        }
+
+        public void HoldBackExtended(bool holdBack)
+        {
+            _holdBackExtended = holdBack;
+            UpdateExtended();
+        }
+
+        // the list is shown; the top line takes the input while it is
         private bool _isExtended;
         public bool IsExtended
         {
             get => _isExtended;
-            set
+            private set
             {
-                if (_isExtended == value) return;
                 _isExtended = value;
-                if (value) ActivateLine(top: true);
                 OnPropertyChanged();
-                OnPropertyChanged(nameof(ExtendedEmptyText));
-                Convert();
             }
         }
 
@@ -164,6 +184,7 @@ namespace FluentMath.ViewModels
             RefreshCommand = new RelayCommand<string>(_ => Refresh());
 
             ApplyUnits();
+            WantsExtended = PageStateService.Instance.IsConverterExtended(_source.Key);
 
             // the page lives as long as the app, so the subscriptions are never taken back
             _numbers.Changed += SettingsChanged;
@@ -267,6 +288,16 @@ namespace FluentMath.ViewModels
 
         // === extended mode ===
 
+        private void UpdateExtended()
+        {
+            bool shown = _wantsExtended && !_holdBackExtended;
+            if (shown == IsExtended) return;
+
+            IsExtended = shown;
+            if (shown) ActivateLine(top: true);
+            Convert();
+        }
+
         // the picked unit and its value move up into the top line, the top unit drops into the list;
         // a pick of the bottom unit swaps the pair, so the two line view never shows one unit twice
         public void PickExtended(UnitValue picked)
@@ -297,7 +328,7 @@ namespace FluentMath.ViewModels
             if (!units.SequenceEqual(ExtendedValues.Select(v => v.Unit)))
             {
                 ExtendedValues.Clear();
-                foreach (UnitInfo unit in units) ExtendedValues.Add(new UnitValue(unit));
+                foreach (UnitInfo unit in units) ExtendedValues.Add(new UnitValue(unit, PickExtended));
             }
 
             foreach (UnitValue row in ExtendedValues)
@@ -377,9 +408,13 @@ namespace FluentMath.ViewModels
         public string Plain { get; private set; } = "0";
         public string Value { get; private set; } = "";
 
-        public UnitValue(UnitInfo unit)
+        // a click on the row
+        public ICommand PickCommand { get; }
+
+        public UnitValue(UnitInfo unit, Action<UnitValue> pick)
         {
             Unit = unit;
+            PickCommand = new RelayCommand<object>(_ => pick(this));
         }
 
         public void Update(string plain, string value)

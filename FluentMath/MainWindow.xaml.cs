@@ -65,6 +65,7 @@ namespace FluentMath
 
         private readonly WindowManager _windowManager;
         private double? _pageMinHeight; // in px; a page that needs more than FullMinHeight, see SetPageMinHeight
+        private object? _pageMinHeightOwner;
         private bool _isClosed; // the pages unload after Closed, when the window manager has nothing left to size
 
         // the full window bounds for the way back; (the dragged compact size per page is in PageStateService)
@@ -245,8 +246,12 @@ namespace FluentMath
 
         // a page raises the floor of the full window, e.g. a converter showing every unit; (null = the default)
         // a window below the new floor grows down to it, and up instead where the screen ends
-        public void SetPageMinHeight(double? height)
+        // only the page that raised it takes it back: the page left unloads after the next one has loaded
+        public void SetPageMinHeight(object page, double? height)
         {
+            if (height == null && _pageMinHeightOwner != page) return;
+
+            _pageMinHeightOwner = height == null ? null : page;
             _pageMinHeight = height;
             if (_isCompact || _isClosed) return;
 

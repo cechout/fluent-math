@@ -303,14 +303,14 @@ namespace FluentMath.Tests
             ConverterViewModel viewModel = ViewModel();
             Assert.Empty(viewModel.ExtendedValues);
 
-            viewModel.IsExtended = true;
+            viewModel.WantsExtended = true;
             Type(viewModel, "5");
 
             Assert.Equal(new[] { "b", "c" }, viewModel.ExtendedValues.Select(v => v.Unit.Id));
             Assert.Equal("0.5 b", Row(viewModel, "b"));
             Assert.Equal("0.05 c", Row(viewModel, "c"));
 
-            viewModel.IsExtended = false;
+            viewModel.WantsExtended = false;
             Assert.Empty(viewModel.ExtendedValues);
         }
 
@@ -321,7 +321,7 @@ namespace FluentMath.Tests
             viewModel.ActivateLine(top: false);
             Type(viewModel, "3");
 
-            viewModel.IsExtended = true;
+            viewModel.WantsExtended = true;
 
             Assert.True(viewModel.IsTopActive);
             Assert.Equal("30", viewModel.TopText);
@@ -335,7 +335,7 @@ namespace FluentMath.Tests
         public void APickMovesItsUnitAndValueUp()
         {
             ConverterViewModel viewModel = ViewModel();
-            viewModel.IsExtended = true;
+            viewModel.WantsExtended = true;
             Type(viewModel, "500");
 
             viewModel.PickExtended(viewModel.ExtendedValues.First(v => v.Unit.Id == "c"));
@@ -355,7 +355,7 @@ namespace FluentMath.Tests
         public void APickOfTheBottomUnitSwapsThePair()
         {
             ConverterViewModel viewModel = ViewModel();
-            viewModel.IsExtended = true;
+            viewModel.WantsExtended = true;
             Type(viewModel, "20");
 
             viewModel.PickExtended(viewModel.ExtendedValues.First(v => v.Unit.Id == "b"));
@@ -364,8 +364,53 @@ namespace FluentMath.Tests
             Assert.Equal("a", viewModel.BottomUnit!.Id);
             Assert.Equal("2", viewModel.TopText);
 
-            viewModel.IsExtended = false;
+            viewModel.WantsExtended = false;
             Assert.Equal("20", viewModel.BottomText);
+        }
+
+        [Fact]
+        public void ExtendedIsSavedPerConverter()
+        {
+            string key = NewKey();
+            ConverterViewModel viewModel = ViewModel(Source(key));
+
+            viewModel.WantsExtended = true;
+
+            ConverterViewModel again = ViewModel(Source(key));
+            Assert.True(again.WantsExtended);
+            Assert.True(again.IsExtended);
+            Assert.False(ViewModel().IsExtended);
+        }
+
+        [Fact]
+        public void HeldBackExtendedShowsTheTwoLinesAndComesBack()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            viewModel.WantsExtended = true;
+            Type(viewModel, "5");
+
+            viewModel.HoldBackExtended(true);
+            Assert.False(viewModel.IsExtended);
+            Assert.True(viewModel.WantsExtended);
+            Assert.Empty(viewModel.ExtendedValues);
+            Assert.Equal("0.5", viewModel.BottomText);
+
+            viewModel.HoldBackExtended(false);
+            Assert.True(viewModel.IsExtended);
+            Assert.Equal("0.05 c", Row(viewModel, "c"));
+        }
+
+        [Fact]
+        public void APickCommandPicksItsRow()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            viewModel.WantsExtended = true;
+            Type(viewModel, "500");
+
+            viewModel.ExtendedValues.First(v => v.Unit.Id == "c").PickCommand.Execute(null);
+
+            Assert.Equal("c", viewModel.TopUnit!.Id);
+            Assert.Equal("5", viewModel.TopText);
         }
 
         [Fact]

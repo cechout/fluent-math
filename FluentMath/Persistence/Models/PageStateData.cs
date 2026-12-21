@@ -13,6 +13,9 @@ namespace FluentMath.Persistence.Models
 
         // the two pickers of each converter, keyed by its name; a converter not in here starts on its default
         public Dictionary<string, UnitPair> ConverterPairs { get; set; } = new Dictionary<string, UnitPair>();
+
+        // the converters left in the extended mode, by name
+        public List<string> ExtendedConverters { get; set; } = new List<string>();
     }
 
 
