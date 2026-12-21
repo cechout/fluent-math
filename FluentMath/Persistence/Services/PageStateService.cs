@@ -2,7 +2,7 @@ using FluentMath.Persistence.Models;
 
 namespace FluentMath.Persistence.Services
 {
-    // the page state in memory: compact sizes, the scientific splitter and the converter pairs
+    // the page state in memory: compact sizes, the scientific splitter, the converter pairs and modes
     // every change goes to disk debounced
     public class PageStateService
     {
@@ -62,12 +62,27 @@ namespace FluentMath.Persistence.Services
             Save();
         }
 
+        public bool IsConverterExtended(string converter)
+        {
+            return _data.ExtendedConverters.Contains(converter);
+        }
+
+        public void SetConverterExtended(string converter, bool extended)
+        {
+            if (IsConverterExtended(converter) == extended) return;
+
+            if (extended) _data.ExtendedConverters.Add(converter);
+            else _data.ExtendedConverters.Remove(converter);
+            Save();
+        }
+
         // persistence
         // a null in a file edited by hand falls back to the default
         public void LoadFromDisk(PageStateData loaded)
         {
             loaded.CompactSizes ??= new PageStateData().CompactSizes;
             loaded.ConverterPairs ??= new PageStateData().ConverterPairs;
+            loaded.ExtendedConverters ??= new PageStateData().ExtendedConverters;
 
             _data = loaded;
         }

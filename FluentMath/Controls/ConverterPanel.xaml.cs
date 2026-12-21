@@ -1,3 +1,4 @@
+using System;
 using FluentMath.ViewModels;
 using FluentMath.Views;
 using Microsoft.UI.Text;
@@ -32,6 +33,10 @@ namespace FluentMath.Controls
         private const double CompactStartHeight = 460;
         private const double CompactMinWidth = 200;
 
+        // --- extended mode ---
+        private const double ExtendedMinHeight = 580; // in px, the full window while the list is shown
+        private const double ExtendedListWeight = 4; // the most of the star space the list takes, against the top line and the pad
+
         // --- key labels ---
         // key font drops to smaller size once the number pad is shorter than this
         private const double SmallKeysBelowHeight = 170; // number pad height in pixels
@@ -47,13 +52,21 @@ namespace FluentMath.Controls
             SmallKeyLabels.Attach(Pad, SmallKeysBelowHeight, SmallKeyTextScale);
 
             this.Loaded += ConverterPanel_Loaded;
+            this.Unloaded += ConverterPanel_Unloaded;
         }
 
 
-        // also raised when a cached page is back in the tree
+        // also raised when a cached page is back in the tree, which brings its window floor back with it
         private void ConverterPanel_Loaded(object sender, RoutedEventArgs e)
         {
             PadEntrance.Play(Pad);
+            ApplyExtended();
+        }
+
+        // the mode stays, the next page gets the normal window floor
+        private void ConverterPanel_Unloaded(object sender, RoutedEventArgs e)
+        {
+            MainWindow.Instance.SetPageMinHeight(this, null);
         }
 
 
@@ -100,11 +113,61 @@ namespace FluentMath.Controls
         }
 
 
+        // === extended mode ===
+
+        private void ExtendedButton_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.WantsExtended = !ViewModel.WantsExtended;
+            ApplyExtended();
+        }
+
+        // the list takes the row of the bottom line and the window a higher floor while it is shown
+        private void ApplyExtended()
+        {
+            bool on = ViewModel.IsExtended;
+            ExtendedButton.Style = (Style)Application.Current.Resources[on ? "AccentButtonStyle" : "SubtleBarButtonStyle"];
+            AmountRow2.Height = on ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+            LimitExtendedList();
+            MainWindow.Instance.SetPageMinHeight(this, on ? ExtendedMinHeight : null);
+        }
+
+        // the list row is Auto, so a short list hands its room to the top line and the pad; a long one stops at
+        // the share it would have as a star row of ExtendedListWeight, and scrolls
+        // (the bottom picker and the rate line are collapsed, so the fixed rows are the header and the top picker)
+        private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            LimitExtendedList();
+        }
+
+        private void LimitExtendedList()
+        {
+            double stars = AmountRow1.Height.Value + ExtendedListWeight + PadRow.Height.Value;
+            double fixedRows = RootGrid.RowDefinitions[0].ActualHeight + PickerRow1.ActualHeight
+                + ((RootGrid.RowDefinitions.Count - 1) * RootGrid.RowSpacing);
+
+            ExtendedList.MaxHeight = Math.Max(0, (RootGrid.ActualHeight - fixedRows) * ExtendedListWeight / stars);
+        }
+
+        private Visibility ShownUnless(bool hidden)
+        {
+            return hidden ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private Visibility ShownIfText(string text)
+        {
+            return text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+
         // === compact mode ===
 
         // MainWindow owns compact mode; the page only asks for it and lays itself out
+        // (the two line view first, laid out at once, so the compact floor counts the bottom picker and the rate line)
         private void CompactButton_Click(object sender, RoutedEventArgs e)
         {
+            ViewModel.HoldBackExtended(true);
+            ApplyExtended();
+            UpdateLayout();
             MainWindow.Instance.EnterCompactMode();
         }
 
@@ -115,8 +178,11 @@ namespace FluentMath.Controls
             PickerRow1.ActualHeight + PickerRow2.ActualHeight + RateRow.ActualHeight
             + (2 * CompactAmountFloor) + CompactPadFloor + (6 * RootGrid.RowSpacing) + 8);
 
+        // the extended mode waits out compact mode and comes back with the full window
         public void SetCompactLayout(bool compact)
         {
+            ViewModel.HoldBackExtended(compact);
+            ApplyExtended();
             Header.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             AmountRow1.MinHeight = compact ? CompactAmountFloor : AmountFloor;
             AmountRow2.MinHeight = compact ? CompactAmountFloor : AmountFloor;

@@ -9,9 +9,9 @@ namespace FluentMath.Tests
     {
         private static readonly ConverterSettings Defaults = new ConverterSettings();
 
-        private static ConverterSettings Precision(int currencyDecimals = 2, int unitDigits = 10)
+        private static ConverterSettings Precision(int currencyDecimals = 2, int unitDecimals = 4)
         {
-            return new ConverterSettings { CurrencyDecimals = currencyDecimals, UnitDigits = unitDigits };
+            return new ConverterSettings { CurrencyDecimals = currencyDecimals, UnitDecimals = unitDecimals };
         }
 
 
@@ -25,57 +25,60 @@ namespace FluentMath.Tests
         [InlineData(123456789.126, "123456789.13")]
         public void MoneyKeepsItsDecimalsAndDropsTrailingZeros(double value, string expected)
         {
-            Assert.Equal(expected, UnitFormat.Amount(value, roundsToDecimals: true, Defaults));
+            Assert.Equal(expected, UnitFormat.Amount(value, isMoney: true, Defaults));
         }
 
         [Fact]
         public void AHalfRoundsAwayFromZero()
         {
-            Assert.Equal("3", UnitFormat.Amount(2.5, roundsToDecimals: true, Precision(currencyDecimals: 0)));
+            Assert.Equal("3", UnitFormat.Amount(2.5, isMoney: true, Precision(currencyDecimals: 0)));
         }
 
         [Fact]
         public void TheCurrencyRateKeepsTwoDecimalsMoreThanAnAmount()
         {
-            Assert.Equal("1.0843", UnitFormat.Rate(1.084271, roundsToDecimals: true, Defaults));
-            Assert.Equal("1.084271", UnitFormat.Rate(1.084271, roundsToDecimals: true, Precision(currencyDecimals: 4)));
+            Assert.Equal("1.0843", UnitFormat.Rate(1.084271, isMoney: true, Defaults));
+            Assert.Equal("1.084271", UnitFormat.Rate(1.084271, isMoney: true, Precision(currencyDecimals: 4)));
         }
 
 
         // === measures ===
 
         [Theory]
-        [InlineData(1 / 0.3048, "3.280839895")]
+        [InlineData(1 / 0.3048, "3.2808")]
         [InlineData(12.000000000000002, "12")]
-        [InlineData(1234567890123.0, "1234567890000")]
-        [InlineData(0.000123456789012, "0.000123456789")]
+        [InlineData(1234567890123.0, "1234567890123")]
+        [InlineData(0.00012, "0.0001")]
         [InlineData(0.0, "0")]
-        public void AMeasureKeepsItsSignificantDigits(double value, string expected)
+        public void AMeasureKeepsItsDecimalsAndDropsTrailingZeros(double value, string expected)
         {
-            Assert.Equal(expected, UnitFormat.Amount(value, roundsToDecimals: false, Defaults));
+            Assert.Equal(expected, UnitFormat.Amount(value, isMoney: false, Defaults));
         }
 
         [Theory]
-        [InlineData(1e-12, "1e-12")]
+        [InlineData(6.21371192e-7, "6.2137e-7")]
         [InlineData(1.5e-12, "1.5e-12")]
+        [InlineData(0.00004, "4e-5")]
         [InlineData(2e15, "2e15")]
-        [InlineData(1.23456789012345e20, "1.23456789e20")]
-        public void AMeasureOutsideThePlainRangeGetsAPowerOfTen(double value, string expected)
+        [InlineData(1.23456789e20, "1.2346e20")]
+        public void AMeasureThatRoundsToNothingOrIsTooLongGetsAPowerOfTen(double value, string expected)
         {
-            Assert.Equal(expected, UnitFormat.Amount(value, roundsToDecimals: false, Defaults));
+            Assert.Equal(expected, UnitFormat.Amount(value, isMoney: false, Defaults));
         }
 
         [Fact]
         public void TheEdgesOfThePlainRange()
         {
-            Assert.Equal("0.000000001", UnitFormat.Amount(1e-9, roundsToDecimals: false, Defaults));
-            Assert.Equal("999999999999999", UnitFormat.Amount(999999999999999, roundsToDecimals: false, Precision(unitDigits: 15)));
+            Assert.Equal("0.0001", UnitFormat.Amount(0.00005, isMoney: false, Defaults));
+            Assert.Equal("999999999999999", UnitFormat.Amount(999999999999999, isMoney: false, Defaults));
         }
 
         [Fact]
-        public void FewerDigitsRoundSooner()
+        public void TheUnitDecimalsAreTheSetOnes()
         {
-            Assert.Equal("3.28084", UnitFormat.Amount(1 / 0.3048, roundsToDecimals: false, Precision(unitDigits: 6)));
+            Assert.Equal("3.280839895", UnitFormat.Amount(1 / 0.3048, isMoney: false, Precision(unitDecimals: 10)));
+            Assert.Equal("3", UnitFormat.Amount(1 / 0.3048, isMoney: false, Precision(unitDecimals: 0)));
+            Assert.Equal("3.2808", UnitFormat.Rate(1 / 0.3048, isMoney: false, Defaults));
         }
 
 

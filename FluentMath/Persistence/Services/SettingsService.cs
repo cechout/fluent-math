@@ -123,8 +123,8 @@ namespace FluentMath.Persistence.Services
 
             Converter.CurrencyDecimals = Math.Clamp(data.CurrencyDecimals,
                 ConverterSettings.MinCurrencyDecimals, ConverterSettings.MaxCurrencyDecimals);
-            Converter.UnitDigits = Math.Clamp(data.UnitDigits,
-                ConverterSettings.MinUnitDigits, ConverterSettings.MaxUnitDigits);
+            Converter.UnitDecimals = Math.Clamp(data.UnitDecimals,
+                ConverterSettings.MinUnitDecimals, ConverterSettings.MaxUnitDecimals);
 
             _isLoading = false;
         }
@@ -150,7 +150,7 @@ namespace FluentMath.Persistence.Services
                 DecimalMark = Calculator.DecimalMark,
 
                 CurrencyDecimals = Converter.CurrencyDecimals,
-                UnitDigits = Converter.UnitDigits
+                UnitDecimals = Converter.UnitDecimals
             };
         }
 

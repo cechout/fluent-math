@@ -69,7 +69,7 @@ double hyphen inside a comment is an XML parse error, so anomaly tags are writte
 FluentMath/
 ├── Assets/       the app icon, the package logos, and a banner per release under Releases/
 ├── Controls/     the formula display: CalculatorDisplay, MathPanel, XamlTextMeasurer;
-│                 the converter layout every converter page shares: ConverterPanel;
+│                 the converter layout every converter page shares: ConverterPanel, ExtendedColumnsLayout;
 │                 the release notes body: MarkdownRenderer
 ├── Distribution/ the channel the running build came from, installer, portable or store, and the
 │                 update check for each: AppDistribution, UpdateService, UpdateInstaller,
@@ -79,7 +79,8 @@ FluentMath/
 │                 MathToken, NavigationMetadata, EvaluationMetadata, ExactValue, ResultFormatter,
 │                 CalculatorSettings, GetCurrencyData, CurrencyHelper, RateTable
 │   ├── Converters/ what each converter brings, UI-free: IUnitSource, UnitInfo, UnitFormat,
-│   │             ConverterSettings, CurrencyUnitSource, LinearUnitSource, VolumeUnits, LengthUnits
+│   │             ConverterSettings, CurrencyUnitSource, LinearUnitSource, VolumeUnits, LengthUnits,
+│   │             ColumnFit
 │   └── Layout/   the formula layout, UI-free: MathBox, MathLayoutEngine, MathLayoutStyle,
 │                 MathFit, MathHitTest, ITextMeasurer
 ├── Persistence/  what survives a restart, as json under %LocalAppData%\FluentMath, the package

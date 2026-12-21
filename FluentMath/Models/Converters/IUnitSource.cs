@@ -15,8 +15,8 @@ namespace FluentMath.Models.Converters
         string DefaultFrom { get; }
         string DefaultTo { get; }
 
-        // money rounds to decimal places, a measure to significant digits
-        bool RoundsToDecimals { get; }
+        // money rounds to the currency decimals, a measure to the unit decimals
+        bool IsMoney { get; }
 
         // the rate line while Units is empty
         string EmptyText { get; }

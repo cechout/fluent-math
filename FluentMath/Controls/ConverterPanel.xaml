@@ -5,12 +5,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:FluentMath.Controls"
+    xmlns:vm="using:FluentMath.ViewModels"
     mc:Ignorable="d">
 
     <!--  (row floors in the code-behind)  -->
     <Grid
         x:Name="RootGrid"
         Margin="4"
+        SizeChanged="RootGrid_SizeChanged"
         ColumnSpacing="2.5"
         RowSpacing="2.5">
         <Grid.RowDefinitions>
@@ -50,16 +53,32 @@
                     Style="{ThemeResource SubtitleTextBlockStyle}"
                     Text="{x:Bind Title}" />
 
-                <!--  compact mode toggle  -->
-                <!--  (the Windows Calculator keep on top glyph)  -->
-                <Button
-                    Width="32"
-                    Height="32"
-                    Padding="0"
-                    Click="CompactButton_Click"
-                    Style="{StaticResource SubtleBarButtonStyle}">
-                    <FontIcon FontSize="16" Glyph="&#xEE49;" />
-                </Button>
+                <!--  (the header buttons stand 4 apart, a toolbar, closer than the title is to them)  -->
+                <StackPanel Orientation="Horizontal" Spacing="4">
+
+                    <!--  compact mode toggle  -->
+                    <!--  (the Windows Calculator keep on top glyph)  -->
+                    <Button
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        Click="CompactButton_Click"
+                        Style="{StaticResource SubtleBarButtonStyle}">
+                        <FontIcon FontSize="16" Glyph="&#xEE49;" />
+                    </Button>
+
+                    <!--  extended mode toggle  -->
+                    <!--  (flat while off, an accent button while on; the code-behind swaps the style)  -->
+                    <Button
+                        x:Name="ExtendedButton"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        Click="ExtendedButton_Click"
+                        Style="{StaticResource SubtleBarButtonStyle}">
+                        <FontIcon FontSize="16" Glyph="&#xE8FD;" />
+                    </Button>
+                </StackPanel>
             </StackPanel>
 
             <!--  planned: history flyout  -->
@@ -148,7 +167,8 @@
             Grid.Row="3"
             Grid.Column="0"
             Grid.ColumnSpan="3"
-            Height="26">
+            Height="26"
+            Visibility="{x:Bind ShownUnless(ViewModel.IsExtended), Mode=OneWay}">
 
             <Button
                 Padding="4,0,4,0"
@@ -188,7 +208,8 @@
             HorizontalScrollMode="Auto"
             Tapped="Amount2_Tapped"
             VerticalScrollBarVisibility="Disabled"
-            VerticalScrollMode="Disabled">
+            VerticalScrollMode="Disabled"
+            Visibility="{x:Bind ShownUnless(ViewModel.IsExtended), Mode=OneWay}">
             <TextBlock
                 x:Name="TextBlock_Amount2"
                 Margin="0,-12,0,0"
@@ -208,7 +229,8 @@
             Grid.ColumnSpan="3"
             Height="26"
             Margin="0"
-            Background="Transparent">
+            Background="Transparent"
+            Visibility="{x:Bind ShownUnless(ViewModel.IsExtended), Mode=OneWay}">
             <Grid>
                 <!--  the day the rates are for; (empty on a converter whose units never change)  -->
                 <TextBlock
@@ -229,6 +251,102 @@
                     Text="{x:Bind ViewModel.RateText, Mode=OneWay}" />
             </Grid>
         </Border>
+
+
+        <!--  extended list  -->
+        <!--
+            every unit but the top one, in place of the bottom picker, the bottom line and the rate line;
+            a click moves its unit and value up into the top line
+            only as high as its rows, up to a share of the page; what it leaves goes to the top line and the pad
+            as many columns as the widest item of each lets fit, filled row by row, set against the right edge
+            a divider under the top line; the footer only holds the empty text while there are no rates
+        -->
+        <Grid
+            Grid.Row="3"
+            Grid.RowSpan="3"
+            Grid.Column="0"
+            x:Name="ExtendedList"
+            Grid.ColumnSpan="3"
+            Visibility="{x:Bind ViewModel.IsExtended, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!--
+                (the negative sides reach the window edge over the margin of the panel, as on the scientific page;
+                the top margin clears the scroll bar the top line reaches down with, the bottom one leaves the
+                rows 4 below it, the same 4 they keep from the window edge)
+            -->
+            <Rectangle
+                Height="1"
+                Margin="-4,4,-4,4"
+                HorizontalAlignment="Stretch"
+                Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+                RadiusX="0.5"
+                RadiusY="0.5" />
+
+            <!--
+                (the negative sides put the scroll bar on the window edge, and the padding gives the rows back
+                their place inside the panel margin)
+                the column spacing and the padding of two row buttons leave 20 between the texts of two columns
+                a row pads its text by 4 on the sides, as much as its height leaves above and below it, so the
+                text stands 8 from the window edge and 8 under the line
+            -->
+            <ScrollViewer
+                Grid.Row="1"
+                Margin="-4,0,-4,0"
+                Padding="4,0,4,0"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
+                    <ItemsRepeater.Layout>
+                        <controls:ExtendedColumnsLayout ColumnSpacing="12" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:UnitValue">
+                            <!--  the value in the primary text color, the unit after it in the secondary one  -->
+                            <Button
+                                Height="28"
+                                Padding="4,0,4,0"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                HorizontalContentAlignment="Right"
+                                Command="{x:Bind PickCommand}"
+                                Style="{StaticResource SubtleBarButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Style="{ThemeResource BodyTextBlockStyle}"
+                                        Text="{x:Bind Value, Mode=OneWay}"
+                                        TextWrapping="NoWrap" />
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{ThemeResource BodyTextBlockStyle}"
+                                        Text="{x:Bind Unit.Symbol}"
+                                        TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
+
+            <Grid
+                Grid.Row="2"
+                Height="26"
+                Visibility="{x:Bind ShownIfText(ViewModel.ExtendedEmptyText), Mode=OneWay}">
+                <TextBlock
+                    Margin="0,0,7,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    Style="{ThemeResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.ExtendedEmptyText, Mode=OneWay}" />
+            </Grid>
+        </Grid>
 
 
         <!--  input buttons  -->

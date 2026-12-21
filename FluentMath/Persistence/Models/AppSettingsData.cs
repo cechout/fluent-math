@@ -47,6 +47,6 @@ namespace FluentMath.Persistence.Models
         // --- converter ---
         // see ConverterSettings
         public int CurrencyDecimals { get; set; } = ConverterDefaults.CurrencyDecimals;
-        public int UnitDigits { get; set; } = ConverterDefaults.UnitDigits;
+        public int UnitDecimals { get; set; } = ConverterDefaults.UnitDecimals;
     }
 }
