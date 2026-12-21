@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:FluentMath.Controls"
     xmlns:vm="using:FluentMath.ViewModels"
     mc:Ignorable="d">
 
@@ -251,7 +252,7 @@
         <!--
             every unit but the top one, in place of the bottom picker, the bottom line and the rate line;
             a click moves its unit and value up into the top line
-            as many columns as fit at the minimum item width, filled row by row
+            as many columns as the widest item of each lets fit, filled row by row, set against the right edge
             a divider under the top line; the footer only holds the empty text while there are no rates
         -->
         <Grid
@@ -278,23 +279,26 @@
                 RadiusX="0.5"
                 RadiusY="0.5" />
 
+            <!--
+                (the negative sides put the scroll bar on the window edge, and the padding gives the rows back
+                their place inside the panel margin)
+                the column spacing and the padding of two row buttons leave 20 between the texts of two columns
+            -->
             <ScrollViewer
                 Grid.Row="1"
+                Margin="-4,0,-4,0"
+                Padding="4,0,4,0"
                 HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
                     <ItemsRepeater.Layout>
-                        <UniformGridLayout
-                            ItemsStretch="Fill"
-                            MinColumnSpacing="2.5"
-                            MinItemHeight="28"
-                            MinItemWidth="200"
-                            MinRowSpacing="0" />
+                        <controls:ExtendedColumnsLayout ColumnSpacing="6" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:UnitValue">
                             <!--  the value in the primary text color, the unit after it in the secondary one  -->
                             <Button
+                                Height="28"
                                 Padding="7,0,7,0"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
