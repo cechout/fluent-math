@@ -260,6 +260,23 @@ namespace FluentMath.Tests
         }
 
         [Fact]
+        public void ARefreshDoesNotRedrawASettingsChangeTwice()
+        {
+            var rates = new RateTable { Rates = { ["EUR"] = 1, ["USD"] = 1.08427 } };
+            var numbers = new CalculatorSettings { DecimalMark = DecimalMark.Dot };
+            ConverterViewModel viewModel = ViewModel(new CurrencyUnitSource(() => rates), numbers);
+
+            viewModel.RefreshCommand.Execute(null);
+            viewModel.RefreshCommand.Execute(null);
+
+            int redraws = 0;
+            viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(viewModel.DecimalMarkLabel)) redraws++; };
+            numbers.DecimalMark = DecimalMark.Comma;
+
+            Assert.Equal(1, redraws);
+        }
+
+        [Fact]
         public void MoneyRoundsToTheCurrencyDecimals()
         {
             var rates = new RateTable { Rates = { ["EUR"] = 1, ["USD"] = 1.08427 } };
