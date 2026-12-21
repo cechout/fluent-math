@@ -272,11 +272,12 @@
 
             <!--
                 (the negative sides reach the window edge over the margin of the panel, as on the scientific page;
-                the top margin clears the scroll bar the top line reaches down with)
+                the top margin clears the scroll bar the top line reaches down with, the bottom one leaves the
+                rows 4 below it, the same 4 they keep from the window edge)
             -->
             <Rectangle
                 Height="1"
-                Margin="-4,4,-4,2"
+                Margin="-4,4,-4,4"
                 HorizontalAlignment="Stretch"
                 Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
                 RadiusX="0.5"
@@ -286,6 +287,8 @@
                 (the negative sides put the scroll bar on the window edge, and the padding gives the rows back
                 their place inside the panel margin)
                 the column spacing and the padding of two row buttons leave 20 between the texts of two columns
+                a row pads its text by 4 on the sides, as much as its height leaves above and below it, so the
+                text stands 8 from the window edge and 8 under the line
             -->
             <ScrollViewer
                 Grid.Row="1"
@@ -295,14 +298,14 @@
                 VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
                     <ItemsRepeater.Layout>
-                        <controls:ExtendedColumnsLayout ColumnSpacing="6" />
+                        <controls:ExtendedColumnsLayout ColumnSpacing="12" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:UnitValue">
                             <!--  the value in the primary text color, the unit after it in the secondary one  -->
                             <Button
                                 Height="28"
-                                Padding="7,0,7,0"
+                                Padding="4,0,4,0"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
                                 HorizontalContentAlignment="Right"
