@@ -1,6 +1,6 @@
 root = true
 
-# no charset; the files mix BOM and no BOM
+# no charset, the files mix BOM and no BOM
 
 [*]
 end_of_line = lf
