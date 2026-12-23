@@ -77,7 +77,7 @@ FluentMath/
 ├── Engines/      the input model and the evaluator, both UI-free: MathInputManager, MathEvaluator
 ├── Models/       the token model, the exact values, the calculator setup and the currency logic:
 │                 MathToken, NavigationMetadata, EvaluationMetadata, ExactValue, ResultFormatter,
-│                 CalculatorSettings, GetCurrencyData, CurrencyHelper, RateTable
+│                 CalculatorSettings, GetCurrencyData, CurrencyHelper, RateTable, KeyMap
 │   ├── Converters/ what each converter brings, UI-free: IUnitSource, UnitInfo, UnitFormat,
 │   │             ConverterSettings, CurrencyUnitSource, LinearUnitSource, VolumeUnits, LengthUnits,
 │   │             ColumnFit
@@ -93,7 +93,8 @@ FluentMath/
 ├── ViewModels/   CalculatorViewModel, ConverterViewModel, RelayCommand
 └── Views/        StandardPage, ScientificPage, CurrencyPage, VolumePage, LengthPage, SettingsPage,
                   UpdateDialog, ReleaseNotesDialog, ReleaseNotesPage, PadEntrance, ICompactPage,
-                  SmallKeyLabels
+                  SmallKeyLabels; the keyboard and the clipboard: KeyboardRouter, IKeyboardPage,
+                  PadKeys, ClipboardMenu
 
 FluentMath.Tests/   the engine tests, plain net10.0, no reference to the app
 ```
@@ -108,6 +109,10 @@ and never selects. `MainWindow` also owns compact mode, a small window on top of
 holds the page it was asked from; each page brings its own sizes through `ICompactPage`. The title bar
 is a plain `Grid` rather than the WinUI `TitleBar`, which hides its title once it holds the update pill
 in a narrow window.
+
+The physical keyboard goes through `KeyboardRouter` on the window root, which hands every key to the page
+the frame shows through `IKeyboardPage`; `KeyMap` turns a character, a Ctrl letter or a pasted text into
+the signs of that page's pad, so a page only types what its own keys can.
 
 `Setup/` holds the Inno Setup installer scripts and the `portable.txt` marker of the portable zip,
 `Calculator/` the retired WPF version 1, and `.github/` the workflows, the issue and pull request

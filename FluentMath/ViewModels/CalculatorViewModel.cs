@@ -3,6 +3,7 @@ using FluentMath.Models;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 
@@ -1065,6 +1066,57 @@ namespace FluentMath.ViewModels
 
             _inputManager.Backspace();
             PublishInput();
+        }
+
+
+        // === keyboard and clipboard ===
+
+        // a sign from KeyMap; the three keys with a command of their own are routed to it
+        public void Press(string sign)
+        {
+            switch (sign)
+            {
+                case KeyMap.Calculate:
+                    CalculateResult();
+                    break;
+
+                case KeyMap.Backspace:
+                    Backspace();
+                    break;
+
+                case KeyMap.Clear:
+                    ClearAll();
+                    break;
+
+                default:
+                    AddToTextBox(sign);
+                    break;
+            }
+        }
+
+        // types the text at the caret, or changes nothing when a piece of it is not on the pad
+        public bool Paste(string text, PadKind pad)
+        {
+            List<string>? signs = KeyMap.ForPaste(text, pad);
+            if (signs == null) return false;
+
+            foreach (string sign in signs) Press(sign);
+            return true;
+        }
+
+        // the shown result as a decimal in the settings precision and decimal mark, E for a power of ten;
+        // null during input and after an error
+        // (the first value of a pair; a fraction, a root or an angle is copied as its decimal)
+        public string? CopyText()
+        {
+            if (!_isShowingResult) return null;
+
+            WrittenDecimal written = ResultFormatter.Write(_result.FirstValue.Value, _settings.NumberFormat);
+            string digits = written.Digits.Replace(".", _settings.DecimalMarkText);
+
+            return written.Exponent is int exponent
+                ? digits + "E" + exponent.ToString(CultureInfo.InvariantCulture)
+                : digits;
         }
 
 

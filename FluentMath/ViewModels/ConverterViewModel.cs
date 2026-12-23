@@ -282,6 +282,55 @@ namespace FluentMath.ViewModels
         }
 
 
+        // === keyboard and clipboard ===
+
+        // a sign from KeyMap; Up and Down choose the line, the list has no bottom line to choose
+        public void Press(string sign)
+        {
+            switch (sign)
+            {
+                case KeyMap.Backspace:
+                    Backspace();
+                    break;
+
+                case KeyMap.Clear:
+                    Clear();
+                    break;
+
+                case KeyMap.Up:
+                    ActivateLine(top: true);
+                    break;
+
+                case KeyMap.Down:
+                    if (!IsExtended) ActivateLine(top: false);
+                    break;
+
+                default:
+                    if (sign == "." || (sign.Length == 1 && char.IsAsciiDigit(sign[0]))) AddInput(sign);
+                    break;
+            }
+        }
+
+        // a pasted number replaces the active line; anything else changes nothing
+        public bool Paste(string text)
+        {
+            List<string>? signs = KeyMap.ForPaste(text, PadKind.Converter);
+            if (signs == null) return false;
+
+            _input = "0";
+            _replaceOnNextKey = false;
+            foreach (string sign in signs) AddInput(sign);
+            return true;
+        }
+
+        // the converted line, or the top line while the list is shown; in the decimal mark, without grouping
+        public string CopyText()
+        {
+            string plain = IsExtended ? _input : _result;
+            return plain.Replace(".", _numbers.DecimalMarkText);
+        }
+
+
         // === extended mode ===
 
         private void UpdateExtended()

@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Windows.Input;
+using FluentMath.Models;
 using FluentMath.ViewModels;
 using FluentMath.Views;
 using Microsoft.UI.Text;
@@ -19,6 +22,9 @@ namespace FluentMath.Controls
         public ConverterViewModel ViewModel { get; set; } = null!;
 
         public string Title { get; set; } = "";
+
+        // the pad keys, for the pressed state of a typed key; found once the ViewModel is set
+        private PadKeys? _keys;
 
         // --- row floors ---
         // in px; (the full window and compact mode each have their own pair)
@@ -50,6 +56,8 @@ namespace FluentMath.Controls
             AmountRow2.MinHeight = AmountFloor;
             PadRow.MinHeight = PadFloor;
             SmallKeyLabels.Attach(Pad, SmallKeysBelowHeight, SmallKeyTextScale);
+            AmountScroller1.ContextFlyout = ClipboardMenu.Create();
+            AmountScroller2.ContextFlyout = ClipboardMenu.Create();
 
             this.Loaded += ConverterPanel_Loaded;
             this.Unloaded += ConverterPanel_Unloaded;
@@ -188,5 +196,24 @@ namespace FluentMath.Controls
             AmountRow2.MinHeight = compact ? CompactAmountFloor : AmountFloor;
             PadRow.MinHeight = compact ? CompactPadFloor : PadFloor;
         }
+
+        // === keyboard ===
+
+        // the converter pages hand their IKeyboardPage calls on to here
+        public void Press(string sign)
+        {
+            ViewModel.Press(sign);
+
+            _keys ??= new PadKeys(Pad, new Dictionary<ICommand, string>
+            {
+                [ViewModel.BackspaceCommand] = KeyMap.Backspace,
+                [ViewModel.ClearCommand] = KeyMap.Clear
+            });
+            _keys.Flash(sign);
+        }
+
+        public string CopyText() => ViewModel.CopyText();
+
+        public bool Paste(string text) => ViewModel.Paste(text);
     }
 }

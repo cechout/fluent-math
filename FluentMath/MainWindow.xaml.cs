@@ -48,6 +48,9 @@ namespace FluentMath
 
         public static MainWindow Instance { get; private set; }
 
+        // the keyboard and the clipboard of whichever page is shown
+        public KeyboardRouter Keyboard { get; }
+
         private const string WindowKey = "Main"; // in window-state.json
 
         // --- full window ---
@@ -83,6 +86,7 @@ namespace FluentMath
         {
             this.InitializeComponent();
             Instance = this;
+            Keyboard = new KeyboardRouter((UIElement)Content, MainFrame);
             this.AppWindow.SetIcon("Assets\\Icon\\Icon.ico");
 
             // opens on the start page from the settings; its item is found by tag (the list starts with a header)

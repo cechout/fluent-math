@@ -1,4 +1,5 @@
-﻿using FluentMath.Persistence.Services;
+﻿using FluentMath.Models;
+using FluentMath.Persistence.Services;
 using FluentMath.ViewModels;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
@@ -15,9 +16,12 @@ namespace FluentMath.Views
 {
     // the scientific calculator:
     // every key binds straight to the ViewModel; what is left here is the panel bar and compact mode
-    public sealed partial class ScientificPage : Page, ICompactPage
+    public sealed partial class ScientificPage : Page, ICompactPage, IKeyboardPage
     {
         public CalculatorViewModel ViewModel { get; }
+
+        // the pad keys, for the pressed state of a typed key
+        private readonly PadKeys _keys;
 
         // --- display ---
         // in px; (the standard page has its own pair)
@@ -50,6 +54,10 @@ namespace FluentMath.Views
         {
             ViewModel = new CalculatorViewModel(App.Settings);
             this.InitializeComponent();
+
+            _keys = new PadKeys(this, PadKeys.CalculatorCommands(ViewModel.CalculateCommand,
+                ViewModel.BackspaceCommand, ViewModel.ClearCommand));
+            Display.ContextFlyout = ClipboardMenu.Create();
 
             Display.InputFontSize = InputLineFontSize;
             Display.HistoryFontSize = HistoryLineFontSize;
@@ -318,5 +326,20 @@ namespace FluentMath.Views
         {
             ViewModel.ResetTrigLatches();
         }
+
+
+        // === keyboard ===
+
+        public PadKind KeyPad => PadKind.Scientific;
+
+        public void Press(string sign)
+        {
+            ViewModel.Press(sign);
+            _keys.Flash(sign);
+        }
+
+        public string? CopyText() => ViewModel.CopyText();
+
+        public bool Paste(string text) => ViewModel.Paste(text, KeyPad);
     }
 }
