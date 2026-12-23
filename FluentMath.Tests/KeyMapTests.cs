@@ -220,16 +220,65 @@ namespace FluentMath.Tests
             Assert.NotNull(KeyMap.ForPaste(copied!, PadKind.Scientific)); // and it pastes back
         }
 
-        [Fact]
-        public void NothingIsCopiedDuringInputOrAfterAnError()
+        [Theory]
+        [InlineData("2*(3+4)", "2×(3+4)")]
+        [InlineData("1.5-2/3", "1.5-2÷3")]
+        [InlineData("2^(3+1)", "2^(3+1)")]
+        [InlineData("√9+√(7+9)", "√9+√(7+9)")]
+        [InlineData("1.5E-3", "1.5×10^(-3)")]
+        [InlineData("4!+π", "4!+π")]
+        public void ACopyDuringInputWritesTheFormula(string typed, string copied)
         {
-            CalculatorViewModel viewModel = new CalculatorViewModel();
-            viewModel.Press("7");
+            CalculatorViewModel viewModel = new CalculatorViewModel(new CalculatorSettings { DecimalMark = DecimalMark.Dot });
+            viewModel.Paste(typed, PadKind.Scientific);
+
+            Assert.Equal(copied, viewModel.CopyText());
+        }
+
+        [Fact]
+        public void ACopiedFormulaPastesBackToTheSameValue()
+        {
+            CalculatorViewModel source = new CalculatorViewModel(new CalculatorSettings { DecimalMark = DecimalMark.Comma });
+            source.Paste("(1,5+2)*3^2-√16", PadKind.Scientific);
+            string? copied = source.CopyText();
+
+            CalculatorViewModel target = new CalculatorViewModel(new CalculatorSettings { DecimalMark = DecimalMark.Comma });
+            Assert.True(target.Paste(copied!, PadKind.Scientific));
+            target.Press(KeyMap.Calculate);
+            Assert.Equal("27,5", target.CopyText());
+        }
+
+        [Fact]
+        public void TheSlashTypesAFractionOnTheScientificPad()
+        {
+            CalculatorViewModel viewModel = new CalculatorViewModel(new CalculatorSettings { DecimalMark = DecimalMark.Dot });
+            foreach (char c in "1/2") viewModel.Press(KeyMap.ForCharacter(c, PadKind.Scientific)!);
+            viewModel.Press(KeyMap.Right);
+            viewModel.Press("+");
+            viewModel.Press("3");
+
+            Assert.Equal("(1/2)+3", viewModel.CopyText());
+        }
+
+        [Fact]
+        public void TheSlashDividesOnTheStandardPadAndInAPaste()
+        {
+            Assert.Equal("/", KeyMap.ForCharacter('/', PadKind.Standard));
+            Assert.Equal("cmd_frac", KeyMap.ForCharacter('/', PadKind.Scientific));
+            Assert.Equal("/", KeyMap.ForCharacter('÷', PadKind.Scientific));
+            Assert.Equal("/", KeyMap.ForCharacter(':', PadKind.Scientific));
+            Assert.Equal(new[] { "6", "/", "3" }, KeyMap.ForPaste("6/3", PadKind.Scientific));
+        }
+
+        [Fact]
+        public void AFormulaAnErrorLeftIsCopiedAndAnEmptyOneIsNot()
+        {
+            CalculatorViewModel viewModel = new CalculatorViewModel(new CalculatorSettings { DecimalMark = DecimalMark.Dot });
             Assert.Null(viewModel.CopyText());
 
             viewModel.Paste("1/0", PadKind.Standard);
             viewModel.Press(KeyMap.Calculate);
-            Assert.Null(viewModel.CopyText());
+            Assert.Equal("1÷0", viewModel.CopyText());
         }
 
         [Fact]

@@ -1104,12 +1104,16 @@ namespace FluentMath.ViewModels
             return true;
         }
 
-        // the shown result as a decimal in the settings precision and decimal mark, E for a power of ten;
-        // null during input and after an error
+        // what the display shows: the result as a decimal in the settings precision and decimal mark, E for a
+        // power of ten, or else the formula as text, also the one an error left; null while it is empty
         // (the first value of a pair; a fraction, a root or an angle is copied as its decimal)
         public string? CopyText()
         {
-            if (!_isShowingResult) return null;
+            if (!_isShowingResult)
+            {
+                IReadOnlyList<MathToken> tokens = _inputManager.RootTokens;
+                return tokens.Count > 0 ? FormulaText.Write(tokens, _settings.DecimalMarkText) : null;
+            }
 
             WrittenDecimal written = ResultFormatter.Write(_result.FirstValue.Value, _settings.NumberFormat);
             string digits = written.Digits.Replace(".", _settings.DecimalMarkText);

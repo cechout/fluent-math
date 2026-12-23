@@ -1526,7 +1526,8 @@
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_frac"
                     Style="{StaticResource OperatorButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsNormalLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsNormalLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Fraction (/)">
                     <!--
                         the stacked fraction it inserts, at the script size of the display
                         (tight line bounds keep the stack inside the key)
@@ -1898,7 +1899,8 @@
                     VerticalAlignment="Stretch"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="/"
-                    Style="{StaticResource OperatorButtonStyle}">
+                    Style="{StaticResource OperatorButtonStyle}"
+                    ToolTipService.ToolTip="Divide (:)">
                     <FontIcon FontSize="14" Glyph="&#xE94A;" />
                 </Button>
 

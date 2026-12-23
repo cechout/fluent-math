@@ -38,12 +38,16 @@ namespace FluentMath.Models
             if (c == '.' || c == ',') return ".";
             if (pad == PadKind.Converter) return null;
 
+            // the slash is the fraction where the pad has one in the stack, the division sign elsewhere;
+            // ÷ and : stay the division on both
+            if (c == '/') return pad == PadKind.Scientific ? "cmd_frac" : "/";
+
             string? sign = c switch
             {
                 '+' => "+",
                 '-' or '−' => "-",
                 '*' or '×' => "*",
-                '/' or '÷' or ':' => "/",
+                '÷' or ':' => "/",
                 '(' => "cmd_paren_open",
                 ')' => "cmd_paren_close",
                 '=' => Calculate,
@@ -196,7 +200,8 @@ namespace FluentMath.Models
             {
                 if (PlainMarks.IndexOf(c) < 0) return false;
 
-                string? sign = ForCharacter(c, _pad);
+                // a pasted slash divides on every pad, the text gives no fraction its slots
+                string? sign = c == '/' ? "/" : ForCharacter(c, _pad);
                 if (sign == null) return false;
 
                 _index++;

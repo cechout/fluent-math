@@ -77,7 +77,8 @@ FluentMath/
 ├── Engines/      the input model and the evaluator, both UI-free: MathInputManager, MathEvaluator
 ├── Models/       the token model, the exact values, the calculator setup and the currency logic:
 │                 MathToken, NavigationMetadata, EvaluationMetadata, ExactValue, ResultFormatter,
-│                 CalculatorSettings, GetCurrencyData, CurrencyHelper, RateTable, KeyMap
+│                 CalculatorSettings, GetCurrencyData, CurrencyHelper, RateTable, KeyMap,
+│                 FormulaText
 │   ├── Converters/ what each converter brings, UI-free: IUnitSource, UnitInfo, UnitFormat,
 │   │             ConverterSettings, CurrencyUnitSource, LinearUnitSource, VolumeUnits, LengthUnits,
 │   │             ColumnFit
