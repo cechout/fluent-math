@@ -14,7 +14,7 @@ namespace FluentMath.Views
     // the physical keyboard and the clipboard, for whichever page the frame shows:
     // the window root sees every key first, so Enter evaluates even with a pad button focused
     //
-    // it stays out of text boxes and open combo boxes; with the focus in the navigation pane, only
+    // it stays out of text boxes and open combo boxes; with the focus tabbed into the navigation pane, only
     // characters, Backspace, Delete and the clipboard keys go to the page, the rest stays the panes
     public sealed class KeyboardRouter
     {
@@ -37,7 +37,16 @@ namespace FluentMath.Views
         {
             if (Page is not IKeyboardPage page || IsTyping(sender)) return;
 
-            bool inPage = IsInFrame(FocusedElement(sender));
+            DependencyObject? focused = FocusedElement(sender);
+            bool inPage = IsForPage(focused);
+
+            // Space presses a button only where the Tab key put the focus, never the one a click left it on
+            // (a dead ^ waiting for the Space is lost with it; ^ followed by the digit still types both)
+            if (e.Key == VirtualKey.Space && !IsKeyboardFocused(focused))
+            {
+                e.Handled = true;
+                return;
+            }
 
             // Ctrl letters, unless Alt is down too; an AltGr character is Ctrl+Alt
             if (IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Menu))
@@ -106,11 +115,23 @@ namespace FluentMath.Views
             };
         }
 
-        // no focus at all counts as the page, the way the window opens
-        private bool IsInFrame(DependencyObject? element)
+        // whether Enter, Escape and the arrows go to the page: with the focus in the frame, with none at all
+        // (the way the window opens), or with a focus outside it that a click left rather than the Tab key
+        // (the clicked navigation item, or the menu button a closed pane hands its focus back to)
+        private bool IsForPage(DependencyObject? element)
         {
-            if (element == null) return true;
+            if (element == null || IsInFrame(element)) return true;
 
+            return !IsKeyboardFocused(element);
+        }
+
+        private static bool IsKeyboardFocused(DependencyObject? element)
+        {
+            return element is Control { FocusState: FocusState.Keyboard };
+        }
+
+        private bool IsInFrame(DependencyObject element)
+        {
             for (DependencyObject? node = element; node != null; node = VisualTreeHelper.GetParent(node))
             {
                 if (node == _frame) return true;
