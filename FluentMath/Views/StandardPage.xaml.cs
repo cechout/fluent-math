@@ -1,3 +1,4 @@
+using FluentMath.Models;
 using FluentMath.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -10,9 +11,12 @@ namespace FluentMath.Views
     // the display and the ViewModel of the scientific page over the keys a pocket calculator prints;
     // It has no panels and no shift, so there is nothing here but the way into view and
     // the way into compact mode
-    public sealed partial class StandardPage : Page, ICompactPage
+    public sealed partial class StandardPage : Page, ICompactPage, IKeyboardPage
     {
         public CalculatorViewModel ViewModel { get; }
+
+        // the pad keys, for the pressed state of a typed key
+        private readonly PadKeys _keys;
 
         // --- display ---
         // in px; (the scientific page has its own pair)
@@ -44,6 +48,10 @@ namespace FluentMath.Views
         {
             ViewModel = new CalculatorViewModel(App.Settings);
             this.InitializeComponent();
+
+            _keys = new PadKeys(this, PadKeys.CalculatorCommands(ViewModel.CalculateCommand,
+                ViewModel.BackspaceCommand, ViewModel.ClearCommand));
+            Display.ContextFlyout = ClipboardMenu.Create();
 
             Display.InputFontSize = InputLineFontSize;
             Display.HistoryFontSize = HistoryLineFontSize;
@@ -92,5 +100,22 @@ namespace FluentMath.Views
             DisplayRow.MinHeight = compact ? CompactDisplayFloor : DisplayFloor;
             PadRow.MinHeight = compact ? CompactPadFloor : PadFloor;
         }
+
+
+        // === keyboard ===
+
+        public PadKind KeyPad => PadKind.Standard;
+
+        public void Press(string sign)
+        {
+            ViewModel.Press(sign);
+            _keys.Hold(sign);
+        }
+
+        public void Release() => _keys.Release();
+
+        public string? CopyText() => ViewModel.CopyText();
+
+        public bool Paste(string text) => ViewModel.Paste(text, KeyPad);
     }
 }

@@ -438,5 +438,53 @@ namespace FluentMath.Tests
             Assert.Equal("No rates available", ViewModel(new CurrencyUnitSource(() => null)).ExtendedEmptyText);
             Assert.Equal("", ViewModel(new CurrencyUnitSource(() => rates)).ExtendedEmptyText);
         }
+
+        // === keyboard and clipboard ===
+
+        [Fact]
+        public void APastedNumberReplacesTheActiveLine()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            Type(viewModel, "7");
+
+            Assert.True(viewModel.Paste("12,5"));
+            Assert.Equal("12.5", viewModel.TopText);
+            Assert.False(viewModel.Paste("1+2"));
+            Assert.Equal("12.5", viewModel.TopText);
+        }
+
+        [Fact]
+        public void ACopyTakesTheConvertedLineInTheDecimalMark()
+        {
+            ConverterViewModel viewModel = ViewModel(numbers: new CalculatorSettings { DecimalMark = DecimalMark.Comma });
+            Type(viewModel, "5");
+
+            Assert.Equal("0,5", viewModel.CopyText());
+        }
+
+        [Fact]
+        public void UpAndDownChooseTheLine()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            viewModel.Press(KeyMap.Down);
+            Assert.True(viewModel.IsBottomActive);
+
+            viewModel.Press("3");
+            viewModel.Press(KeyMap.Up);
+            Assert.True(viewModel.IsTopActive);
+            Assert.Equal("30", viewModel.TopText);
+        }
+
+        [Fact]
+        public void TheConverterIgnoresCalculatorSigns()
+        {
+            ConverterViewModel viewModel = ViewModel();
+            viewModel.Press("4");
+            viewModel.Press("cmd_sin");
+            viewModel.Press(KeyMap.Backspace);
+            viewModel.Press("2");
+
+            Assert.Equal("2", viewModel.TopText);
+        }
     }
 }

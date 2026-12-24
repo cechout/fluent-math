@@ -302,7 +302,7 @@
                 VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
                     <ItemsRepeater.Layout>
-                        <controls:ExtendedColumnsLayout ColumnSpacing="12" />
+                        <controls:ExtendedColumnsLayout ColumnExtra="10" ColumnSpacing="12" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:UnitValue">
@@ -391,7 +391,8 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
                 Command="{x:Bind ViewModel.ClearCommand}"
-                Style="{StaticResource OperatorButtonStyle}">
+                Style="{StaticResource OperatorButtonStyle}"
+                ToolTipService.ToolTip="Clear (Esc)">
                 <TextBlock
                     FontSize="16"
                     Style="{ThemeResource BodyLargeTextBlockStyle}"
@@ -403,7 +404,8 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
                 Command="{x:Bind ViewModel.BackspaceCommand}"
-                Style="{StaticResource OperatorButtonStyle}">
+                Style="{StaticResource OperatorButtonStyle}"
+                ToolTipService.ToolTip="Delete (Backspace)">
                 <FontIcon FontSize="16" Glyph="&#xE750;" />
             </Button>
 

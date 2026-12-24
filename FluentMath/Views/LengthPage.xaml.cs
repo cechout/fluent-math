@@ -1,3 +1,4 @@
+using FluentMath.Models;
 using FluentMath.Models.Converters;
 using FluentMath.Persistence.Services;
 using FluentMath.ViewModels;
@@ -6,7 +7,7 @@ using Windows.Foundation;
 
 namespace FluentMath.Views
 {
-    public sealed partial class LengthPage : Page, ICompactPage
+    public sealed partial class LengthPage : Page, ICompactPage, IKeyboardPage
     {
         public LengthPage()
         {
@@ -17,5 +18,11 @@ namespace FluentMath.Views
         public Size CompactStartSize => Panel.CompactStartSize;
         public Size CompactMinSize => Panel.CompactMinSize;
         public void SetCompactLayout(bool compact) => Panel.SetCompactLayout(compact);
+
+        public PadKind KeyPad => PadKind.Converter;
+        public void Press(string sign) => Panel.Press(sign);
+        public void Release() => Panel.Release();
+        public string? CopyText() => Panel.CopyText();
+        public bool Paste(string text) => Panel.Paste(text);
     }
 }

@@ -110,28 +110,32 @@
                     Height="{StaticResource BarKeyHeight}"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_nav_down"
-                    Style="{StaticResource SubtleBarButtonStyle}">
+                    Style="{StaticResource SubtleBarButtonStyle}"
+                    ToolTipService.ToolTip="Move down (Down)">
                     <FontIcon FontSize="14" Glyph="&#xE70D;" />
                 </Button>
                 <Button
                     Height="{StaticResource BarKeyHeight}"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_nav_up"
-                    Style="{StaticResource SubtleBarButtonStyle}">
+                    Style="{StaticResource SubtleBarButtonStyle}"
+                    ToolTipService.ToolTip="Move up (Up)">
                     <FontIcon FontSize="14" Glyph="&#xE70E;" />
                 </Button>
                 <Button
                     Height="{StaticResource BarKeyHeight}"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_nav_left"
-                    Style="{StaticResource SubtleBarButtonStyle}">
+                    Style="{StaticResource SubtleBarButtonStyle}"
+                    ToolTipService.ToolTip="Move left (Left)">
                     <FontIcon FontSize="14" Glyph="&#xE76B;" />
                 </Button>
                 <Button
                     Height="{StaticResource BarKeyHeight}"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_nav_right"
-                    Style="{StaticResource SubtleBarButtonStyle}">
+                    Style="{StaticResource SubtleBarButtonStyle}"
+                    ToolTipService.ToolTip="Move right (Right)">
                     <FontIcon FontSize="14" Glyph="&#xE76C;" />
                 </Button>
             </StackPanel>
@@ -189,7 +193,8 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
                 Command="{x:Bind ViewModel.BackspaceCommand}"
-                Style="{StaticResource OperatorButtonStyle}">
+                Style="{StaticResource OperatorButtonStyle}"
+                ToolTipService.ToolTip="Delete (Backspace)">
                 <FontIcon FontSize="16" Glyph="&#xE750;" />
             </Button>
             <Button
@@ -198,7 +203,8 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
                 Command="{x:Bind ViewModel.ClearCommand}"
-                Style="{StaticResource OperatorButtonStyle}">
+                Style="{StaticResource OperatorButtonStyle}"
+                ToolTipService.ToolTip="Clear (Esc)">
                 <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="AC" />
             </Button>
 
@@ -246,7 +252,8 @@
                 VerticalAlignment="Stretch"
                 Command="{x:Bind ViewModel.InputCommand}"
                 CommandParameter="cmd_sqrt"
-                Style="{StaticResource OperatorButtonStyle}">
+                Style="{StaticResource OperatorButtonStyle}"
+                ToolTipService.ToolTip="Square root (@)">
                 <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="²√" />
             </Button>
             <Button
@@ -256,7 +263,8 @@
                 VerticalAlignment="Stretch"
                 Command="{x:Bind ViewModel.InputCommand}"
                 CommandParameter="cmd_pow_2"
-                Style="{StaticResource OperatorButtonStyle}">
+                Style="{StaticResource OperatorButtonStyle}"
+                ToolTipService.ToolTip="Square (Q)">
                 <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="x²" />
             </Button>
             <Button
@@ -437,7 +445,8 @@
                 VerticalAlignment="Stretch"
                 Padding="0"
                 Command="{x:Bind ViewModel.CalculateCommand}"
-                Style="{ThemeResource AccentButtonStyle}">
+                Style="{ThemeResource AccentButtonStyle}"
+                ToolTipService.ToolTip="Equals (Enter)">
                 <FontIcon
                     FontSize="14"
                     FontWeight="Bold"
