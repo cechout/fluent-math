@@ -21,6 +21,7 @@ namespace FluentMath.Views
 
         public PadKind KeyPad => PadKind.Converter;
         public void Press(string sign) => Panel.Press(sign);
+        public void Release() => Panel.Release();
         public string? CopyText() => Panel.CopyText();
         public bool Paste(string text) => Panel.Paste(text);
     }

@@ -339,6 +339,8 @@ namespace FluentMath
             AppTitleText.Opacity = inactive ? TitleBarDeactivatedOpacity : 1;
             AppTitleIcon.Opacity = inactive ? TitleBarDeactivatedOpacity : 1;
             UpdatePillButton.Opacity = inactive ? TitleBarDeactivatedOpacity : 1;
+
+            if (inactive) Keyboard.ReleaseHeld(); // a key held while the window goes is never seen coming up
         }
 
         private void AppTitleBar_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBarLayout();

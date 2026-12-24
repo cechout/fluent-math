@@ -209,8 +209,10 @@ namespace FluentMath.Controls
                 [ViewModel.BackspaceCommand] = KeyMap.Backspace,
                 [ViewModel.ClearCommand] = KeyMap.Clear
             });
-            _keys.Flash(sign);
+            _keys.Hold(sign);
         }
+
+        public void Release() => _keys?.Release();
 
         public string CopyText() => ViewModel.CopyText();
 

@@ -7,8 +7,11 @@ namespace FluentMath.Views
     {
         PadKind KeyPad { get; }
 
-        // a sign from KeyMap, typed and shown on its pad key
+        // a sign from KeyMap, typed and shown pressed on its pad key until Release
         void Press(string sign);
+
+        // the key of the last Press came up
+        void Release();
 
         // null when there is nothing to copy
         string? CopyText();

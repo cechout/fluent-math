@@ -16,15 +16,21 @@ namespace FluentMath.Views
     //
     // it stays out of text boxes and open combo boxes; with the focus tabbed into the navigation pane, only
     // characters, Backspace, Delete and the clipboard keys go to the page, the rest stays the panes
+    //
+    // a held key types once and shows its pad key pressed until it comes up; the repeats of the keyboard are dropped
     public sealed class KeyboardRouter
     {
         private readonly Frame _frame;
+
+        private VirtualKey _lastDown; // the key a character that follows was typed with
+        private (IKeyboardPage Page, VirtualKey Key)? _held; // the press whose pad key is shown down
 
         public KeyboardRouter(UIElement root, Frame frame)
         {
             _frame = frame;
 
             root.PreviewKeyDown += Root_PreviewKeyDown;
+            root.PreviewKeyUp += Root_PreviewKeyUp;
             root.CharacterReceived += Root_CharacterReceived;
         }
 
@@ -35,6 +41,9 @@ namespace FluentMath.Views
 
         private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
+            bool repeat = e.KeyStatus.WasKeyDown;
+            if (!repeat) _lastDown = e.Key;
+
             if (Page is not IKeyboardPage page || IsTyping(sender)) return;
 
             DependencyObject? focused = FocusedElement(sender);
@@ -51,10 +60,10 @@ namespace FluentMath.Views
             // Ctrl letters, unless Alt is down too; an AltGr character is Ctrl+Alt
             if (IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Menu))
             {
-                if (e.Key == VirtualKey.C) Copy(page);
-                else if (e.Key == VirtualKey.V) Paste(page);
+                if (e.Key == VirtualKey.C) { if (!repeat) Copy(page); }
+                else if (e.Key == VirtualKey.V) { if (!repeat) Paste(page); }
                 else if (e.Key >= VirtualKey.A && e.Key <= VirtualKey.Z
-                    && KeyMap.ForControlLetter((char)e.Key, page.KeyPad) is string letterSign) page.Press(letterSign);
+                    && KeyMap.ForControlLetter((char)e.Key, page.KeyPad) is string letterSign) Press(page, letterSign, e.Key, repeat);
                 else return;
 
                 e.Handled = true;
@@ -76,8 +85,13 @@ namespace FluentMath.Views
             if (sign == null) return;
 
             // Enter of the converter has nothing to do, and still must not click a focused key
-            if (page.KeyPad != PadKind.Converter || sign != KeyMap.Calculate) page.Press(sign);
+            if (page.KeyPad != PadKind.Converter || sign != KeyMap.Calculate) Press(page, sign, e.Key, repeat);
             e.Handled = true;
+        }
+
+        private void Root_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
+        {
+            if (_held is { Key: VirtualKey key } && key == e.Key) ReleaseHeld();
         }
 
         // Ctrl letters arrive here as control characters and are left out
@@ -88,8 +102,25 @@ namespace FluentMath.Views
             string? sign = KeyMap.ForCharacter(e.Character, page.KeyPad);
             if (sign == null) return;
 
-            page.Press(sign);
+            Press(page, sign, _lastDown, e.KeyStatus.WasKeyDown);
             e.Handled = true;
+        }
+
+        // a repeat is taken and dropped, so it reaches no focused button either
+        private void Press(IKeyboardPage page, string sign, VirtualKey key, bool repeat)
+        {
+            if (repeat) return;
+
+            ReleaseHeld();
+            page.Press(sign);
+            _held = (page, key);
+        }
+
+        // also when the window loses the keyboard, which then never sees the key come up
+        public void ReleaseHeld()
+        {
+            _held?.Page.Release();
+            _held = null;
         }
 
         private static bool IsDown(VirtualKey key)

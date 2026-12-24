@@ -335,8 +335,10 @@ namespace FluentMath.Views
         public void Press(string sign)
         {
             ViewModel.Press(sign);
-            _keys.Flash(sign);
+            _keys.Hold(sign);
         }
+
+        public void Release() => _keys.Release();
 
         public string? CopyText() => ViewModel.CopyText();
 
