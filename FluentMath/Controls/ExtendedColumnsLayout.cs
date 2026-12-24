@@ -15,6 +15,9 @@ namespace FluentMath.Controls
         // in px, between two items; (the row buttons bring their own padding on top)
         public double ColumnSpacing { get; set; }
 
+        // in px, added to the widest item of a column; the items stand right, so it shows on the left
+        public double ColumnExtra { get; set; }
+
         private double[] _columns = Array.Empty<double>();
         private readonly List<double> _rows = new List<double>();
 
@@ -26,7 +29,7 @@ namespace FluentMath.Controls
             for (int i = 0; i < children.Count; i++)
             {
                 children[i].Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                widths[i] = children[i].DesiredSize.Width;
+                widths[i] = children[i].DesiredSize.Width + ColumnExtra;
             }
 
             _columns = ColumnFit.Choose(widths, availableSize.Width, ColumnSpacing);

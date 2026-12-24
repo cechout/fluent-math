@@ -302,7 +302,7 @@
                 VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
                     <ItemsRepeater.Layout>
-                        <controls:ExtendedColumnsLayout ColumnSpacing="12" />
+                        <controls:ExtendedColumnsLayout ColumnExtra="10" ColumnSpacing="12" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:UnitValue">
