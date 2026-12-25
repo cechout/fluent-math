@@ -1,9 +1,13 @@
-﻿using FluentMath.Models.Layout;
+﻿using FluentMath.Models;
+using FluentMath.Models.Layout;
 using FluentMath.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using Windows.Foundation;
 
@@ -175,10 +179,14 @@ namespace FluentMath.Controls
             if (e.PropertyName == nameof(ViewModel.CalculationTokens))
             {
                 MathDisplay1.Show(ViewModel.CalculationTokens);
+                SpokenCalculation = ViewModel.CalculationTokens.Count == 0
+                    ? ""
+                    : FormulaSpeech.Speak(ViewModel.CalculationTokens, App.Settings.DecimalMarkText) + " equals";
             }
             else if (e.PropertyName == nameof(ViewModel.InputTokens))
             {
                 ShowInputLine();
+                SpeakInputLine();
             }
         }
 
@@ -198,6 +206,55 @@ namespace FluentMath.Controls
                 new CaretTarget(ViewModel.CaretTokens, ViewModel.CaretIndex));
 
             RevealCaret();
+        }
+
+
+        // === screen reader ===
+
+        // what CalculatorDisplayAutomationPeer reads: the input line in words, and the calculation above it
+        public string SpokenFormula { get; private set; } = "0";
+        public string SpokenCalculation { get; private set; } = "";
+
+        private IReadOnlyList<MathToken>? _spokenCaret; // the token list the caret stood in, null on a result
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new CalculatorDisplayAutomationPeer(this);
+
+        // a result and an error are announced wherever the focus is, a caret move only into or out of a slot
+        private void SpeakInputLine()
+        {
+            string mark = App.Settings.DecimalMarkText;
+            string before = SpokenFormula;
+            string? notice;
+
+            if (ViewModel.InputErrorText != null)
+            {
+                notice = ViewModel.InputErrorText;
+                SpokenFormula = notice;
+            }
+            else if (ViewModel.CaretTokens == null)
+            {
+                string result = FormulaSpeech.Speak(ViewModel.InputTokens, mark);
+                SpokenFormula = "result " + result;
+                notice = "equals " + result;
+            }
+            else
+            {
+                SpokenFormula = FormulaSpeech.Speak(ViewModel.InputTokens, mark);
+                notice = FormulaSpeech.CaretMove(ViewModel.InputTokens, _spokenCaret, ViewModel.CaretTokens, ViewModel.CaretIndex);
+            }
+            _spokenCaret = ViewModel.CaretTokens;
+
+            if (FrameworkElementAutomationPeer.FromElement(this) is not AutomationPeer peer) return;
+
+            if (before != SpokenFormula)
+            {
+                peer.RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, SpokenFormula);
+            }
+            if (notice != null)
+            {
+                peer.RaiseNotificationEvent(AutomationNotificationKind.ActionCompleted,
+                    AutomationNotificationProcessing.ImportantMostRecent, notice, "FormulaDisplay");
+            }
         }
 
         // keeps the caret in sight once the formula runs wider than the display
