@@ -43,6 +43,13 @@ namespace FluentMath.Models
             Changed?.Invoke(this, EventArgs.Empty);
         }
 
+        public void Remove(HistoryEntry entry)
+        {
+            if (!Entries.Remove(entry)) return;
+
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
         public void Clear()
         {
             if (Entries.Count == 0) return;

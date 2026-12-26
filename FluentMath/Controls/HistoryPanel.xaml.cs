@@ -12,7 +12,7 @@ namespace FluentMath.Controls
 {
     // the history of one calculator:
     // every successful calculation, the formula small over the result, newest first; a click types the
-    // result in at the caret, the clear key empties the list
+    // result in at the caret, a right click deletes one entry, the clear key empties the list
     public sealed partial class HistoryPanel : UserControl
     {
         // --- entry lines ---
@@ -21,6 +21,9 @@ namespace FluentMath.Controls
         private const double ResultFontSize = 22;
 
         private CalculatorViewModel? _viewModel;
+
+        // the right click menu of an entry, one for all of them; it reads its entry from the item it opens on
+        private readonly MenuFlyout _entryMenu;
 
         // the result of an entry was typed in; the page closes a sheet that covers the pad
         public event EventHandler? EntryRecalled;
@@ -31,6 +34,8 @@ namespace FluentMath.Controls
         public HistoryPanel()
         {
             this.InitializeComponent();
+
+            _entryMenu = CreateEntryMenu();
         }
 
 
@@ -78,6 +83,8 @@ namespace FluentMath.Controls
             if (args.InRecycleQueue || args.Item is not HistoryEntry entry) return;
             if (args.ItemContainer.ContentTemplateRoot is not StackPanel lines) return;
 
+            args.ItemContainer.ContextFlyout = _entryMenu;
+
             Fill(lines.Children[0], entry.ShownFormula, FormulaFontSize);
             Fill(lines.Children[1], entry.Result, ResultFontSize);
 
@@ -105,6 +112,28 @@ namespace FluentMath.Controls
 
             _viewModel.InsertFromHistory(entry);
             EntryRecalled?.Invoke(this, EventArgs.Empty);
+        }
+
+        private MenuFlyout CreateEntryMenu()
+        {
+            var delete = new MenuFlyoutItem
+            {
+                Text = "Delete",
+                Icon = new FontIcon { Glyph = "\uE74D" }
+            };
+            delete.Click += DeleteEntry_Click;
+
+            var menu = new MenuFlyout();
+            menu.Items.Add(delete);
+            return menu;
+        }
+
+        private void DeleteEntry_Click(object sender, RoutedEventArgs e)
+        {
+            if (_entryMenu.Target is not ListViewItem item) return;
+            if (EntryList.ItemFromContainer(item) is not HistoryEntry entry) return;
+
+            _viewModel?.History.Remove(entry);
         }
 
         private void ClearButton_Click(object sender, RoutedEventArgs e)

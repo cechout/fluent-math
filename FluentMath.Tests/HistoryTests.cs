@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FluentMath.Models;
 using FluentMath.Persistence.Models;
 using FluentMath.Persistence.Services;
@@ -95,6 +96,20 @@ namespace FluentMath.Tests
             viewModel.History.Clear();
 
             Assert.Empty(viewModel.History.Entries);
+            Assert.Equal(1, changes);
+        }
+
+
+        [Fact]
+        public void DeletingOneEntryLeavesTheOthers()
+        {
+            CalculatorViewModel viewModel = Typed("1", "+", "2", "=", "5", "*", "3", "=", "9", "-", "1", "=");
+            int changes = 0;
+            viewModel.History.Changed += (s, e) => changes++;
+
+            viewModel.History.Remove(viewModel.History.Entries[1]);
+
+            Assert.Equal(new[] { "8", "3" }, viewModel.History.Entries.Select(entry => Text(entry.Result)));
             Assert.Equal(1, changes);
         }
 
