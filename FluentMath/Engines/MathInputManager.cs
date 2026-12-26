@@ -382,6 +382,24 @@ namespace FluentMath.Engines
             ctx.CursorIndex++;
         }
 
+        // a value from the history where the cursor is, the cursor behind it
+        // (one that is more than a single operand goes in brackets once something else is in the list,
+        // so 2× and 1+√2 make 2×(1+√2))
+        public void InsertValue(IEnumerable<MathToken> tokens)
+        {
+            var ctx = CurrentContext;
+            List<MathToken> value = new List<MathToken>(tokens);
+
+            if (ctx.Tokens.Count > 0 && FindOperandStart(value, value.Count) != 0)
+            {
+                value.Insert(0, new MathToken(TokenType.BracketOpen, "("));
+                value.Add(new MathToken(TokenType.BracketClose, ")"));
+            }
+
+            ctx.Tokens.InsertRange(ctx.CursorIndex, value);
+            ctx.CursorIndex += value.Count;
+        }
+
         public void AddConstant(string name)
         {
             var ctx = CurrentContext;

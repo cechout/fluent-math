@@ -19,13 +19,16 @@
 
         <TextBlock
             Grid.Row="0"
-            Margin="8,0,0,0"
+            Margin="4,0,0,0"
             VerticalAlignment="Center"
             Style="{ThemeResource BodyStrongTextBlockStyle}"
             Text="History" />
 
         <!--  the entries, newest at the top; a click loads the formula again  -->
-        <!--  (both lines are MathPanels, filled in ContainerContentChanging; too wide, they shrink)  -->
+        <!--
+            (both lines are MathPanels, filled in ContainerContentChanging; too wide, they shrink;
+            the app inset of 4 inside the row and no row floor, so a row is as high as its two lines)
+        -->
         <ListView
             x:Name="EntryList"
             Grid.Row="1"
@@ -37,11 +40,14 @@
             <ListView.ItemContainerStyle>
                 <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="4,4,4,4" />
+                    <Setter Property="MinHeight" Value="0" />
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="models:HistoryEntry">
-                    <StackPanel Padding="0,8,0,8" Spacing="2">
+                    <StackPanel Spacing="2">
                         <Viewbox
                             HorizontalAlignment="Right"
                             Stretch="Uniform"
@@ -62,7 +68,7 @@
         <TextBlock
             x:Name="EmptyText"
             Grid.Row="1"
-            Margin="8,4,8,0"
+            Margin="4,4,4,0"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{ThemeResource BodyTextBlockStyle}"
             Text="There's no history yet" />

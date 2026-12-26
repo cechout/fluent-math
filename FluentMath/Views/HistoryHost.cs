@@ -45,8 +45,8 @@ namespace FluentMath.Views
 
         private bool _isCompact;
         private bool _isWide;
-        private bool _isDockOpen; // closed the first time, then remembered for the session
-        private bool _isSheetOpen;
+        private bool _isOpen; // closed the first time, then kept for the session, narrow or wide
+        private bool _isSheetShown;
         private double _paneWidth = PaneStartWidth;
         private Storyboard? _sheetMotion;
 
@@ -92,20 +92,13 @@ namespace FluentMath.Views
         {
             if (_isCompact) return;
 
-            if (_isWide)
-            {
-                _isDockOpen = !_isDockOpen;
-                Update();
-            }
-            else if (_isSheetOpen) CloseSheet();
-            else OpenSheet();
+            _isOpen = !_isOpen;
+            Update(animated: true);
         }
 
         public void SetCompact(bool compact)
         {
             _isCompact = compact;
-            if (compact) CloseSheet(animated: false);
-
             Update();
         }
 
@@ -115,13 +108,14 @@ namespace FluentMath.Views
 
         // === docking ===
 
-        private void Update()
+        // open or closed stays as it was across a change between narrow and wide, only the place changes
+        // (that change is not animated; a toggle is)
+        private void Update(bool animated = false)
         {
-            bool wide = !_isCompact && _page.ActualWidth >= DockFromWidth;
-            if (wide && !_isWide) CloseSheet(animated: false);
-            _isWide = wide;
+            _isWide = !_isCompact && _page.ActualWidth >= DockFromWidth;
 
-            ShowDock(wide && _isDockOpen);
+            ShowDock(_isOpen && _isWide);
+            ShowSheet(_isOpen && !_isWide && !_isCompact, animated);
             ShowPressed();
         }
 
@@ -170,29 +164,39 @@ namespace FluentMath.Views
 
         // === sheet ===
 
-        private void OpenSheet()
+        // a tap beside the sheet or a click on an entry closes it
+        private void CloseSheet()
         {
-            _isSheetOpen = true;
-            ShowPressed();
+            if (!_isSheetShown) return;
 
-            MoveTo(_sheet);
-            _sheet.Visibility = Visibility.Visible;
-            _dismiss.Visibility = Visibility.Visible;
-
-            // the height is only known after a layout pass
-            _sheet.UpdateLayout();
-            Slide(_sheet.ActualHeight, 0, SlideInTime, null);
+            _isOpen = false;
+            Update(animated: true);
         }
 
-        private void CloseSheet() => CloseSheet(animated: true);
-
-        private void CloseSheet(bool animated)
+        private void ShowSheet(bool show, bool animated)
         {
-            if (!_isSheetOpen) return;
+            if (show == _isSheetShown) return;
+            _isSheetShown = show;
 
-            _isSheetOpen = false;
-            ShowPressed();
-            _dismiss.Visibility = Visibility.Collapsed;
+            _dismiss.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+            if (show)
+            {
+                MoveTo(_sheet);
+                _sheet.Visibility = Visibility.Visible;
+
+                if (!animated)
+                {
+                    _sheetMotion?.Stop();
+                    _slide.Y = 0;
+                    return;
+                }
+
+                // the height is only known after a layout pass
+                _sheet.UpdateLayout();
+                Slide(_sheet.ActualHeight, 0, SlideInTime, null);
+                return;
+            }
 
             if (!animated)
             {
@@ -203,7 +207,7 @@ namespace FluentMath.Views
 
             Slide(_slide.Y, _sheet.ActualHeight, SlideOutTime, () =>
             {
-                if (!_isSheetOpen) _sheet.Visibility = Visibility.Collapsed;
+                if (!_isSheetShown) _sheet.Visibility = Visibility.Collapsed;
             });
         }
 
@@ -243,7 +247,7 @@ namespace FluentMath.Views
         // a toggle that switches a mode is an accent key while on
         private void ShowPressed()
         {
-            bool on = _isWide ? _isDockOpen : _isSheetOpen;
+            bool on = _isOpen && !_isCompact;
             string style = on ? "AccentButtonStyle" : "SubtleBarButtonStyle";
 
             _button.Style = (Style)Application.Current.Resources[style];

@@ -6,17 +6,20 @@ using System.Text.Json;
 
 namespace FluentMath.Models
 {
-    // one calculation of the history: the formula as typed, to load it again, and the result in the form
-    // it was shown in at =
+    // one calculation of the history: the formula as typed and the result in the form it was shown in at
+    // =, both to draw, and the result as input tokens, which a click types in at the caret
     public class HistoryEntry
     {
         public IReadOnlyList<MathToken> Formula { get; }
         public IReadOnlyList<MathToken> Result { get; }
+        public IReadOnlyList<MathToken> Value { get; }
 
-        public HistoryEntry(IReadOnlyList<MathToken> formula, IReadOnlyList<MathToken> result)
+        public HistoryEntry(IReadOnlyList<MathToken> formula, IReadOnlyList<MathToken> result,
+            IReadOnlyList<MathToken> value)
         {
             Formula = formula;
             Result = result;
+            Value = value;
         }
 
         // the formula as the calculation line reads it, with the brackets the evaluator implies

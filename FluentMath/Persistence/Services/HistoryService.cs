@@ -58,9 +58,10 @@ namespace FluentMath.Persistence.Services
 
                 List<MathToken>? formula = TokenCodec.FromData(entry.Formula);
                 List<MathToken>? result = TokenCodec.FromData(entry.Result);
-                if (formula == null || result == null || result.Count == 0) continue;
+                List<MathToken>? value = TokenCodec.FromData(entry.Value);
+                if (formula == null || result == null || value == null || result.Count == 0 || value.Count == 0) continue;
 
-                yield return new HistoryEntry(formula, result);
+                yield return new HistoryEntry(formula, result, value);
             }
         }
 
@@ -72,7 +73,8 @@ namespace FluentMath.Persistence.Services
                 entries.Add(new HistoryEntryData
                 {
                     Formula = TokenCodec.ToData(entry.Formula),
-                    Result = TokenCodec.ToData(entry.Result)
+                    Result = TokenCodec.ToData(entry.Result),
+                    Value = TokenCodec.ToData(entry.Value)
                 });
             }
 

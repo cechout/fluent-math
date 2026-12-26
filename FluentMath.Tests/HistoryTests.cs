@@ -99,32 +99,75 @@ namespace FluentMath.Tests
         }
 
 
-        // === what comes back ===
+        // === what a click types ===
 
         [Fact]
-        public void ARecalledEntryIsTheInputAgainAndEvaluatesTheSame()
+        public void AClickTypesTheResultInAtTheCaret()
         {
-            CalculatorViewModel viewModel = Typed("1", "cmd_frac", "2", "cmd_nav_right", "+", "3", "=", "9", "=");
-            HistoryEntry first = viewModel.History.Entries[1];
+            CalculatorViewModel viewModel = Typed("1", "+", "2", "=", "5", "*");
 
-            viewModel.Recall(first);
+            viewModel.InsertFromHistory(viewModel.History.Entries[0]);
 
             Assert.NotNull(viewModel.CaretTokens);
-            Assert.Equal(Text(first.Formula), Text(viewModel.InputTokens));
+            Assert.Equal("5×3", Text(viewModel.InputTokens));
 
             CalculatorViewModelTests.Press(viewModel, "=");
-            Assert.Equal(Text(first.Result), Text(viewModel.InputTokens));
+            Assert.Equal("15", Text(viewModel.InputTokens));
         }
 
         [Fact]
-        public void TypingAfterARecallEditsTheFormula()
+        public void TheValueGoesInBetweenWhatIsTypedLeftAndRight()
         {
-            CalculatorViewModel viewModel = Typed("1", "+", "2", "=");
+            CalculatorViewModel viewModel = Typed("1", "+", "2", "=", "AC", "+", "1", "cmd_nav_left", "cmd_nav_left");
 
-            viewModel.Recall(viewModel.History.Entries[0]);
-            CalculatorViewModelTests.Press(viewModel, "0", "=");
+            viewModel.InsertFromHistory(viewModel.History.Entries[0]);
 
-            Assert.Equal("21", Text(viewModel.InputTokens));
+            Assert.Equal("3+1", Text(viewModel.InputTokens));
+        }
+
+        [Fact]
+        public void OnAShownResultTheValueStartsOver()
+        {
+            CalculatorViewModel viewModel = Typed("1", "+", "2", "=", "4", "=");
+
+            viewModel.InsertFromHistory(viewModel.History.Entries[1]);
+
+            Assert.Equal("3", Text(viewModel.InputTokens));
+        }
+
+        [Fact]
+        public void ANegativeValueBindsAsOneOperand()
+        {
+            CalculatorViewModel viewModel = Typed("0", "-", "3", "=", "5", "*");
+
+            viewModel.InsertFromHistory(viewModel.History.Entries[0]);
+            CalculatorViewModelTests.Press(viewModel, "cmd_pow_2", "=");
+
+            Assert.Equal("45", Text(viewModel.InputTokens));
+        }
+
+        // the digits carry the full value, as continuing from a result does
+        [Fact]
+        public void TheValueKeepsItsFullPrecision()
+        {
+            var viewModel = new CalculatorViewModel(new CalculatorSettings { ExactFirst = false });
+            CalculatorViewModelTests.Press(viewModel, "1", "/", "3", "=", "AC");
+
+            viewModel.InsertFromHistory(viewModel.History.Entries[0]);
+            CalculatorViewModelTests.Press(viewModel, "*", "3", "=");
+
+            Assert.Equal("1", Text(viewModel.InputTokens));
+        }
+
+        [Fact]
+        public void TheEntryStaysAsItWasAfterItsValueIsEdited()
+        {
+            CalculatorViewModel viewModel = Typed("1", "2", "+", "1", "=", "AC");
+
+            viewModel.InsertFromHistory(viewModel.History.Entries[0]);
+            CalculatorViewModelTests.Press(viewModel, "back");
+
+            Assert.Equal("13", Text(viewModel.History.Entries[0].Value));
         }
 
 
@@ -184,7 +227,12 @@ namespace FluentMath.Tests
                 {
                     ["ScientificPage"] = new List<HistoryEntryData>
                     {
-                        new HistoryEntryData { Formula = TokenCodec.ToData(entry.Formula), Result = TokenCodec.ToData(entry.Result) }
+                        new HistoryEntryData
+                        {
+                            Formula = TokenCodec.ToData(entry.Formula),
+                            Result = TokenCodec.ToData(entry.Result),
+                            Value = TokenCodec.ToData(entry.Value)
+                        }
                     }
                 }
             };

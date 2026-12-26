@@ -14,5 +14,6 @@ namespace FluentMath.Persistence.Models
     {
         public List<TokenData> Formula { get; set; } = new List<TokenData>();
         public List<TokenData> Result { get; set; } = new List<TokenData>();
+        public List<TokenData> Value { get; set; } = new List<TokenData>();
     }
 }

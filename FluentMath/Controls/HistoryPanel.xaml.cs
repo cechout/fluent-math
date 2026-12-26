@@ -11,8 +11,8 @@ using System.Collections.Specialized;
 namespace FluentMath.Controls
 {
     // the history of one calculator:
-    // every successful calculation, the formula small over the result, newest first; a click hands the
-    // entry back to the ViewModel, the clear key empties the list
+    // every successful calculation, the formula small over the result, newest first; a click types the
+    // result in at the caret, the clear key empties the list
     public sealed partial class HistoryPanel : UserControl
     {
         // --- entry lines ---
@@ -22,7 +22,7 @@ namespace FluentMath.Controls
 
         private CalculatorViewModel? _viewModel;
 
-        // an entry was loaded into the input line; the page closes a panel that covers the pad
+        // the result of an entry was typed in; the page closes a sheet that covers the pad
         public event EventHandler? EntryRecalled;
 
 
@@ -103,7 +103,7 @@ namespace FluentMath.Controls
         {
             if (e.ClickedItem is not HistoryEntry entry || _viewModel == null) return;
 
-            _viewModel.Recall(entry);
+            _viewModel.InsertFromHistory(entry);
             EntryRecalled?.Invoke(this, EventArgs.Empty);
         }
 
