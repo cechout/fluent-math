@@ -2256,9 +2256,13 @@
             Visibility="Collapsed" />
 
         <!--  history grab  -->
-        <!--  (PreviousAndNext trades the calculator column against the history column; their MinWidth is how far it goes)  -->
+        <!--
+            (PreviousAndNext trades the calculator column against the history column; their MinWidth is how far it goes;
+            over the pane, which reaches into the band)
+        -->
         <toolkit:GridSplitter
             x:Name="HistorySplitter"
+            Canvas.ZIndex="1"
             Grid.RowSpan="4"
             Grid.Column="1"
             Margin="0,-4,0,-4"
@@ -2269,12 +2273,16 @@
             Visibility="Collapsed" />
 
         <!--  history pane, docked  -->
-        <!--  (flush on the window edges, so the list scrolls there; the panel carries the inset inside)  -->
+        <!--
+            flush on the window edges and on the divider, so the list scrolls there and its rows keep the
+            same inset on both sides; the panel carries the inset inside
+            (the left side reaches over the half of the splitter band right of the line)
+        -->
         <Border
             x:Name="HistoryDock"
             Grid.RowSpan="4"
             Grid.Column="2"
-            Margin="0,-4,-4,-4"
+            Margin="-4,-4,-4,-4"
             Visibility="Collapsed" />
 
         <!--  history sheet, narrow window  -->
