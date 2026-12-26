@@ -49,10 +49,12 @@
                 x:Name="CompactReturnButton"
                 Grid.Column="1"
                 VerticalAlignment="Top"
+                AutomationProperties.Name="Back to full window"
                 Click="CompactReturnButton_Click"
                 SizeChanged="TitleBarElement_SizeChanged"
                 Style="{StaticResource SubtleBarButtonStyle}"
-                Visibility="Collapsed">
+                Visibility="Collapsed"
+                ToolTipService.ToolTip="Back to full window">
                 <FontIcon FontSize="16" Glyph="&#xEE47;" />
             </Button>
 

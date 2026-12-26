@@ -50,8 +50,10 @@
                     Width="32"
                     Height="32"
                     Padding="0"
+                    AutomationProperties.Name="Compact mode"
                     Click="CompactButton_Click"
-                    Style="{StaticResource SubtleBarButtonStyle}">
+                    Style="{StaticResource SubtleBarButtonStyle}"
+                    ToolTipService.ToolTip="Compact mode">
                     <FontIcon FontSize="16" Glyph="&#xEE49;" />
                 </Button>
             </StackPanel>
@@ -69,20 +71,24 @@
                     Width="32"
                     Height="32"
                     Padding="0"
+                    AutomationProperties.Name="History"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_history"
                     IsEnabled="False"
-                    Style="{StaticResource SubtleBarButtonStyle}">
+                    Style="{StaticResource SubtleBarButtonStyle}"
+                    ToolTipService.ToolTip="History">
                     <FontIcon FontSize="16" Glyph="&#xE81C;" />
                 </Button>
                 <Button
                     Width="32"
                     Height="32"
                     Padding="0"
+                    AutomationProperties.Name="Memory"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_memory"
                     IsEnabled="False"
-                    Style="{StaticResource SubtleBarButtonStyle}">
+                    Style="{StaticResource SubtleBarButtonStyle}"
+                    ToolTipService.ToolTip="Memory">
                     <FontIcon FontSize="16" Glyph="&#xE8F1;" />
                 </Button>
             </StackPanel>
@@ -129,6 +135,8 @@
 
                     <Button
                         Height="{StaticResource BarKeyHeight}"
+                        AutomationProperties.AcceleratorKey="Down"
+                        AutomationProperties.Name="Move down"
                         Command="{x:Bind ViewModel.InputCommand}"
                         CommandParameter="cmd_nav_down"
                         Style="{StaticResource SubtleBarButtonStyle}"
@@ -137,6 +145,8 @@
                     </Button>
                     <Button
                         Height="{StaticResource BarKeyHeight}"
+                        AutomationProperties.AcceleratorKey="Up"
+                        AutomationProperties.Name="Move up"
                         Command="{x:Bind ViewModel.InputCommand}"
                         CommandParameter="cmd_nav_up"
                         Style="{StaticResource SubtleBarButtonStyle}"
@@ -145,6 +155,8 @@
                     </Button>
                     <Button
                         Height="{StaticResource BarKeyHeight}"
+                        AutomationProperties.AcceleratorKey="Left"
+                        AutomationProperties.Name="Move left"
                         Command="{x:Bind ViewModel.InputCommand}"
                         CommandParameter="cmd_nav_left"
                         Style="{StaticResource SubtleBarButtonStyle}"
@@ -153,6 +165,8 @@
                     </Button>
                     <Button
                         Height="{StaticResource BarKeyHeight}"
+                        AutomationProperties.AcceleratorKey="Right"
+                        AutomationProperties.Name="Move right"
                         Command="{x:Bind ViewModel.InputCommand}"
                         CommandParameter="cmd_nav_right"
                         Style="{StaticResource SubtleBarButtonStyle}"
@@ -281,6 +295,7 @@
                                             Grid.Row="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_trig_inv"
                                             Style="{StaticResource OperatorButtonStyle}"
@@ -291,6 +306,7 @@
                                             Grid.Row="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_trig_inv"
                                             Style="{ThemeResource AccentButtonStyle}"
@@ -301,6 +317,7 @@
                                             Grid.Row="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Hyperbolic"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_trig_hyp"
                                             Style="{StaticResource OperatorButtonStyle}"
@@ -311,6 +328,7 @@
                                             Grid.Row="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Hyperbolic"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_trig_hyp"
                                             Style="{ThemeResource AccentButtonStyle}"
@@ -340,6 +358,8 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="S"
+                                            AutomationProperties.Name="Sine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_sin"
@@ -352,6 +372,8 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="O"
+                                            AutomationProperties.Name="Cosine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_cos"
@@ -364,6 +386,8 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="T"
+                                            AutomationProperties.Name="Tangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_tan"
@@ -376,6 +400,7 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Secant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_sec"
@@ -387,6 +412,7 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Cosecant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_csc"
@@ -398,6 +424,7 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Cotangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_cot"
@@ -427,6 +454,8 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="Shift+S"
+                                            AutomationProperties.Name="Arcsine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_asin"
@@ -439,6 +468,8 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="Shift+O"
+                                            AutomationProperties.Name="Arccosine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_acos"
@@ -451,6 +482,8 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="Shift+T"
+                                            AutomationProperties.Name="Arctangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_atan"
@@ -463,6 +496,7 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Arcsecant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_asec"
@@ -474,6 +508,7 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Arccosecant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_acsc"
@@ -485,6 +520,7 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Arccotangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_acot"
@@ -514,6 +550,8 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="Ctrl+S"
+                                            AutomationProperties.Name="Hyperbolic sine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_sinh"
@@ -526,6 +564,8 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="Ctrl+O"
+                                            AutomationProperties.Name="Hyperbolic cosine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_cosh"
@@ -538,6 +578,8 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.AcceleratorKey="Ctrl+T"
+                                            AutomationProperties.Name="Hyperbolic tangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_tanh"
@@ -550,6 +592,7 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Hyperbolic secant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_sech"
@@ -561,6 +604,7 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Hyperbolic cosecant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_csch"
@@ -572,6 +616,7 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Hyperbolic cotangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_coth"
@@ -601,6 +646,7 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse hyperbolic sine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_asinh"
@@ -612,6 +658,7 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse hyperbolic cosine"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_acosh"
@@ -623,6 +670,7 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse hyperbolic tangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_atanh"
@@ -634,6 +682,7 @@
                                             Grid.Column="0"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse hyperbolic secant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_asech"
@@ -645,6 +694,7 @@
                                             Grid.Column="1"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse hyperbolic cosecant"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_acsch"
@@ -656,6 +706,7 @@
                                             Grid.Column="2"
                                             Width="{StaticResource PanelKeyWidth}"
                                             Height="{StaticResource PanelKeyHeight}"
+                                            AutomationProperties.Name="Inverse hyperbolic cotangent"
                                             Click="FlyoutKey_Click"
                                             Command="{x:Bind ViewModel.InputCommand}"
                                             CommandParameter="cmd_acoth"
@@ -716,6 +767,7 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Absolute value"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_abs"
@@ -727,10 +779,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Floor"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_floor"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Floor">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="⌊x⌋" />
                                     </Button>
                                     <Button
@@ -738,10 +792,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Ceiling"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_ceil"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Ceiling">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="⌈x⌉" />
                                     </Button>
                                     <Button
@@ -749,6 +805,8 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.AcceleratorKey="M"
+                                        AutomationProperties.Name="Degrees, minutes, seconds"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_dms"
@@ -761,10 +819,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Decimal degrees"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_degrees"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Decimal degrees">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="deg" />
                                     </Button>
                                 </Grid>
@@ -820,10 +880,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Integral"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_integral"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Integral">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="∫" />
                                     </Button>
 
@@ -832,10 +894,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Derivative"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_derivative"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Derivative">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="d/dx" />
                                     </Button>
 
@@ -844,10 +908,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Variable x"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_x"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Variable x">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="x" />
                                     </Button>
 
@@ -856,10 +922,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Sum"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_sum"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Sum">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Σ" />
                                     </Button>
 
@@ -868,10 +936,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Product"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_product"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Product">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Π" />
                                     </Button>
                                 </Grid>
@@ -927,10 +997,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Greatest common divisor"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_gcd"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Greatest common divisor">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="GCD" />
                                     </Button>
 
@@ -939,10 +1011,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Least common multiple"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_lcm"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Least common multiple">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="LCM" />
                                     </Button>
 
@@ -951,10 +1025,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Division with remainder"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_div_r"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Division with remainder">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="÷R" />
                                     </Button>
 
@@ -963,10 +1039,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Prime factors"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prime"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Prime factors">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="FACT" />
                                     </Button>
 
@@ -975,10 +1053,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Integer part"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_int"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Integer part">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Int" />
                                     </Button>
 
@@ -987,10 +1067,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Greatest integer"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_intg"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Greatest integer">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Intg" />
                                     </Button>
                                 </Grid>
@@ -1046,10 +1128,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Permutations"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_npr"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Permutations">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="nPr" />
                                     </Button>
 
@@ -1058,10 +1142,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Combinations"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_ncr"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Combinations">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="nCr" />
                                     </Button>
 
@@ -1070,10 +1156,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Random number"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_rand"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Random number">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Ran#" />
                                     </Button>
 
@@ -1082,10 +1170,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Random integer"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_ranint"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Random integer">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="RanInt#" />
                                     </Button>
 
@@ -1094,10 +1184,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Round"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_rnd"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Round">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Rnd" />
                                     </Button>
 
@@ -1106,10 +1198,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Round to decimal places"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_rndfix"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Round to decimal places">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="RndFix" />
                                     </Button>
                                 </Grid>
@@ -1163,10 +1257,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Polar coordinates"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_pol"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Polar coordinates">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Pol" />
                                     </Button>
 
@@ -1175,10 +1271,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Rectangular coordinates"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_rec"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Rectangular coordinates">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="Rec" />
                                     </Button>
                                 </Grid>
@@ -1241,10 +1339,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Engineering notation"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_eng"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Engineering notation">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="ENG" />
                                     </Button>
 
@@ -1253,10 +1353,12 @@
                                         Grid.Column="0"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Engineering notation, back"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_eng_back"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Engineering notation, back">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="←ENG" />
                                     </Button>
 
@@ -1265,10 +1367,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Milli"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_milli"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Milli (10⁻³)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="m" />
                                     </Button>
 
@@ -1277,10 +1381,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Micro"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_micro"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Micro (10⁻⁶)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="µ" />
                                     </Button>
 
@@ -1289,10 +1395,12 @@
                                         Grid.Column="3"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Nano"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_nano"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Nano (10⁻⁹)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="n" />
                                     </Button>
 
@@ -1301,10 +1409,12 @@
                                         Grid.Column="4"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Pico"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_pico"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Pico (10⁻¹²)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="p" />
                                     </Button>
 
@@ -1313,10 +1423,12 @@
                                         Grid.Column="5"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Femto"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_femto"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Femto (10⁻¹⁵)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="f" />
                                     </Button>
 
@@ -1325,10 +1437,12 @@
                                         Grid.Column="1"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Kilo"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_kilo"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Kilo (10³)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="k" />
                                     </Button>
 
@@ -1337,10 +1451,12 @@
                                         Grid.Column="2"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Mega"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_mega"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Mega (10⁶)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="M" />
                                     </Button>
 
@@ -1349,10 +1465,12 @@
                                         Grid.Column="3"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Giga"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_giga"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Giga (10⁹)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="G" />
                                     </Button>
 
@@ -1361,10 +1479,12 @@
                                         Grid.Column="4"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Tera"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_tera"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Tera (10¹²)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="T" />
                                     </Button>
 
@@ -1373,10 +1493,12 @@
                                         Grid.Column="5"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Peta"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_peta"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Peta (10¹⁵)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="P" />
                                     </Button>
 
@@ -1385,10 +1507,12 @@
                                         Grid.Column="6"
                                         Width="{StaticResource PanelKeyWidth}"
                                         Height="{StaticResource PanelKeyHeight}"
+                                        AutomationProperties.Name="Exa"
                                         Click="FlyoutKey_Click"
                                         Command="{x:Bind ViewModel.InputCommand}"
                                         CommandParameter="cmd_prefix_exa"
-                                        Style="{StaticResource NumberPadButtonStyle}">
+                                        Style="{StaticResource NumberPadButtonStyle}"
+                                        ToolTipService.ToolTip="Exa (10¹⁸)">
                                         <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="E" />
                                     </Button>
                                 </Grid>
@@ -1446,9 +1570,11 @@
                 Padding="0"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Bottom"
+                AutomationProperties.Name="Scroll left"
                 Click="PanelScrollLeft_Click"
                 Style="{StaticResource SubtleBarButtonStyle}"
-                Visibility="Collapsed">
+                Visibility="Collapsed"
+                ToolTipService.ToolTip="Scroll left">
                 <FontIcon FontSize="12" Glyph="&#xE76B;" />
             </Button>
 
@@ -1461,9 +1587,11 @@
                 Padding="0"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
+                AutomationProperties.Name="Scroll right"
                 Click="PanelScrollRight_Click"
                 Style="{StaticResource SubtleBarButtonStyle}"
-                Visibility="Collapsed">
+                Visibility="Collapsed"
+                ToolTipService.ToolTip="Scroll right">
                 <FontIcon FontSize="12" Glyph="&#xE76C;" />
             </Button>
 
@@ -1501,10 +1629,12 @@
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Shift"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_shift"
                     Style="{StaticResource OperatorButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsNormalLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsNormalLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Shift">
                     <FontIcon FontSize="14" Glyph="&#xE752;" />
                 </Button>
                 <Button
@@ -1512,10 +1642,12 @@
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Shift"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_shift"
                     Style="{ThemeResource AccentButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Shift">
                     <FontIcon FontSize="14" Glyph="&#xE752;" />
                 </Button>
                 <Button
@@ -1523,6 +1655,8 @@
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="/"
+                    AutomationProperties.Name="Fraction"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_frac"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1564,10 +1698,12 @@
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Mixed fraction"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_frac_mixed"
                     Style="{StaticResource OperatorButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Mixed fraction">
                     <!--  the mixed fraction: the same stack with the whole part in front  -->
                     <StackPanel
                         HorizontalAlignment="Center"
@@ -1612,6 +1748,8 @@
                     Grid.Column="2"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="@"
+                    AutomationProperties.Name="Square root"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_sqrt"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1624,6 +1762,8 @@
                     Grid.Column="2"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="Ctrl+Y"
+                    AutomationProperties.Name="Root"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_root_n"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1636,6 +1776,8 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="Q"
+                    AutomationProperties.Name="Square"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_pow_2"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1648,6 +1790,8 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="^"
+                    AutomationProperties.Name="Power"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_pow_n"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1660,6 +1804,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="N"
+                    AutomationProperties.Name="Natural logarithm"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_ln"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1672,6 +1818,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="Ctrl+N"
+                    AutomationProperties.Name="Power of e"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_pow_e"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1686,6 +1834,8 @@
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="R"
+                    AutomationProperties.Name="Reciprocal"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_inv"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1698,6 +1848,8 @@
                     Grid.Column="0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="!"
+                    AutomationProperties.Name="Factorial"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_fact"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1710,6 +1862,8 @@
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="L"
+                    AutomationProperties.Name="Logarithm"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_log"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1722,10 +1876,12 @@
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Logarithm to a base"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_log_b"
                     Style="{StaticResource OperatorButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Logarithm to a base">
                     <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="logₙ" />
                 </Button>
                 <Button
@@ -1733,6 +1889,7 @@
                     Grid.Column="2"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Last answer"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_ans"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1744,6 +1901,8 @@
                     Grid.Column="2"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="%"
+                    AutomationProperties.Name="Percent"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_percent"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1756,6 +1915,8 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="("
+                    AutomationProperties.Name="Open bracket"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_paren_open"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1767,6 +1928,8 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="E"
+                    AutomationProperties.Name="Euler number"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_e"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1779,6 +1942,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey=")"
+                    AutomationProperties.Name="Close bracket"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_paren_close"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1791,6 +1956,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="P"
+                    AutomationProperties.Name="Pi"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_pi"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1835,6 +2002,8 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="Backspace"
+                    AutomationProperties.Name="Delete"
                     Command="{x:Bind ViewModel.BackspaceCommand}"
                     Style="{StaticResource OperatorButtonStyle}"
                     ToolTipService.ToolTip="Delete (Backspace)">
@@ -1845,6 +2014,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="Esc"
+                    AutomationProperties.Name="Clear"
                     Command="{x:Bind ViewModel.ClearCommand}"
                     Style="{StaticResource OperatorButtonStyle}"
                     ToolTipService.ToolTip="Clear (Esc)">
@@ -1887,6 +2058,8 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="*"
+                    AutomationProperties.Name="Multiply"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="*"
                     Style="{StaticResource OperatorButtonStyle}">
@@ -1897,6 +2070,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey=":"
+                    AutomationProperties.Name="Divide"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="/"
                     Style="{StaticResource OperatorButtonStyle}"
@@ -1940,6 +2115,8 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="+"
+                    AutomationProperties.Name="Plus"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="+"
                     Style="{StaticResource OperatorButtonStyle}">
@@ -1950,6 +2127,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="-"
+                    AutomationProperties.Name="Minus"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="-"
                     Style="{StaticResource OperatorButtonStyle}">
@@ -1972,6 +2151,8 @@
                     Grid.Column="1"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="."
+                    AutomationProperties.Name="Decimal mark"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="."
                     Style="{StaticResource NumberPadButtonStyle}">
@@ -1983,6 +2164,8 @@
                     Grid.Column="2"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="X"
+                    AutomationProperties.Name="Times ten to the power"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_exp"
                     Style="{StaticResource NumberPadButtonStyle}"
@@ -1997,10 +2180,12 @@
                     Grid.Column="2"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Variable x"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_x"
                     Style="{StaticResource NumberPadButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Variable x">
                     <TextBlock Style="{ThemeResource BodyLargeTextBlockStyle}" Text="x" />
                 </Button>
                 <Button
@@ -2008,9 +2193,11 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Switch result form"
                     Command="{x:Bind ViewModel.ToggleAnswerFormCommand}"
                     Style="{StaticResource OperatorButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsNormalLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsNormalLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Switch result form">
                     <FontIcon FontSize="14" Glyph="&#xE8AB;" />
                 </Button>
                 <!--  improper ⇔ mixed fraction, the a b/c ⇔ d/c of a Casio  -->
@@ -2019,10 +2206,12 @@
                     Grid.Column="3"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.Name="Improper or mixed fraction"
                     Command="{x:Bind ViewModel.InputCommand}"
                     CommandParameter="cmd_frac_swap"
                     Style="{StaticResource OperatorButtonStyle}"
-                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}">
+                    Visibility="{x:Bind ViewModel.IsShiftLayer, Mode=OneWay}"
+                    ToolTipService.ToolTip="Improper or mixed fraction">
                     <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="ab/c" />
                 </Button>
                 <Button
@@ -2030,6 +2219,8 @@
                     Grid.Column="4"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
+                    AutomationProperties.AcceleratorKey="Enter"
+                    AutomationProperties.Name="Equals"
                     Command="{x:Bind ViewModel.CalculateCommand}"
                     Style="{ThemeResource AccentButtonStyle}"
                     ToolTipService.ToolTip="Equals (Enter)">

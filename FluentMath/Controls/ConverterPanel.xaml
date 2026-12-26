@@ -62,8 +62,10 @@
                         Width="32"
                         Height="32"
                         Padding="0"
+                        AutomationProperties.Name="Compact mode"
                         Click="CompactButton_Click"
-                        Style="{StaticResource SubtleBarButtonStyle}">
+                        Style="{StaticResource SubtleBarButtonStyle}"
+                        ToolTipService.ToolTip="Compact mode">
                         <FontIcon FontSize="16" Glyph="&#xEE49;" />
                     </Button>
 
@@ -74,8 +76,10 @@
                         Width="32"
                         Height="32"
                         Padding="0"
+                        AutomationProperties.Name="All units"
                         Click="ExtendedButton_Click"
-                        Style="{StaticResource SubtleBarButtonStyle}">
+                        Style="{StaticResource SubtleBarButtonStyle}"
+                        ToolTipService.ToolTip="All units">
                         <FontIcon FontSize="16" Glyph="&#xE8FD;" />
                     </Button>
                 </StackPanel>
@@ -380,9 +384,11 @@
                 Grid.Column="0"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
+                AutomationProperties.Name="Refresh rates"
                 Command="{x:Bind ViewModel.RefreshCommand}"
                 Style="{StaticResource OperatorButtonStyle}"
-                Visibility="{x:Bind ViewModel.CanRefresh}">
+                Visibility="{x:Bind ViewModel.CanRefresh}"
+                ToolTipService.ToolTip="Refresh rates">
                 <FontIcon FontSize="16" Glyph="&#xE895;" />
             </Button>
             <Button
@@ -390,6 +396,8 @@
                 Grid.Column="1"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
+                AutomationProperties.AcceleratorKey="Esc"
+                AutomationProperties.Name="Clear"
                 Command="{x:Bind ViewModel.ClearCommand}"
                 Style="{StaticResource OperatorButtonStyle}"
                 ToolTipService.ToolTip="Clear (Esc)">
@@ -403,6 +411,8 @@
                 Grid.Column="2"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
+                AutomationProperties.AcceleratorKey="Backspace"
+                AutomationProperties.Name="Delete"
                 Command="{x:Bind ViewModel.BackspaceCommand}"
                 Style="{StaticResource OperatorButtonStyle}"
                 ToolTipService.ToolTip="Delete (Backspace)">
@@ -507,6 +517,8 @@
                 Grid.Column="0"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
+                AutomationProperties.AcceleratorKey="."
+                AutomationProperties.Name="Decimal mark"
                 Command="{x:Bind ViewModel.InputCommand}"
                 CommandParameter="."
                 Style="{StaticResource NumberPadButtonStyle}">
