@@ -110,6 +110,25 @@
             </Button>
         </Grid>
 
+        <!--  title bar divider  -->
+        <!--
+            the divider of a docked history continued through the bar, placed by the page through
+            ShowTitleBarDivider; 33 high, since the navigation view keeps a transparent 1px border above
+            its content (spans both rows, so it does not make the Auto row taller)
+        -->
+        <Rectangle
+            x:Name="TitleBarDivider"
+            Grid.RowSpan="2"
+            Width="1"
+            Height="33"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+            IsHitTestVisible="False"
+            RadiusX="0.5"
+            RadiusY="0.5"
+            Visibility="Collapsed" />
+
         <!--  navigation view  -->
         <NavigationView
             x:Name="NavView"

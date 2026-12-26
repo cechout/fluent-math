@@ -49,6 +49,8 @@ namespace FluentMath.Views
         private bool _isSheetShown;
         private double _paneWidth = PaneStartWidth;
         private Storyboard? _sheetMotion;
+        private double? _titleBarDivider; // where the divider was last reported to the title bar
+        private bool _isLoaded; // a cached page off screen still sees every layout pass
 
 
         // === constructor ===
@@ -78,6 +80,19 @@ namespace FluentMath.Views
 
             _dismiss.Tapped += (s, e) => CloseSheet();
             _page.SizeChanged += (s, e) => Update();
+
+            // the title bar continues the divider; any layout pass can move it, a drag or a resize
+            _page.LayoutUpdated += (s, e) => ReportTitleBarDivider();
+            _page.Loaded += (s, e) =>
+            {
+                _isLoaded = true;
+                ReportTitleBarDivider();
+            };
+            _page.Unloaded += (s, e) =>
+            {
+                _isLoaded = false;
+                ReportTitleBarDivider();
+            };
 
             Update();
         }
@@ -154,6 +169,21 @@ namespace FluentMath.Views
             _paneColumn.Width = new GridLength(_paneWidth);
         }
 
+
+        // the x of the line in the window, null while the pane is not docked or the page is not shown
+        private void ReportTitleBarDivider()
+        {
+            double? x = null;
+            if (_isLoaded && _splitterLine.Visibility == Visibility.Visible)
+            {
+                x = _splitterLine.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+            }
+
+            if (x == _titleBarDivider) return;
+
+            _titleBarDivider = x;
+            MainWindow.Instance.ShowTitleBarDivider(this, x);
+        }
 
         // the width the splitter or the last show left, before the layout pass that makes it actual
         private double PaneWidthNow()
