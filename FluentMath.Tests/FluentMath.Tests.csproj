@@ -23,6 +23,8 @@
     <Compile Include="..\FluentMath\Models\KeyMap.cs" />
     <Compile Include="..\FluentMath\Models\FormulaText.cs" />
     <Compile Include="..\FluentMath\Models\FormulaSpeech.cs" />
+    <Compile Include="..\FluentMath\Models\TokenCodec.cs" />
+    <Compile Include="..\FluentMath\Models\CalculationHistory.cs" />
     <Compile Include="..\FluentMath\Models\CalculatorSettings.cs" />
     <Compile Include="..\FluentMath\Models\ExactValue.cs" />
     <Compile Include="..\FluentMath\Models\RateTable.cs" />
@@ -35,6 +37,7 @@
     <Compile Include="..\FluentMath\Persistence\Services\PersistenceService.cs" />
     <Compile Include="..\FluentMath\Persistence\Services\SettingsService.cs" />
     <Compile Include="..\FluentMath\Persistence\Services\PageStateService.cs" />
+    <Compile Include="..\FluentMath\Persistence\Services\HistoryService.cs" />
   </ItemGroup>
 
   <ItemGroup>

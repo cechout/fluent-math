@@ -28,7 +28,7 @@ namespace FluentMath.Tests
             "cmd_pol", "cmd_rec", "cmd_eng", "cmd_eng_back", "cmd_frac_swap", "cmd_prefix_milli", "cmd_prefix_micro", "cmd_prefix_nano", "cmd_prefix_pico", "cmd_prefix_femto",
             "cmd_prefix_kilo", "cmd_prefix_mega", "cmd_prefix_giga", "cmd_prefix_tera", "cmd_prefix_peta", "cmd_prefix_exa",
             "cmd_integral", "cmd_derivative", "cmd_sum", "cmd_product", "cmd_x",
-            "cmd_history", "cmd_memory",
+            "cmd_memory",
             "cmd_angle_cycle", "cmd_angle_deg", "cmd_angle_rad", "cmd_angle_gra"
         };
 
@@ -42,7 +42,7 @@ namespace FluentMath.Tests
         // (a name leaves this list as it lands)
         public static readonly string[] NotImplemented =
         {
-            "cmd_history", "cmd_memory"
+            "cmd_memory"
         };
 
         // the keys that read an operand to their left, so pressing one on a shown result carries on

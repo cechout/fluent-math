@@ -71,7 +71,7 @@ FluentMath/
 ├── Controls/     the formula display: CalculatorDisplay, CalculatorDisplayAutomationPeer, MathPanel,
 │                 XamlTextMeasurer;
 │                 the converter layout every converter page shares: ConverterPanel, ExtendedColumnsLayout;
-│                 the release notes body: MarkdownRenderer
+│                 the release notes body: MarkdownRenderer; the history list: HistoryPanel
 ├── Distribution/ the channel the running build came from, installer, portable or store, and the
 │                 update check for each: AppDistribution, UpdateService, UpdateInstaller,
 │                 StoreUpdateSource; the release history: ReleaseCatalog
@@ -79,7 +79,7 @@ FluentMath/
 ├── Models/       the token model, the exact values, the calculator setup and the currency logic:
 │                 MathToken, NavigationMetadata, EvaluationMetadata, ExactValue, ResultFormatter,
 │                 CalculatorSettings, GetCurrencyData, CurrencyHelper, RateTable, KeyMap,
-│                 FormulaText, FormulaSpeech
+│                 FormulaText, FormulaSpeech, CalculationHistory, TokenCodec
 │   ├── Converters/ what each converter brings, UI-free: IUnitSource, UnitInfo, UnitFormat,
 │   │             ConverterSettings, CurrencyUnitSource, LinearUnitSource, VolumeUnits, LengthUnits,
 │   │             ColumnFit
@@ -88,15 +88,15 @@ FluentMath/
 ├── Persistence/  what survives a restart, as json under %LocalAppData%\FluentMath, the package
 │                 LocalState, or a Persistence folder next to the exe in the portable build:
 │   ├── Models/   the file shapes, whose initial values are the defaults: AppSettingsData,
-│   │             WindowState, PageStateData
+│   │             WindowState, PageStateData, HistoryData
 │   └── Services/ PersistenceService (the disk), AppDataFolder, and the live stores
-│                 SettingsService, WindowStateService, PageStateService
+│                 SettingsService, WindowStateService, PageStateService, HistoryService
 ├── Properties/   PublishProfiles, launchSettings
 ├── ViewModels/   CalculatorViewModel, ConverterViewModel, RelayCommand
 └── Views/        StandardPage, ScientificPage, CurrencyPage, VolumePage, LengthPage, SettingsPage,
                   UpdateDialog, ReleaseNotesDialog, ReleaseNotesPage, PadEntrance, ICompactPage,
                   SmallKeyLabels; the keyboard and the clipboard: KeyboardRouter, IKeyboardPage,
-                  PadKeys, ClipboardMenu
+                  PadKeys, ClipboardMenu; where the history shows: HistoryHost
 
 FluentMath.Tests/   the engine tests, plain net10.0, no reference to the app
 ```

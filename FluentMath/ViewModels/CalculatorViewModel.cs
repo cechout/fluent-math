@@ -37,6 +37,9 @@ namespace FluentMath.ViewModels
         // the power of ten the ENG view writes the result over
         private int _engineeringExponent;
 
+        // every successful =, newest first; shared with whoever saves it
+        public CalculationHistory History { get; }
+
 
         // === display properties ===
 
@@ -236,9 +239,13 @@ namespace FluentMath.ViewModels
         // a setup of its own at the defaults, for a caller without a shared one
         public CalculatorViewModel() : this(new CalculatorSettings()) { }
 
-        public CalculatorViewModel(CalculatorSettings settings)
+        // a history of its own for a caller that does not keep one
+        public CalculatorViewModel(CalculatorSettings settings) : this(settings, new CalculationHistory()) { }
+
+        public CalculatorViewModel(CalculatorSettings settings, CalculationHistory history)
         {
             _settings = settings;
+            History = history;
 
             InputCommand = new RelayCommand<string>(AddToTextBox);
             CalculateCommand = new RelayCommand<object>(_ => CalculateResult());
@@ -279,7 +286,7 @@ namespace FluentMath.ViewModels
             }
 
             // --- revisit: keys drawn before they compute ---
-            // the history and memory keys wait on the history list and the variable store
+            // the memory key waits on the variable store
             // they return here, since the fall-through would clear a shown result to a bare 0
             // trigger: the branch that implements one takes it out of this set and Vocabulary.NotImplemented
             if (NotImplementedKeys.Contains(sign)) return;
@@ -811,7 +818,7 @@ namespace FluentMath.ViewModels
         // the keys drawn but computing nothing, see the revisit tag in AddToTextBox
         private static readonly HashSet<string> NotImplementedKeys = new HashSet<string>
         {
-            "cmd_history", "cmd_memory"
+            "cmd_memory"
         };
 
         private void ToggleShift()
@@ -853,6 +860,14 @@ namespace FluentMath.ViewModels
             _answerForm = FirstAnswerForm();
             PublishResult();
             _isShowingResult = true;
+
+            // the formula as typed and the result as it stands now, both copies the next key cannot reach
+            // (= on the empty display is no calculation worth keeping)
+            if (_inputManager.RootTokens.Count > 0)
+            {
+                History.Add(new HistoryEntry(MathTokenCloner.CloneList(_inputManager.RootTokens),
+                    MathTokenCloner.CloneList(_inputTokens)));
+            }
 
             return true;
         }
@@ -1065,6 +1080,17 @@ namespace FluentMath.ViewModels
             _isShowingResult = false;
 
             _inputManager.Backspace();
+            PublishInput();
+        }
+
+
+        // === history ===
+
+        // an entry of the history back in the input line, the caret at its end, to edit or evaluate again
+        public void Recall(HistoryEntry entry)
+        {
+            _isShowingResult = false;
+            _inputManager.SeedWithTokens(MathTokenCloner.CloneList(entry.Formula));
             PublishInput();
         }
 

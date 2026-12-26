@@ -62,6 +62,7 @@ namespace FluentMath.Views
             {
                 if (e.Key == VirtualKey.C) { if (!repeat) Copy(page); }
                 else if (e.Key == VirtualKey.V) { if (!repeat) Paste(page); }
+                else if (e.Key == VirtualKey.H && page.HasHistory) { if (!repeat) page.ToggleHistory(); }
                 else if (e.Key >= VirtualKey.A && e.Key <= VirtualKey.Z
                     && KeyMap.ForControlLetter((char)e.Key, page.KeyPad) is string letterSign) Press(page, letterSign, e.Key, repeat);
                 else return;

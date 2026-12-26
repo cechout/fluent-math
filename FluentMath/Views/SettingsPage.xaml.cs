@@ -293,6 +293,14 @@ namespace FluentMath.Views
             await RestartAsync();
         }
 
+        private async void ResetHistory_Click(object sender, RoutedEventArgs e)
+        {
+            if (!await ConfirmResetAsync("History")) return;
+
+            PersistenceService.Instance.ResetHistory();
+            await RestartAsync();
+        }
+
         private Task<bool> ConfirmResetAsync(string what)
         {
             return ConfirmAsync($"Reset {what}?",

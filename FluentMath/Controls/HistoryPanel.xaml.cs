@@ -1,0 +1,115 @@
+using FluentMath.Models;
+using FluentMath.Models.Layout;
+using FluentMath.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+
+namespace FluentMath.Controls
+{
+    // the history of one calculator:
+    // every successful calculation, the formula small over the result, newest first; a click hands the
+    // entry back to the ViewModel, the clear key empties the list
+    public sealed partial class HistoryPanel : UserControl
+    {
+        // --- entry lines ---
+        // in px; the formula as the calculation line draws it, the result one step larger
+        private const double FormulaFontSize = 14;
+        private const double ResultFontSize = 22;
+
+        private CalculatorViewModel? _viewModel;
+
+        // an entry was loaded into the input line; the page closes a panel that covers the pad
+        public event EventHandler? EntryRecalled;
+
+
+        // === constructor ===
+
+        public HistoryPanel()
+        {
+            this.InitializeComponent();
+        }
+
+
+        // === binding ===
+
+        // set once by the page; (never unsubscribed, the page, panel and ViewModel live together)
+        public CalculatorViewModel ViewModel
+        {
+            get => _viewModel!;
+            set
+            {
+                _viewModel = value;
+                EntryList.ItemsSource = value.History.Entries;
+                value.History.Entries.CollectionChanged += Entries_CollectionChanged;
+                ShowEmptyState();
+            }
+        }
+
+        private void Entries_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            ShowEmptyState();
+        }
+
+        private void ShowEmptyState()
+        {
+            bool empty = _viewModel == null || _viewModel.History.Entries.Count == 0;
+
+            EmptyText.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            ClearButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        // the decimal mark and the digit groups come from the settings, so a way back draws them again
+        public void Redraw()
+        {
+            EntryList.ItemsSource = null;
+            EntryList.ItemsSource = _viewModel?.History.Entries;
+        }
+
+
+        // === entries ===
+
+        // the two lines of an entry cannot be bound to, so they are filled as the container comes up
+        private void EntryList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            if (args.InRecycleQueue || args.Item is not HistoryEntry entry) return;
+            if (args.ItemContainer.ContentTemplateRoot is not StackPanel lines) return;
+
+            Fill(lines.Children[0], entry.ShownFormula, FormulaFontSize);
+            Fill(lines.Children[1], entry.Result, ResultFontSize);
+
+            AutomationProperties.SetName(args.ItemContainer,
+                FormulaSpeech.Speak(entry.ShownFormula, App.Settings.DecimalMarkText) + " equals "
+                + FormulaSpeech.Speak(entry.Result, App.Settings.DecimalMarkText));
+        }
+
+        private static void Fill(UIElement line, IReadOnlyList<MathToken> tokens, double fontSize)
+        {
+            if (line is not Viewbox { Child: MathPanel panel }) return;
+
+            MathLayoutStyle style = MathLayoutStyle.ForHistoryLine();
+            style.FontSizePx = fontSize;
+            style.DecimalMark = App.Settings.DecimalMarkText;
+            style.GroupDigits = App.Settings.GroupDigits;
+
+            panel.LayoutStyle = style;
+            panel.Show(tokens);
+        }
+
+        private void EntryList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is not HistoryEntry entry || _viewModel == null) return;
+
+            _viewModel.Recall(entry);
+            EntryRecalled?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void ClearButton_Click(object sender, RoutedEventArgs e)
+        {
+            _viewModel?.History.Clear();
+        }
+    }
+}
