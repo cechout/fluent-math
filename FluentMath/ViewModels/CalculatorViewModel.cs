@@ -37,6 +37,9 @@ namespace FluentMath.ViewModels
         // the power of ten the ENG view writes the result over
         private int _engineeringExponent;
 
+        // every successful =, newest first; shared with whoever saves it
+        public CalculationHistory History { get; }
+
 
         // === display properties ===
 
@@ -236,9 +239,13 @@ namespace FluentMath.ViewModels
         // a setup of its own at the defaults, for a caller without a shared one
         public CalculatorViewModel() : this(new CalculatorSettings()) { }
 
-        public CalculatorViewModel(CalculatorSettings settings)
+        // a history of its own for a caller that does not keep one
+        public CalculatorViewModel(CalculatorSettings settings) : this(settings, new CalculationHistory()) { }
+
+        public CalculatorViewModel(CalculatorSettings settings, CalculationHistory history)
         {
             _settings = settings;
+            History = history;
 
             InputCommand = new RelayCommand<string>(AddToTextBox);
             CalculateCommand = new RelayCommand<object>(_ => CalculateResult());
@@ -279,7 +286,7 @@ namespace FluentMath.ViewModels
             }
 
             // --- revisit: keys drawn before they compute ---
-            // the history and memory keys wait on the history list and the variable store
+            // the memory key waits on the variable store
             // they return here, since the fall-through would clear a shown result to a bare 0
             // trigger: the branch that implements one takes it out of this set and Vocabulary.NotImplemented
             if (NotImplementedKeys.Contains(sign)) return;
@@ -718,13 +725,16 @@ namespace FluentMath.ViewModels
         //
         // a pair as its first value; a decimal as the written digits with the full value behind them; an
         // exact form as real roots and π; a recurring decimal as its fraction; an angle as real markers
-        private void SeedWithShownResult()
+        private void SeedWithShownResult() => SeedWithShownResult(_inputManager);
+
+        // (into another manager too, for the value a history entry inserts)
+        private void SeedWithShownResult(MathInputManager target)
         {
             MathValue value = _result.FirstValue;
 
             if (_answerForm == AnswerForm.PrimeFactors && ResultFormatter.TryPrimeFactors(value.Value, out var factors))
             {
-                _inputManager.SeedWithTokens(ResultFormatter.PrimeFactorTokens(factors));
+                target.SeedWithTokens(ResultFormatter.PrimeFactorTokens(factors));
                 return;
             }
 
@@ -734,7 +744,7 @@ namespace FluentMath.ViewModels
 
             if (angle != null)
             {
-                _inputManager.SeedWithTokens(angle, value);
+                target.SeedWithTokens(angle, value);
                 return;
             }
 
@@ -746,19 +756,19 @@ namespace FluentMath.ViewModels
                 {
                     if (form == AnswerForm.Mixed && Math.Abs(numerator) > denominator)
                     {
-                        _inputManager.SeedWithMixedFraction(numerator / denominator,
+                        target.SeedWithMixedFraction(numerator / denominator,
                             Math.Abs(numerator % denominator), denominator);
                         return;
                     }
 
-                    _inputManager.SeedWithFraction(numerator, denominator);
+                    target.SeedWithFraction(numerator, denominator);
                     return;
                 }
 
                 List<MathToken>? exact = ResultFormatter.ExactFormTokens(value, asInput: true);
                 if (exact != null)
                 {
-                    _inputManager.SeedWithTokens(exact);
+                    target.SeedWithTokens(exact);
                     return;
                 }
             }
@@ -769,7 +779,7 @@ namespace FluentMath.ViewModels
 
             if (written.Exponent is not int exponent)
             {
-                _inputManager.SeedWithValue(written.Digits, value);
+                target.SeedWithValue(written.Digits, value);
                 return;
             }
 
@@ -778,8 +788,8 @@ namespace FluentMath.ViewModels
                 ExactValue.Power(ExactValue.FromInteger(10), ExactValue.FromInteger(exponent)));
             MathValue mantissa = value / power;
 
-            if (written.Prefix != null) _inputManager.SeedWithPrefix(written.Digits, mantissa, written.Prefix);
-            else _inputManager.SeedWithScientific(written.Digits, mantissa, exponent);
+            if (written.Prefix != null) target.SeedWithPrefix(written.Digits, mantissa, written.Prefix);
+            else target.SeedWithScientific(written.Digits, mantissa, exponent);
         }
 
         // the keys that read an operand to their left; on a shown result they carry it on, as 5 = x²
@@ -811,7 +821,7 @@ namespace FluentMath.ViewModels
         // the keys drawn but computing nothing, see the revisit tag in AddToTextBox
         private static readonly HashSet<string> NotImplementedKeys = new HashSet<string>
         {
-            "cmd_history", "cmd_memory"
+            "cmd_memory"
         };
 
         private void ToggleShift()
@@ -853,6 +863,18 @@ namespace FluentMath.ViewModels
             _answerForm = FirstAnswerForm();
             PublishResult();
             _isShowingResult = true;
+
+            // the formula as typed and the result as it stands now, both copies the next key cannot reach
+            // (= on the empty display is no calculation worth keeping)
+            if (_inputManager.RootTokens.Count > 0)
+            {
+                // the value as continuing from the result would type it, full value behind the digits
+                MathInputManager value = new MathInputManager();
+                SeedWithShownResult(value);
+
+                History.Add(new HistoryEntry(MathTokenCloner.CloneList(_inputManager.RootTokens),
+                    MathTokenCloner.CloneList(_inputTokens), value.RootTokens));
+            }
 
             return true;
         }
@@ -1065,6 +1087,18 @@ namespace FluentMath.ViewModels
             _isShowingResult = false;
 
             _inputManager.Backspace();
+            PublishInput();
+        }
+
+
+        // === history ===
+
+        // the result of an entry typed in where the caret is; on a shown result it starts over, like a digit
+        public void InsertFromHistory(HistoryEntry entry)
+        {
+            if (_isShowingResult) BeginInputAfterResult("0");
+
+            _inputManager.InsertValue(MathTokenCloner.CloneList(entry.Value));
             PublishInput();
         }
 

@@ -29,6 +29,7 @@ namespace FluentMath
             SettingsService.Instance.LoadFromData(PersistenceService.Instance.LoadSettings());
             WindowStateService.Instance.LoadFromDisk(PersistenceService.Instance.LoadWindowStates());
             PageStateService.Instance.LoadFromDisk(PersistenceService.Instance.LoadPageState());
+            HistoryService.Instance.LoadFromDisk(PersistenceService.Instance.LoadHistory());
 
             _window = new MainWindow();
             _window.Activate();

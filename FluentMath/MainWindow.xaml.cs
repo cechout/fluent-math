@@ -343,6 +343,26 @@ namespace FluentMath
             if (inactive) Keyboard.ReleaseHeld(); // a key held while the window goes is never seen coming up
         }
 
+        // the divider of a docked history through the title bar, at its x in the window; null hides it
+        // (a page only hides what it showed itself, the next page may have reported first)
+        private object? _titleBarDividerOwner;
+
+        public void ShowTitleBarDivider(object owner, double? x)
+        {
+            if (x is double left)
+            {
+                _titleBarDividerOwner = owner;
+                TitleBarDivider.Margin = new Thickness(left, 0, 0, 0);
+                TitleBarDivider.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (_titleBarDividerOwner != owner) return;
+
+            _titleBarDividerOwner = null;
+            TitleBarDivider.Visibility = Visibility.Collapsed;
+        }
+
         private void AppTitleBar_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateTitleBarLayout();
 
         // the pill and the return key appear without the bar changing size

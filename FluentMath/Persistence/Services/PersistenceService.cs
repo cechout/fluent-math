@@ -21,6 +21,7 @@ namespace FluentMath.Persistence.Services
         public const string SettingsFileName = "settings.json";
         public const string WindowStateFileName = "window-state.json";
         public const string PageStateFileName = "page-state.json";
+        public const string HistoryFileName = "history.json";
         public const string RatesFileName = "rates.json";
 
         // --- quarantine ---
@@ -43,6 +44,7 @@ namespace FluentMath.Persistence.Services
         private readonly PendingFile _settings;
         private readonly PendingFile _windowStates;
         private readonly PendingFile _pageState;
+        private readonly PendingFile _history;
         private readonly string _ratesPath; // no debounce, see SaveRates
 
         // the timers fire on the thread pool; a write and the hand over of its json happen under this lock
@@ -72,6 +74,7 @@ namespace FluentMath.Persistence.Services
             _settings = new PendingFile(Path.Combine(rootFolder, SettingsFileName));
             _windowStates = new PendingFile(Path.Combine(rootFolder, WindowStateFileName));
             _pageState = new PendingFile(Path.Combine(rootFolder, PageStateFileName));
+            _history = new PendingFile(Path.Combine(rootFolder, HistoryFileName));
             _ratesPath = Path.Combine(rootFolder, RatesFileName);
 
             TidyQuarantine();
@@ -86,11 +89,13 @@ namespace FluentMath.Persistence.Services
         public AppSettingsData LoadSettings() => LoadFile<AppSettingsData>(_settings.Path) ?? new AppSettingsData();
         public Dictionary<string, WindowState> LoadWindowStates() => LoadFile<Dictionary<string, WindowState>>(_windowStates.Path) ?? new Dictionary<string, WindowState>();
         public PageStateData LoadPageState() => LoadFile<PageStateData>(_pageState.Path) ?? new PageStateData();
+        public HistoryData LoadHistory() => LoadFile<HistoryData>(_history.Path) ?? new HistoryData();
 
         // debounced save; the data is serialized on the spot, so a later change to it cannot reach this write
         public void SaveSettingsDebounced(AppSettingsData data) => QueueSave(_settings, data);
         public void SaveWindowStatesDebounced(Dictionary<string, WindowState> data) => QueueSave(_windowStates, data);
         public void SavePageStateDebounced(PageStateData data) => QueueSave(_pageState, data);
+        public void SaveHistoryDebounced(HistoryData data) => QueueSave(_history, data);
 
         // writes whatever is still pending right away; on exit, where a timer would never get to fire
         public void FlushAll()
@@ -98,6 +103,7 @@ namespace FluentMath.Persistence.Services
             Flush(_settings);
             Flush(_windowStates);
             Flush(_pageState);
+            Flush(_history);
         }
 
         // rates:
@@ -126,7 +132,8 @@ namespace FluentMath.Persistence.Services
         // restart that follows brings the group back on its defaults
         public void ResetSettings() => Reset(_settings);
         public void ResetWindowAndPageStates() => Reset(_windowStates, _pageState);
-        public void ResetAll() => Reset(_settings, _windowStates, _pageState);
+        public void ResetHistory() => Reset(_history);
+        public void ResetAll() => Reset(_settings, _windowStates, _pageState, _history);
 
         // backup:
         // the files in one zip, after a flush, so it holds what the app shows right now; a file not written
@@ -191,7 +198,7 @@ namespace FluentMath.Persistence.Services
 
         // === private helpers ===
 
-        private PendingFile[] AllFiles => new[] { _settings, _windowStates, _pageState };
+        private PendingFile[] AllFiles => new[] { _settings, _windowStates, _pageState, _history };
 
         private void Reset(params PendingFile[] files)
         {
@@ -226,6 +233,7 @@ namespace FluentMath.Persistence.Services
             {
                 if (file == _settings) return JsonSerializer.Deserialize<AppSettingsData>(json, JsonOptions) != null;
                 if (file == _windowStates) return JsonSerializer.Deserialize<Dictionary<string, WindowState>>(json, JsonOptions) != null;
+                if (file == _history) return JsonSerializer.Deserialize<HistoryData>(json, JsonOptions) != null;
                 return JsonSerializer.Deserialize<PageStateData>(json, JsonOptions) != null;
             }
             catch

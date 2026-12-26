@@ -23,6 +23,9 @@ namespace FluentMath.Views
         // the pad keys, for the pressed state of a typed key
         private readonly PadKeys _keys;
 
+        // the history pane or sheet
+        private readonly HistoryHost _history;
+
         // --- display ---
         // in px; (the standard page has its own pair)
         private const double InputLineFontSize = 30; // the lower line; input
@@ -52,8 +55,11 @@ namespace FluentMath.Views
 
         public ScientificPage()
         {
-            ViewModel = new CalculatorViewModel(App.Settings);
+            ViewModel = new CalculatorViewModel(App.Settings, HistoryService.Instance.For(nameof(ScientificPage)));
             this.InitializeComponent();
+
+            _history = new HistoryHost(this, ViewModel, HistoryButton, CalculatorColumn, HistorySplitterColumn,
+                HistoryColumn, HistoryDividerLine, HistorySplitter, HistoryDock, HistorySheet, HistoryDismiss);
 
             _keys = new PadKeys(this, PadKeys.CalculatorCommands(ViewModel.CalculateCommand,
                 ViewModel.BackspaceCommand, ViewModel.ClearCommand));
@@ -88,6 +94,7 @@ namespace FluentMath.Views
             base.OnNavigatedTo(e);
 
             ViewModel.RefreshSettingLabels();
+            _history.Redraw();
         }
 
 
@@ -107,6 +114,7 @@ namespace FluentMath.Views
 
         public void SetCompactLayout(bool compact)
         {
+            _history.SetCompact(compact);
             Header.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             DisplayRow.MinHeight = compact ? CompactDisplayFloor : DisplayFloor;
             PadRow.MinHeight = compact ? CompactPadFloor : PadFloor;
@@ -328,6 +336,11 @@ namespace FluentMath.Views
         }
 
 
+        // === history ===
+
+        private void HistoryButton_Click(object sender, RoutedEventArgs e) => _history.Toggle();
+
+
         // === keyboard ===
 
         public PadKind KeyPad => PadKind.Scientific;
@@ -343,5 +356,9 @@ namespace FluentMath.Views
         public string? CopyText() => ViewModel.CopyText();
 
         public bool Paste(string text) => ViewModel.Paste(text, KeyPad);
+
+        public bool HasHistory => _history.IsAvailable;
+
+        public void ToggleHistory() => _history.Toggle();
     }
 }

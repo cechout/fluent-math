@@ -14,7 +14,9 @@
     <!--
         four rows: header, display, divider, pad; the pad is the panel bar over the keypad
         the display has a fixed height only the splitter changes, the pad takes the rest
-        (row floors in the code-behind; a window too short for the pad pushes the splitter up)
+        the history docks in the two columns on the right once the page is wide enough
+        (row floors in the code-behind; a window too short for the pad pushes the splitter up;
+        the columns are set by HistoryHost)
     -->
     <Grid x:Name="RootGrid" Margin="4,4,4,4">
         <Grid.RowDefinitions>
@@ -23,6 +25,11 @@
             <RowDefinition x:Name="DividerRow" Height="Auto" />
             <RowDefinition x:Name="PadRow" Height="*" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="CalculatorColumn" Width="*" />
+            <ColumnDefinition x:Name="HistorySplitterColumn" Width="0" />
+            <ColumnDefinition x:Name="HistoryColumn" Width="0" />
+        </Grid.ColumnDefinitions>
 
 
         <!--  page header  -->
@@ -60,7 +67,7 @@
 
             <!--  history and memory  -->
             <!--
-                disabled until the history list and the variable store exist
+                memory is disabled until the variable store exists
                 (memory is the library glyph; it opens a store of formulas, not the one M register)
             -->
             <StackPanel
@@ -68,15 +75,15 @@
                 Orientation="Horizontal"
                 Spacing="4">
                 <Button
+                    x:Name="HistoryButton"
                     Width="32"
                     Height="32"
                     Padding="0"
+                    AutomationProperties.AcceleratorKey="Control+H"
                     AutomationProperties.Name="History"
-                    Command="{x:Bind ViewModel.InputCommand}"
-                    CommandParameter="cmd_history"
-                    IsEnabled="False"
+                    Click="HistoryButton_Click"
                     Style="{StaticResource SubtleBarButtonStyle}"
-                    ToolTipService.ToolTip="History">
+                    ToolTipService.ToolTip="History (Ctrl+H)">
                     <FontIcon FontSize="16" Glyph="&#xE81C;" />
                 </Button>
                 <Button
@@ -2231,6 +2238,73 @@
                 </Button>
             </Grid>
         </Grid>
+
+
+        <!--  history divider  -->
+        <!--  (the ends reach the window edge; centered in the 9px band of the splitter)  -->
+        <Rectangle
+            x:Name="HistoryDividerLine"
+            Grid.RowSpan="4"
+            Grid.Column="1"
+            Width="1"
+            Margin="0,-4,0,-4"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Stretch"
+            Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+            RadiusX="0.5"
+            RadiusY="0.5"
+            Visibility="Collapsed" />
+
+        <!--  history grab  -->
+        <!--
+            (PreviousAndNext trades the calculator column against the history column; their MinWidth is how far it goes;
+            over the pane, which reaches into the band)
+        -->
+        <toolkit:GridSplitter
+            x:Name="HistorySplitter"
+            Canvas.ZIndex="1"
+            Grid.RowSpan="4"
+            Grid.Column="1"
+            Margin="0,-4,0,-4"
+            Padding="0"
+            IsThumbVisible="False"
+            ResizeBehavior="PreviousAndNext"
+            ResizeDirection="Columns"
+            Visibility="Collapsed" />
+
+        <!--  history pane, docked  -->
+        <!--
+            flush on the window edges and on the divider, so the list scrolls there and its rows keep the
+            same inset on both sides; the panel carries the inset inside
+            (the left side reaches over the half of the splitter band right of the line)
+        -->
+        <Border
+            x:Name="HistoryDock"
+            Grid.RowSpan="4"
+            Grid.Column="2"
+            Margin="-4,-4,-4,-4"
+            Visibility="Collapsed" />
+
+        <!--  history sheet, narrow window  -->
+        <!--
+            a tap beside the sheet closes it; the sheet slides up over the caret bar and the pad
+            (the margin is set by HistoryHost, it reaches the window edges)
+        -->
+        <Grid
+            x:Name="HistoryDismiss"
+            Grid.RowSpan="4"
+            Margin="-4,-4,-4,-4"
+            Background="Transparent"
+            Visibility="Collapsed" />
+        <Border
+            x:Name="HistorySheet"
+            Grid.Row="2"
+            Grid.RowSpan="2"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+            BorderThickness="0,1,0,0"
+            CornerRadius="8,8,0,0"
+            Visibility="Collapsed" />
 
     </Grid>
 </Page>

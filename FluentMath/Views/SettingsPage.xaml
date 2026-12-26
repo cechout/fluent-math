@@ -273,7 +273,7 @@
                 <!--  (the description becomes the real path, which differs per build)  -->
                 <controls:SettingsCard
                     x:Name="AppDataFolderCard"
-                    Description="Where settings, window and page state are stored"
+                    Description="Where settings, window and page state and the history are stored"
                     Header="App Data Folder"
                     HeaderIcon="{ui:FontIcon Glyph=&#xE8B7;}">
                     <Button Click="OpenAppDataFolder_Click" Content="Open" />
@@ -307,6 +307,10 @@
 
                         <controls:SettingsCard Description="Window position and size, compact sizes, display height and converter units" Header="Window and Page States">
                             <Button Click="ResetWindowAndPageStates_Click" Content="Reset" />
+                        </controls:SettingsCard>
+
+                        <controls:SettingsCard Description="Every calculation of both calculators" Header="History">
+                            <Button Click="ResetHistory_Click" Content="Reset" />
                         </controls:SettingsCard>
                     </controls:SettingsExpander.Items>
                 </controls:SettingsExpander>

@@ -18,5 +18,9 @@ namespace FluentMath.Views
 
         // false when the page cannot type the text
         bool Paste(string text);
+
+        // Ctrl+H, on a page that shows a history right now
+        bool HasHistory => false;
+        void ToggleHistory() { }
     }
 }
