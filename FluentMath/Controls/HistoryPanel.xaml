@@ -9,25 +9,34 @@
     xmlns:models="using:FluentMath.Models"
     mc:Ignorable="d">
 
-    <!--  three rows: the title, the entries, the clear key at the foot  -->
+    <!--
+        three rows: the title, the entries, the clear key at the foot
+        the host puts the panel flush on its edges, so the list and its scroll bar reach them; the title and
+        the clear key carry the app inset of 4 themselves
+    -->
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="38" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock
+        <!--  (as high as the page header, the text in line with the text of the entries)  -->
+        <Grid
             Grid.Row="0"
-            Margin="4,0,0,0"
-            VerticalAlignment="Center"
-            Style="{ThemeResource BodyStrongTextBlockStyle}"
-            Text="History" />
+            Height="38"
+            Margin="8,4,4,0">
+            <TextBlock
+                VerticalAlignment="Center"
+                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                Text="History" />
+        </Grid>
 
-        <!--  the entries, newest at the top; a click loads the formula again  -->
+        <!--  the entries, newest at the top; a click types the result in at the caret  -->
         <!--
             (both lines are MathPanels, filled in ContainerContentChanging; too wide, they shrink;
-            the app inset of 4 inside the row and no row floor, so a row is as high as its two lines)
+            the item draws its hover fill 4 in from its sides and 2 from top and bottom, and places the
+            content from its outer edge, so 8 and 6 leave the app inset of 4 inside the fill; no row floor)
         -->
         <ListView
             x:Name="EntryList"
@@ -41,7 +50,7 @@
                 <Style BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                     <Setter Property="Margin" Value="0" />
-                    <Setter Property="Padding" Value="4,4,4,4" />
+                    <Setter Property="Padding" Value="8,6,8,6" />
                     <Setter Property="MinHeight" Value="0" />
                 </Style>
             </ListView.ItemContainerStyle>
@@ -68,7 +77,7 @@
         <TextBlock
             x:Name="EmptyText"
             Grid.Row="1"
-            Margin="4,4,4,0"
+            Margin="8,6,8,0"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Style="{ThemeResource BodyTextBlockStyle}"
             Text="There's no history yet" />
@@ -78,7 +87,7 @@
             Grid.Row="2"
             Width="32"
             Height="32"
-            Margin="0,4,0,0"
+            Margin="0,4,4,4"
             Padding="0"
             HorizontalAlignment="Right"
             AutomationProperties.Name="Clear history"

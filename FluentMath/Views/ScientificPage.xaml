@@ -2269,10 +2269,12 @@
             Visibility="Collapsed" />
 
         <!--  history pane, docked  -->
+        <!--  (flush on the window edges, so the list scrolls there; the panel carries the inset inside)  -->
         <Border
             x:Name="HistoryDock"
             Grid.RowSpan="4"
             Grid.Column="2"
+            Margin="0,-4,-4,-4"
             Visibility="Collapsed" />
 
         <!--  history sheet, narrow window  -->
@@ -2290,7 +2292,6 @@
             x:Name="HistorySheet"
             Grid.Row="2"
             Grid.RowSpan="2"
-            Padding="4,4,4,4"
             Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
             BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
             BorderThickness="0,1,0,0"
