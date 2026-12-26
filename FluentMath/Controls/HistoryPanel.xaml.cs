@@ -123,7 +123,11 @@ namespace FluentMath.Controls
             };
             delete.Click += DeleteEntry_Click;
 
-            var menu = new MenuFlyout();
+            // --- workaround: busy cursor over a windowed flyout ---
+            // a menu WinUI hosts in a popup window of its own shows the busy cursor until the mouse moves
+            // (microsoft-ui-xaml #8829, #12516, open; Windows App SDK 2.7.2); kept inside the app window it
+            // gets no popup window, and one item always fits
+            var menu = new MenuFlyout { ShouldConstrainToRootBounds = true };
             menu.Items.Add(delete);
             return menu;
         }
