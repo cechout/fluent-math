@@ -294,7 +294,7 @@
             <!--
                 (the negative sides put the scroll bar on the window edge, and the padding gives the rows back
                 their place inside the panel margin)
-                the column spacing and the padding of two row buttons leave 20 between the texts of two columns
+                the columns touch; each is 14 wider than its widest item, which shows on the left of its values
                 a row pads its text by 4 on the sides, as much as its height leaves above and below it, so the
                 text stands 8 from the window edge and 8 under the line
             -->
@@ -306,7 +306,7 @@
                 VerticalScrollBarVisibility="Auto">
                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExtendedValues}">
                     <ItemsRepeater.Layout>
-                        <controls:ExtendedColumnsLayout ColumnExtra="10" ColumnSpacing="12" />
+                        <controls:ExtendedColumnsLayout ColumnExtra="14" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:UnitValue">
