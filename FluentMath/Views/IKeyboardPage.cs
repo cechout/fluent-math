@@ -2,24 +2,25 @@ using FluentMath.Models;
 
 namespace FluentMath.Views
 {
-    // a page the keyboard types into; MainWindow routes the keys, the page knows its pad
+    // a page the keyboard types into
+    // (KeyboardRouter hands it the keys, the page knows its keypad)
     public interface IKeyboardPage
     {
         PadKind KeyPad { get; }
 
-        // a sign from KeyMap, typed and shown pressed on its pad key until Release
+        // types a sign from KeyMap and shows its key pressed until Release
         void Press(string sign);
 
         // the key of the last Press came up
         void Release();
 
-        // null when there is nothing to copy
+        // the text for the clipboard; null when there is nothing to copy
         string? CopyText();
 
-        // false when the page cannot type the text
+        // types a pasted text; false when the page has no keys for it
         bool Paste(string text);
 
-        // Ctrl+H, on a page that shows a history right now
+        // whether the page can show a history right now; Ctrl+H toggles it then
         bool HasHistory => false;
         void ToggleHistory() { }
     }

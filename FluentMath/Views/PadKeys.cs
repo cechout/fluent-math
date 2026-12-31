@@ -7,16 +7,17 @@ using Microsoft.UI.Xaml.Media;
 
 namespace FluentMath.Views
 {
-    // the pad keys of a page by their sign, so a typed key shows the pressed state on its button while it is held
+    // the keys of a page by their sign:
+    // shows the key of a sign pressed while it is held on the keyboard
     //
-    // a button sends its CommandParameter, or one of the commands handed in; a key in a closed panel is not
-    // in the tree and types without showing
+    // - sign of a key: its CommandParameter, or the sign handed in for its command
+    // - key in a closed panel: not in the visual tree, so it types without showing pressed
     public sealed class PadKeys
     {
         private readonly FrameworkElement _root;
         private readonly IReadOnlyDictionary<ICommand, string> _commandSigns;
-        private List<(Button Button, string Sign)>? _keys; // found on the first press, the pads never change
-        private Button? _held; // the button shown pressed until its key comes up
+        private List<(Button Button, string Sign)>? _keys; // found on the first press; the keys of a page never change
+        private Button? _held; // the key shown pressed until Release
 
         public PadKeys(FrameworkElement root, IReadOnlyDictionary<ICommand, string> commandSigns)
         {
@@ -24,7 +25,8 @@ namespace FluentMath.Views
             _commandSigns = commandSigns;
         }
 
-        // the visible button of the sign; a shift layer holds two buttons in one cell, one collapsed
+        // shows the key of a sign pressed
+        // (two keys can share a cell, one per shift layer; the collapsed one has no width and is passed over)
         public void Hold(string sign)
         {
             Release();
@@ -55,6 +57,7 @@ namespace FluentMath.Views
             return keys;
         }
 
+        // adds every key under parent that has a sign
         private void Collect(DependencyObject parent, List<(Button, string)> keys)
         {
             int count = VisualTreeHelper.GetChildrenCount(parent);
@@ -71,6 +74,7 @@ namespace FluentMath.Views
             }
         }
 
+        // the sign of a key; null for a button without a command or without a text to send
         private string? SignOf(Button button)
         {
             if (button.Command == null) return null;
@@ -79,7 +83,7 @@ namespace FluentMath.Views
             return button.CommandParameter as string;
         }
 
-        // the three command keys every calculator pad has
+        // the signs of the equals key, the delete key and the clear key, which send no CommandParameter
         public static Dictionary<ICommand, string> CalculatorCommands(ICommand calculate, ICommand backspace, ICommand clear)
         {
             return new Dictionary<ICommand, string>
