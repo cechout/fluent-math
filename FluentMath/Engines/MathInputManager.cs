@@ -6,12 +6,18 @@ using FluentMath.Models;
 
 namespace FluentMath.Engines
 {
-    // the input model:
-    // owns the token tree and the cursor, and is the only thing that mutates either; every editable slot
-    // is a ScopeContext on a stack whose top is the slot being typed into
+    // the input engine:
+    // owns the formula, a tree of tokens, and the caret in it, and is the only class that changes either
     //
-    // the input is a sandbox: nothing typed is refused, corrected or rearranged, however broken; the one
-    // place a formula is judged is MathEvaluator on =, and a broken one is a Syntax ERROR to walk back into
+    // - caret: a stack of ScopeContext, from the root list down to the slot being typed into
+    // - arrow keys: move the caret through the formula and its slots (see Move)
+    // - plain keys: the Add methods type their token at the caret
+    // - structures: the Start methods insert a structure and open the slot that is filled next
+    // - Backspace: deletes one token, or dissolves a structure into the contents of its slots
+    // - results: the Seed methods type a shown result in as the new formula
+    //
+    // nothing typed is refused, corrected or rearranged, however broken the formula gets;
+    // MathEvaluator judges the formula on =, and a broken one is a Syntax ERROR the arrow keys walk back into
     public class MathInputManager
     {
         // === fields ===
@@ -19,11 +25,11 @@ namespace FluentMath.Engines
         private readonly List<MathToken> _rootTokens = new List<MathToken>();
         private readonly Stack<ScopeContext> _scopeStack = new Stack<ScopeContext>();
 
-        // the outermost scope, kept so a reset pushes the same instance back
+        // the outermost scope; ResetToRoot and Clear push this instance again
         private readonly ScopeContext _rootContext;
 
         private List<MathToken> CurrentScope => _scopeStack.Peek().Tokens; // the token list being written into
-        private ScopeContext CurrentContext => _scopeStack.Peek(); // that list plus its role and cursor position
+        private ScopeContext CurrentContext => _scopeStack.Peek(); // that list with its role and its caret
 
 
         // === constructor ===
@@ -34,7 +40,7 @@ namespace FluentMath.Engines
             ResetToRoot();
         }
 
-        // drops back out of every nested scope without touching what was typed
+        // takes the caret out of every slot to the end of the formula; the formula stays as typed
         public void ResetToRoot()
         {
             _scopeStack.Clear();
@@ -43,10 +49,16 @@ namespace FluentMath.Engines
         }
 
 
-        // === cursor movement ===
+        // === caret movement ===
 
-        // moving inside the current scope wins; at a scope edge, or for Up and Down, the scope role decides
-        // (the call after the move keeps the cursor off a position drawn on top of its neighbour)
+        // moves the caret one step:
+        // - Left, Right: past the next token, or into it when it is a structure
+        // - Left, Right at the edge of a slot: into the neighbouring slot, or out of the structure
+        // - Up, Down: between two slots drawn above each other
+        //
+        // the step can end in front of a power or a mixed fraction,
+        // which is the same spot on screen as the start of its first slot;
+        // the call after the step moves the caret into that slot
         public void Move(NavDirection direction)
         {
             MoveOnce(direction);
@@ -58,10 +70,10 @@ namespace FluentMath.Engines
         {
             var ctx = CurrentContext;
 
-            // step 1: try to move within the current scope
+            // 1. moves within the current scope
             if (direction == NavDirection.Left)
             {
-                // is there a structured token here we should step into rather than skip over?
+                // a structure on the left is entered, any other token stepped over
                 if (ctx.CursorIndex > 0)
                 {
                     MathToken tokenLeftOfCursor = ctx.Tokens[ctx.CursorIndex - 1];
@@ -70,7 +82,7 @@ namespace FluentMath.Engines
                     ctx.CursorIndex--;
                     return;
                 }
-                // cursor sits at index 0, fall through to the scope-exit logic
+                // the caret is at the start of the scope: step 2 leaves it
             }
             else if (direction == NavDirection.Right)
             {
@@ -82,20 +94,18 @@ namespace FluentMath.Engines
                     ctx.CursorIndex++;
                     return;
                 }
-                // cursor sits at the end of the list, fall through to the scope-exit logic
+                // the caret is at the end of the scope: step 2 leaves it
             }
 
-            // step 2: at a scope edge, or Up/Down, so hand over to the slot walker
-            if (ctx.Role == ScopeRole.Root) return; // root has nowhere to exit to
+            // 2. at an edge of the scope, or on Up and Down: moves between the slots of the structure
+            if (ctx.Role == ScopeRole.Root) return; // the root scope has nowhere to exit to
 
             HandleSlotNavigation(direction, ctx);
         }
 
-        // both helpers below push the slot the cursor lands in, at the end it arrives from; a fraction too,
-        // so both halves are reachable without Up and Down
-
-        // cursor sits right of the token and the user pressed Left
-        // returns false when the token should be treated as atomic and simply stepped over
+        // Left with the token on the left of the caret:
+        // opens the last slot of the token, the caret at its end;
+        // false for a token without slots, which the caret steps over
         private bool TryEnterTokenFromRight(MathToken token)
         {
             List<TokenSlot> slots = GetSlots(token);
@@ -105,7 +115,9 @@ namespace FluentMath.Engines
             return true;
         }
 
-        // cursor sits left of the token and the user pressed Right
+        // Right with the token on the right of the caret:
+        // opens the first slot of the token, the caret at its start;
+        // false for a token without slots, which the caret steps over
         private bool TryEnterTokenFromLeft(MathToken token)
         {
             List<TokenSlot> slots = GetSlots(token);
@@ -115,16 +127,17 @@ namespace FluentMath.Engines
             return true;
         }
 
-        // a power and a mixed fraction draw nothing in front of their first slot, so the place before the
-        // token and the first place inside are one spot on screen
-        // (MathLayoutEngine.BuildPower and BuildMixedFraction make that true and move together with this)
+        // whether the token draws nothing in front of its first slot, as a power and a mixed fraction do;
+        // the place before such a token and the first place inside it are one spot on screen
+        // (MathLayoutEngine.BuildPower and BuildMixedFraction draw them that way and change together with this method)
         private static bool BeginsWithItsFirstSlot(MathToken token)
         {
             return token is PowerToken || token is MixedFractionToken;
         }
 
-        // the cursor never stands in front of such a token but in its slot, where typing joins the number
-        // on screen
+        // moves a caret in front of a power or a mixed fraction into its first slot,
+        // so a digit typed there joins the number on screen;
+        // repeats, since the first slot can begin with another power or mixed fraction
         private void EnterTokensThatBeginWithTheirFirstSlot()
         {
             while (true)
@@ -138,8 +151,12 @@ namespace FluentMath.Engines
             }
         }
 
-        // Left and Right walk to the neighbouring slot of the same token first, so a root index, a log base
-        // or the far half of a fraction is reachable with the arrow keys alone
+        // an arrow key at the edge of a slot, or Up and Down anywhere in one:
+        // - Left, Right: the caret goes into the neighbouring slot, or out of the structure when there is none
+        // - Up, Down: the caret goes into the slot drawn above or below (see TrySwitchVerticalSlot)
+        //
+        // the neighbouring slot comes first, so Left and Right alone reach a root index,
+        // a log base or the far half of a fraction
         private void HandleSlotNavigation(NavDirection direction, ScopeContext context)
         {
             if (direction == NavDirection.Left)
@@ -149,7 +166,8 @@ namespace FluentMath.Engines
                 _scopeStack.Pop();
                 PositionCursorAtParentToken(context.ParentToken, before: true);
 
-                // out of a first slot the token begins with, that is the place just left, so the move carries on
+                // in front of a power or a mixed fraction the caret is still on the spot it just left,
+                // so it moves one step further
                 if (BeginsWithItsFirstSlot(context.ParentToken)) MoveOnce(NavDirection.Left);
                 return;
             }
@@ -166,8 +184,13 @@ namespace FluentMath.Engines
             TrySwitchVerticalSlot(direction, context);
         }
 
-        // which two slots sit above each other differs per token: an exponent is above its base, but a
-        // root index is above its radicand and a logarithm base below its argument
+        // moves the caret between the two slots of a structure that are drawn above each other:
+        // - Up: from the lower slot to the end of the upper one
+        // - Down: from the upper slot to the start of the lower one
+        // (in any other slot the caret stays where it is)
+        //
+        // which slot is the upper one differs per structure:
+        // an exponent is above its base and a root index above its radicand, but a log base is below its argument
         private void TrySwitchVerticalSlot(NavDirection direction, ScopeContext context)
         {
             ScopeRole upper;
@@ -175,8 +198,7 @@ namespace FluentMath.Engines
 
             switch (context.ParentToken)
             {
-                // the whole part of a mixed fraction has nothing above or below it, the same as the number
-                // in front of a plain fraction
+                // the whole part of a mixed fraction has nothing above or below it
                 case FractionToken:
                 case MixedFractionToken:
                     upper = ScopeRole.Numerator;
@@ -198,8 +220,7 @@ namespace FluentMath.Engines
                     lower = ScopeRole.LogBase;
                     break;
 
-                // the body of Σ, Π and the integral stands beside both bounds, so it has nothing above or
-                // below it either
+                // the body of Σ, Π and the integral stands beside both bounds and has nothing above or below it
                 case LargeOperatorToken:
                     upper = ScopeRole.UpperBound;
                     lower = ScopeRole.LowerBound;
@@ -222,15 +243,16 @@ namespace FluentMath.Engines
             TokenSlot? slot = GetSlots(context.ParentToken).Find(candidate => candidate.Role == target);
             if (slot == null) return;
 
-            // coming from below lands at the end of the slot above, the same way the fraction halves behave
             SwitchToSlot(slot, context.ParentToken, atEnd: direction == NavDirection.Up);
         }
 
 
         // === slots ===
 
-        // the slots of a structured token in reading order, the one list every slot walk reads
-        // (the order is the slot index of a click address, which MathToken and the layout hardcode per token)
+        // the slots of a structure in reading order; empty for a token without slots
+        // (every walk over slots reads this list, MathEvaluator included)
+        // (the place in the list is the slot index of a click address;
+        // MathToken and MathLayoutEngine write that index as a fixed number, so a new order changes all three)
         internal static List<TokenSlot> GetSlots(MathToken token)
         {
             switch (token)
@@ -271,8 +293,8 @@ namespace FluentMath.Engines
                         new TokenSlot(logarithm.ParameterTokens, ScopeRole.LogParameter)
                     };
 
-                // one slot per argument, side by side; Left and Right walk them and Up and Down have
-                // nothing to cross
+                // one slot per argument, side by side;
+                // Left and Right walk them, Up and Down have nothing to cross
                 case FunctionToken function:
                     List<TokenSlot> arguments = new List<TokenSlot>();
                     foreach (List<MathToken> argument in function.Arguments)
@@ -300,8 +322,8 @@ namespace FluentMath.Engines
             return new List<TokenSlot>();
         }
 
-        // the slot next to the one the cursor is in, or null when the current slot is the outermost one
-        // on that side and the cursor has to leave the token instead
+        // the slot next to the one the caret is in;
+        // null when there is none on that side, so the caret has to leave the structure
         private static TokenSlot? GetNeighbourSlot(ScopeContext context, bool next)
         {
             if (context.ParentToken == null) return null;
@@ -316,7 +338,9 @@ namespace FluentMath.Engines
             return slots[neighbourIndex];
         }
 
-        // an empty neighbour is not skipped; it is the only way into a blank root index or log base
+        // moves the caret into the neighbouring slot, at the end it arrives from; false when there is none
+        // (an empty slot is not skipped: the blank index of a square root and the blank base of a log are not drawn,
+        // so the arrow keys are the only way into them)
         private bool TryMoveToNeighbourSlot(ScopeContext context, bool next)
         {
             TokenSlot? neighbour = GetNeighbourSlot(context, next);
@@ -326,8 +350,7 @@ namespace FluentMath.Engines
             return true;
         }
 
-        // pushes a slot as the scope being typed into, with the cursor parked at the end the cursor is
-        // arriving from
+        // opens a slot as the scope being typed into, with the caret at its end or at its start
         private void PushScope(TokenSlot slot, MathToken parentToken, bool atEnd)
         {
             var context = new ScopeContext(slot.Tokens, parentToken, slot.Role);
@@ -336,15 +359,15 @@ namespace FluentMath.Engines
             _scopeStack.Push(context);
         }
 
-        // swaps the top of the stack for another slot of the same token
+        // swaps the slot being typed into for another slot of the same structure
         private void SwitchToSlot(TokenSlot slot, MathToken parentToken, bool atEnd)
         {
             _scopeStack.Pop();
             PushScope(slot, parentToken, atEnd);
         }
 
-        // after a pop, drop the cursor either directly before or directly after the token that owned the
-        // scope we just left, so it comes out on the side it was heading towards
+        // puts the caret directly before or directly after the structure whose slot was just closed,
+        // so the caret comes out on the side it was heading to
         private void PositionCursorAtParentToken(MathToken parentToken, bool before)
         {
             var parentCtx = CurrentContext;
@@ -364,7 +387,8 @@ namespace FluentMath.Engines
 
         // === plain input ===
 
-        // one token per digit, so the cursor can stand between any two; the evaluator reads the run as one value
+        // types a digit or the decimal point as a token of its own, so the caret can stand between any two;
+        // the evaluator reads a run of them as one value
         public void AddNumber(string digit)
         {
             var ctx = CurrentContext;
@@ -373,7 +397,7 @@ namespace FluentMath.Engines
             ctx.CursorIndex++;
         }
 
-        // every operator goes in where the cursor is, whatever stands beside it
+        // types an operator at the caret, whatever stands beside it
         public void AddOperator(string op)
         {
             var ctx = CurrentContext;
@@ -382,8 +406,8 @@ namespace FluentMath.Engines
             ctx.CursorIndex++;
         }
 
-        // a value from the history where the cursor is, the cursor behind it
-        // (one that is more than a single operand goes in brackets once something else is in the list,
+        // inserts the value of a history entry at the caret and puts the caret behind it
+        // (a value of more than one operand goes in brackets when the list already holds something,
         // so 2× and 1+√2 make 2×(1+√2))
         public void InsertValue(IEnumerable<MathToken> tokens)
         {
@@ -440,10 +464,12 @@ namespace FluentMath.Engines
             ctx.CursorIndex++;
         }
 
-        // the °′″ key, one key for all three markers the way a Casio types 2°30′15″: a number standing
-        // behind degrees gets minutes, one behind minutes gets seconds, anything else degrees
-        //
-        // the first marker is therefore always degrees, so minutes alone are typed as 0°39′
+        // °′″ key:
+        // types the marker the number left of the caret needs, one key for all three as on a Casio (2°30′15″):
+        // - a number behind a degrees marker: minutes
+        // - a number behind a minutes marker: seconds
+        // - anything else: degrees
+        // (the first marker is always degrees, so minutes alone are typed as 0°39′)
         public void AddSexagesimalMarker()
         {
             var ctx = CurrentContext;
@@ -461,8 +487,8 @@ namespace FluentMath.Engines
             AddPostfix(kind);
         }
 
-        // brackets stay flat tokens in the list rather than a scope of their own, the way they do on a
-        // pocket calculator; the evaluator is what pairs them up again
+        // types a bracket as a plain token, not as a structure with a slot, the way a pocket calculator does;
+        // the evaluator pairs the brackets up
         public void AddBracket(bool open)
         {
             var ctx = CurrentContext;
@@ -478,15 +504,16 @@ namespace FluentMath.Engines
 
         // === structured input ===
 
-        // every StartXXX below inserts its token at the cursor, steps the cursor over it, and then pushes
-        // the slot the user is expected to fill next; Backspace relies on exactly that order
+        // every Start method inserts its structure at the caret and opens the slot that is filled next
+        // (the caret of the list around the structure is left behind the structure)
 
         public void StartPower()
         {
             var ctx = CurrentContext;
             var powerToken = new PowerToken();
 
-            // the operand on the left becomes the base
+            // lifts the operand on the left into the base
+            // (without one the base stays an empty slot)
             MoveOperandIntoSlot(ctx, powerToken.BaseTokens);
 
             ctx.Tokens.Insert(ctx.CursorIndex, powerToken);
@@ -495,7 +522,9 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(powerToken.ExponentTokens, powerToken, ScopeRole.Exponent));
         }
 
-        // the e to the x key; unlike StartPower it leaves the left alone, since the key names its base
+        // e to the x key:
+        // inserts a power of e and opens its exponent
+        // (the operand on the left stays where it is, since the key brings its own base)
         public void StartPowerOfE()
         {
             var ctx = CurrentContext;
@@ -509,8 +538,7 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(powerToken.ExponentTokens, powerToken, ScopeRole.Exponent));
         }
 
-        // walks left from a closing bracket to its partner so the whole group can be treated as one
-        // operand; returns -1 when the opening bracket was never typed
+        // the index of the opening bracket that pairs with the closing one at closeIndex; -1 when it was never typed
         private static int FindMatchingBracketOpen(List<MathToken> tokens, int closeIndex)
         {
             int depth = 0;
@@ -531,9 +559,9 @@ namespace FluentMath.Engines
             return -1;
         }
 
-        // the run of tokens left of the cursor that reads as one operand, back to the nearest operator,
-        // opening bracket or scope start; a bracket group counts as one piece
-        // (cursorIndex itself when there is nothing to take)
+        // the index where the operand left of cursorIndex begins; cursorIndex itself when there is none
+        // - the operand reaches back to the nearest operator, unmatched bracket or the start of the list
+        // - a bracket group counts as one piece of the operand
         private static int FindOperandStart(List<MathToken> tokens, int cursorIndex)
         {
             int start = cursorIndex;
@@ -560,7 +588,8 @@ namespace FluentMath.Engines
             return start;
         }
 
-        // moves that operand into the slot a structured token is about to own; returns whether it took any
+        // moves the operand left of the caret into a slot of the structure about to be inserted;
+        // false when there is no operand
         private static bool MoveOperandIntoSlot(ScopeContext context, List<MathToken> slot)
         {
             int start = FindOperandStart(context.Tokens, context.CursorIndex);
@@ -569,13 +598,14 @@ namespace FluentMath.Engines
 
             slot.AddRange(context.Tokens.GetRange(start, length));
             context.Tokens.RemoveRange(start, length);
-            context.CursorIndex = start; // the parent scope just lost everything left of the cursor
+            context.CursorIndex = start; // where the lifted operand began
 
             return true;
         }
 
-        // customIndex picks which slot the user lands in: the index of an nth root, or the radicand of a
-        // plain square root
+        // inserts a root and opens one of its slots:
+        // - customIndex: the index, for an nth root
+        // - else: the radicand, for a square root
         public void StartRoot(bool customIndex)
         {
             var ctx = CurrentContext;
@@ -594,7 +624,8 @@ namespace FluentMath.Engines
             }
         }
 
-        // the EXP key: builds exactly what times, one, zero and power build
+        // EXP key:
+        // types ×10 and a power on the 10, the tokens the keys for times, 1, 0 and power would type
         public void StartScientific()
         {
             var ctx = CurrentContext;
@@ -606,12 +637,12 @@ namespace FluentMath.Engines
             ctx.Tokens.Insert(ctx.CursorIndex, new MathToken(TokenType.Number, "0"));
             ctx.CursorIndex++;
 
-            // pulls the ten it just typed into the base, the same way it would pull a hand typed one
+            // lifts the 10 just typed into the base, as StartPower lifts a 10 typed by hand
             StartPower();
         }
 
-        // sin, cos, tan, ln and every other named function; the cursor opens in the first argument, and
-        // FunctionToken decides from the name how many there are and how the function is drawn
+        // inserts a named function (sin, ln, gcd, abs) and opens its first argument
+        // (FunctionToken decides from the name how many arguments there are and how the function is drawn)
         public void StartFunction(string name)
         {
             var ctx = CurrentContext;
@@ -623,8 +654,9 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(funcToken.ParameterTokens, funcToken, ScopeRole.FunctionParameter));
         }
 
-        // the operand on the left becomes the numerator and the cursor drops into the denominator, as on
-        // a Casio (5 + 45 lifts the 45); with nothing to lift it opens in the numerator
+        // fraction key:
+        // - an operand on the left: becomes the numerator, and the denominator opens, as on a Casio (5+45 lifts the 45)
+        // - no operand on the left: the numerator opens
         public void StartFraction()
         {
             var ctx = CurrentContext;
@@ -644,8 +676,10 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(fracToken.NumeratorTokens, fracToken, ScopeRole.Numerator));
         }
 
-        // the same with the whole part: 2 and the key make the 2 the whole part, the cursor in the numerator
-        // (a minus in front stays outside; with nothing to lift it opens in the whole part)
+        // mixed fraction key:
+        // - an operand on the left: becomes the whole part, and the numerator opens
+        // - no operand on the left: the whole part opens
+        // (a minus in front of the operand stays outside)
         public void StartMixedFraction()
         {
             var ctx = CurrentContext;
@@ -665,8 +699,8 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(mixedToken.WholeTokens, mixedToken, ScopeRole.WholePart));
         }
 
-        // Σ, Π and the integral open in the lower bound, the first slot they are walked through; nothing on
-        // the left is lifted, since none of them reads an operand
+        // inserts Σ, Π or the integral and opens the lower bound, its first slot
+        // (the operand on the left stays where it is, since none of the three reads one)
         public void StartLargeOperator(LargeOperatorKind kind)
         {
             var ctx = CurrentContext;
@@ -678,7 +712,7 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(largeOperator.LowerTokens, largeOperator, ScopeRole.LowerBound));
         }
 
-        // the derivative opens in the function, and the point comes after it
+        // inserts the derivative and opens its function; the point is the slot after it
         public void StartDerivative()
         {
             var ctx = CurrentContext;
@@ -690,7 +724,9 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(derivative.FunctionTokens, derivative, ScopeRole.CalculusBody));
         }
 
-        // customBase starts in the subscript for log_b(x), otherwise straight in the argument
+        // inserts a logarithm and opens one of its slots:
+        // - customBase: the base, for a log to a chosen base
+        // - else: the argument, for the common logarithm
         public void StartLogarithm(bool customBase)
         {
             var ctx = CurrentContext;
@@ -712,8 +748,11 @@ namespace FluentMath.Engines
 
         // === editing ===
 
-        // every Backspace deletes something; at the start of a slot the structure goes and its contents stay
-        // (which can run two numbers together on purpose: 2sin(30) leaves 230)
+        // delete key:
+        // - a token left of the caret: goes, a structure as a whole
+        // - the start of a slot: the structure goes and the contents of its slots stay
+        // - the start of the formula: nothing happens
+        // (two numbers can run together that way, as on a Casio: 2sin(30) leaves 230)
         public void Backspace()
         {
             var ctx = CurrentContext;
@@ -724,15 +763,15 @@ namespace FluentMath.Engines
                 return;
             }
 
-            // at the start of the root scope there is nothing left to delete
             if (ctx.CursorIndex == 0) return;
 
-            // a digit, an operator or a whole structure, one token either way
+            // a digit, an operator or a whole structure is one token each
             ctx.Tokens.RemoveAt(ctx.CursorIndex - 1);
             ctx.CursorIndex--;
         }
 
-        // drops the structure and puts the contents of its slots back where it stood, so 5^7 leaves the 5
+        // takes the structure out and puts the contents of all its slots in its place
+        // (5^7 leaves 57, and only the 5 once the 7 is deleted)
         private void DissolveStructure(MathToken structureToken, List<MathToken> leavingSlot)
         {
             _scopeStack.Pop();
@@ -748,8 +787,9 @@ namespace FluentMath.Engines
             parentCtx.CursorIndex = tokenIndex + cursorOffset;
         }
 
-        // what a dissolved structure leaves behind, and where the cursor lands: where its slot began, so
-        // out of 2sin(30) the caret stands between the 2 and the 30
+        // the contents of every slot of a dissolved structure, in reading order;
+        // cursorOffset is how many tokens stand before the contents of leavingSlot, which is where the caret lands
+        // (out of 2sin(30) the caret lands between the 2 and the 30)
         private static List<MathToken> SalvagedTokens(MathToken structureToken, List<MathToken> leavingSlot,
             out int cursorOffset)
         {
@@ -769,8 +809,12 @@ namespace FluentMath.Engines
             return salvaged;
         }
 
-        // puts the cursor where a click landed, from an address like 2.0/5.1@3 (tokenIndex.slotIndex steps
-        // and the position in the last); a malformed or stale one leaves the cursor where it was
+        // puts the caret at the address of a click;
+        // false for an address that is malformed or names a token or a slot the formula does not have
+        //
+        // an address like 2.0/5.1@3:
+        // - 2.0 and 5.1: one step into a slot each, tokenIndex.slotIndex
+        // - 3: the place of the caret in the last slot; a place past its end counts as its end
         public bool SetCursorPosition(string address)
         {
             if (string.IsNullOrEmpty(address)) return false;
@@ -780,7 +824,8 @@ namespace FluentMath.Engines
 
             if (!TryParseIndex(address.Substring(separator + 1), out int cursorIndex)) return false;
 
-            // built beside the live stack, so a bad step cannot strand the cursor
+            // collects the scopes beside the live stack, which is replaced only once every step resolved
+            // (_rootContext is the live one, so its caret has already moved when a later step fails)
             var scopes = new List<ScopeContext> { _rootContext };
             List<MathToken> tokens = _rootTokens;
 
@@ -800,7 +845,7 @@ namespace FluentMath.Engines
                     List<TokenSlot> slots = GetSlots(owner);
                     if (slotIndex >= slots.Count) return false;
 
-                    // the scope being left parks its cursor on the token, as entering from the left does
+                    // the caret of the list being left stays in front of the structure, as when Right enters it
                     scopes[scopes.Count - 1].CursorIndex = tokenIndex;
 
                     TokenSlot slot = slots[slotIndex];
@@ -819,13 +864,14 @@ namespace FluentMath.Engines
 
             CurrentContext.CursorIndex = cursorIndex;
 
-            // an address in front of a token that begins with its first slot resolves into the slot
+            // an address in front of a power or a mixed fraction moves on into its first slot
             EnterTokensThatBeginWithTheirFirstSlot();
 
             return true;
         }
 
-        // invariant culture; the address is machine written
+        // reads one number of an address; false for text that is no number and for a negative one
+        // (in the invariant culture, since the address is written by code)
         private static bool TryParseIndex(string text, out int value)
         {
             if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)) return false;
@@ -841,8 +887,8 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = 0;
         }
 
-        // replaces everything with the result as ordinary digits, editable one by one, to continue from
-        // (fullValue rides on the digits until one is edited, see SeededValue)
+        // puts a shown result in place of the formula, as digits that are editable one by one
+        // (the digits carry fullValue until one of them is edited, see SeededValue)
         public void SeedWithValue(string numberText, MathValue? fullValue = null)
         {
             Clear();
@@ -853,7 +899,8 @@ namespace FluentMath.Engines
             if (fullValue is MathValue value) CarryFullValue(value);
         }
 
-        // every digit of the seed shares the one full value, its magnitude only
+        // gives every digit of the seeded result the one full value they stand for
+        // (its magnitude only, since a minus is a token of its own)
         private void CarryFullValue(MathValue value)
         {
             List<MathToken> digits = _rootTokens.FindAll(token => token.Type == TokenType.Number);
@@ -861,7 +908,7 @@ namespace FluentMath.Engines
             foreach (MathToken digit in digits) digit.Seed = seed;
         }
 
-        // the same for a result shown as a fraction, so it keeps its shape
+        // puts a result shown as a fraction in place of the formula, as a FractionToken
         public void SeedWithFraction(long numerator, long denominator)
         {
             Clear();
@@ -874,7 +921,8 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // and as a mixed number; the sign rides on the whole part, so x² lifts it along
+        // puts a result shown as a mixed fraction in place of the formula, as a MixedFractionToken
+        // (the minus stands inside the whole part, so x² squares the negative number)
         public void SeedWithMixedFraction(long whole, long numerator, long denominator)
         {
             Clear();
@@ -888,8 +936,8 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // and as the tokens a result is drawn as, when those are real tokens: prime factors, an exact form,
-        // an angle (whose digits carry the full value, the seconds being rounded)
+        // puts a result given as tokens in place of the formula: prime factors, an exact form or an angle
+        // (fullValue is for the angle, whose seconds are rounded)
         public void SeedWithTokens(IEnumerable<MathToken> tokens, MathValue? fullValue = null)
         {
             Clear();
@@ -900,8 +948,8 @@ namespace FluentMath.Engines
             if (fullValue is MathValue value) CarryFullValue(value);
         }
 
-        // and as a number with a power of ten behind it, typed the way the EXP key types one; the digits
-        // carry the full mantissa, the power is exact as it stands
+        // puts a result shown over a power of ten in place of the formula, in the tokens the EXP key types
+        // (the digits carry the full mantissa; the power is exact as it stands)
         public void SeedWithScientific(string mantissaText, MathValue fullMantissa, int exponent)
         {
             SeedWithValue(mantissaText, fullMantissa);
@@ -915,7 +963,8 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // and as a number with a decimal prefix behind it, the way the ENG view writes one
+        // puts a result shown with a decimal prefix in place of the formula, as the engineering result form writes it
+        // (the digits carry the full mantissa)
         public void SeedWithPrefix(string mantissaText, MathValue fullMantissa, string prefix)
         {
             SeedWithValue(mantissaText, fullMantissa);
@@ -924,8 +973,8 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // brackets a seeded result that is more than one operand (a negative number, a power of ten, prime
-        // factors, a sum of roots), so −5 squared is 25, as a Casio squares Ans
+        // puts a seeded result of more than one operand in brackets, so −5 squared is 25, as a Casio squares Ans
+        // (a negative number, a power of ten, a product of prime factors, a sum of roots)
         public void EncloseIfCompound()
         {
             if (FindOperandStart(_rootTokens, _rootTokens.Count) == 0) return;
@@ -935,7 +984,8 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // one token per character, as typing it would leave; a leading minus goes in as the operator
+        // adds one token per character, as typing the number would;
+        // a minus becomes the operator
         private static void FillWithDigits(List<MathToken> tokens, string numberText)
         {
             foreach (char character in numberText)
@@ -953,14 +1003,17 @@ namespace FluentMath.Engines
 
         // === output ===
 
-        // read-only view of the tree for the evaluator; this class stays the only thing that mutates it
+        // the formula, for the evaluator and the display
+        // (the live list, read-only, so this class stays the only one that changes it)
         public IReadOnlyList<MathToken> RootTokens => _rootTokens;
 
-        // where the caret stands; the list by reference, which tells two empty slots apart
+        // the list the caret is in and its place there
+        // (the list is matched by reference, which tells two empty slots apart)
         public IReadOnlyList<MathToken> ActiveTokens => CurrentContext.Tokens;
         public int ActiveCursorIndex => CurrentContext.CursorIndex;
 
-        // empty input renders as "0"; the history line asks without cursor and addresses
+        // the formula as LaTeX; "0" while it is empty
+        // (only the tests read it; the display draws the tokens)
         public string GetLatexString(bool withCursor = true, bool withAddresses = false,
             bool displayFractions = false)
         {
