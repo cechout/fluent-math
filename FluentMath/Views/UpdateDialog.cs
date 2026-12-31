@@ -9,32 +9,38 @@ using Microsoft.UI.Xaml.Controls;
 namespace FluentMath.Views
 {
     // the update dialog:
-    // the step between a new release and replacing the app; built in code like the settings page dialogs, and one
-    // instance survives the download (the primary button cancels its own close, the progress bar takes over)
-    // the store build shows it too, the store installs and the manual way is the store page
+    // offers a waiting update, shows its download and starts the installation
+    //
+    // - "Update": downloads and installs the update; the dialog stays open and shows the progress
+    // - the link: opens the release page, or the page of the app in the store for the store build
+    // - "Skip this version": counts when the dialog closes
+    // - "Close": closes the dialog, "Cancel" while a download runs
+    //
+    // built in code, like the dialogs of the settings page
     public static class UpdateDialog
     {
         // === fields ===
 
         private const double MaxWidthShare = 0.9; // of the window width
-        private const double PlatformMinWidth = 320; // ContentDialogMinWidth; (not a knob)
+        private const double PlatformMinWidth = 320; // in px; the platform value of ContentDialogMinWidth
 
 
         // === public api ===
 
-        // three ways forward (the app does it, you do it through the link, neither) and the checkbox as a modifier on
-        // the exit; Close is the neutral way out, ESC included
+        // shows the update dialog for info and returns once it is closed;
+        // nothing happens without a window or an update
         public static async Task ShowAsync(XamlRoot? xamlRoot, UpdateInfo? info)
         {
             if (xamlRoot == null || info == null) return;
 
             bool isStoreBuild = !AppDistribution.SupportsSelfUpdate;
 
-            // empty for a store update without a GitHub name, see UpdateService.AskStoreAsync
+            // false for a store update GitHub cannot name (see UpdateService.AskStoreAsync)
             bool hasVersion = !string.IsNullOrEmpty(info.Version);
             string current = UpdateService.VersionLabel(UpdateService.CurrentVersion);
 
-            // remembered across restarts, the settings update card undoes it; (a nameless version cannot be skipped)
+            // kept across restarts until the update card takes the skip back
+            // (hidden for an update without a version, which cannot be skipped)
             var skipCheckBox = new CheckBox
             {
                 Content = "Skip this version",
@@ -42,8 +48,8 @@ namespace FluentMath.Views
                 Visibility = hasVersion ? Visibility.Visible : Visibility.Collapsed
             };
 
-            // the manual way: the release page, or the store page in the store build; (the negative margin takes the
-            // padding back out, so the text lines up with the content)
+            // opens the release page, or the page of the app in the store for the store build
+            // (the negative left margin takes 8 of the 12 of its border and padding back)
             var manualLink = new HyperlinkButton
             {
                 Content = isStoreBuild ? "Open the Microsoft Store" : "Install manually from GitHub",
@@ -83,7 +89,7 @@ namespace FluentMath.Views
             content.Children.Add(progress);
             content.Children.Add(statusText);
 
-            // a dialog sits beside the window content, so the theme the app sets there is handed over by hand
+            // the dialog does not inherit the theme the app sets on the window content, so it gets that theme here
             var dialog = new ContentDialog
             {
                 Title = "Update available",
@@ -95,16 +101,16 @@ namespace FluentMath.Views
                 RequestedTheme = xamlRoot.Content is FrameworkElement root ? root.ActualTheme : ElementTheme.Default
             };
 
-            // capped to a share of the window, the floor lowered with it for a narrow one
+            // caps the width to a share of the window; the least width shrinks with it in a narrow window
             double maxWidth = xamlRoot.Size.Width * MaxWidthShare;
             dialog.Resources["ContentDialogMaxWidth"] = maxWidth;
             dialog.Resources["ContentDialogMinWidth"] = Math.Min(PlatformMinWidth, maxWidth);
 
-            // set while a download runs, which turns Close into Cancel
+            // set while a download runs, which turns "Close" into "Cancel"
             CancellationTokenSource? downloadCts = null;
             bool handedOverToScript = false;
 
-            // store build: the store replaces the package, nothing can cancel that
+            // store build: the store swaps the package, which nothing can cancel
             bool storeIsInstalling = false;
 
             void SetDownloading(bool downloading)
@@ -116,11 +122,13 @@ namespace FluentMath.Views
                 progress.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
             }
 
-            // no GetDeferral(): a pending deferral makes the dialog ignore every further press, the cancel included;
-            // with Cancel=true there is nothing to defer
+            // "Update": downloads and installs the update
+            //
+            // args.Cancel keeps the dialog open, and no deferral is taken:
+            // a pending deferral makes the dialog ignore every further press, "Cancel" included
             dialog.PrimaryButtonClick += async (_, args) =>
             {
-                // stays on screen as the progress readout
+                // the dialog stays open and shows the progress
                 args.Cancel = true;
 
                 downloadCts = new CancellationTokenSource();
@@ -129,7 +137,8 @@ namespace FluentMath.Views
 
                 if (isStoreBuild)
                 {
-                    // stays until the store ends the process; the close button goes once nothing can be cancelled
+                    // returns only when the install did not end the process;
+                    // "Cancel" disappears once the store installs, since nothing can be cancelled from there on
                     await RunStoreUpdateAsync(progress, statusText, () =>
                     {
                         storeIsInstalling = true;
@@ -152,7 +161,7 @@ namespace FluentMath.Views
 
                 if (handedOver)
                 {
-                    // the replacement script waits for this process to end
+                    // exits the app, which the script of UpdateInstaller waits for
                     handedOverToScript = true;
                     dialog.Hide();
                     MainWindow.Instance?.ExitForUpdate();
@@ -162,8 +171,13 @@ namespace FluentMath.Views
                 SetDownloading(false);
             };
 
-            // Closing, not CloseButtonClick, so ESC takes the same path: past the abort a download would run unseen,
-            // past the checkbox a tick would be lost
+            // every way out of the dialog, ESC included:
+            // - the store installs: the dialog stays
+            // - a download runs: cancels the download, and the dialog stays
+            // - the script has the update: closes without a skip
+            // - otherwise: skips the version when "Skip this version" is ticked
+            //
+            // hooked on Closing, so ESC takes the same path as "Close"
             dialog.Closing += (_, args) =>
             {
                 if (storeIsInstalling)
@@ -174,13 +188,13 @@ namespace FluentMath.Views
 
                 if (downloadCts != null)
                 {
-                    // mid-download the abort, not the exit; (a slow line holds the dialog for minutes)
+                    // cancels the download only; the handler of "Update" then resets the dialog
                     args.Cancel = true;
                     downloadCts.Cancel();
                     return;
                 }
 
-                // never skip the version being installed
+                // the version being installed is never skipped
                 if (handedOverToScript) return;
 
                 if (skipCheckBox.IsChecked == true) UpdateService.Instance.SkipVersion();
@@ -192,7 +206,9 @@ namespace FluentMath.Views
 
         // === private helpers ===
 
-        // true once the handoff script owns the update and the app has to exit
+        // downloads the update and starts the script that installs it;
+        // true once the script runs and the app has to exit;
+        // false after a cancel, a failure or a release without a matching asset, with the reason in the status text
         private static async Task<bool> RunUpdateAsync(
             UpdateInfo info, ProgressBar progress, TextBlock statusText, CancellationToken ct)
         {
@@ -203,7 +219,7 @@ namespace FluentMath.Views
 
                 if (string.IsNullOrEmpty(downloadedPath))
                 {
-                    // no asset for this build; the release page
+                    // a release without an asset for this build: opens the release page instead
                     OpenReleasePage(info.ReleaseUrl);
                     statusText.Text = "This release has no matching download, opening the release page instead";
                     return false;
@@ -217,7 +233,7 @@ namespace FluentMath.Views
             }
             catch (OperationCanceledException)
             {
-                // asked for, so no browser and no error wording
+                // the user cancelled, so neither the release page nor an error text shows
                 statusText.Text = "Download cancelled";
                 ResetProgress(progress);
                 return false;
@@ -232,12 +248,13 @@ namespace FluentMath.Views
             }
         }
 
-        // the store counterpart of RunUpdateAsync; returns once the store gave up or finished (a finished install
-        // usually ends the process first); onInstalling fires when the package is replaced
+        // downloads and installs the update through the store;
+        // returns when the store finished or gave up (a finished install usually ends the process first);
+        // onInstalling runs when the store starts to swap the package
         private static async Task RunStoreUpdateAsync(
             ProgressBar progress, TextBlock statusText, Action onInstalling, CancellationToken ct)
         {
-            // reports are posted, a late one could land after the result
+            // drops late reports: Progress posts them, so one could arrive after the result and overwrite its text
             bool isFinished = false;
 
             var reporter = new Progress<StoreInstallProgress>(step =>
@@ -252,7 +269,7 @@ namespace FluentMath.Views
                         break;
 
                     case StoreInstallPhase.Downloading:
-                        // 0 for a few seconds before the first bytes
+                        // the fraction stays 0 until the first bytes arrive, so the bar runs indeterminate until then
                         statusText.Text = "Downloading from the Microsoft Store...";
                         progress.IsIndeterminate = step.Fraction <= 0;
                         progress.Value = step.Fraction;
@@ -289,7 +306,7 @@ namespace FluentMath.Views
                 return;
             }
 
-            // a cancel nobody asked for is the store giving up, a failure
+            // a cancel the user did not ask for came from the store and counts as a failure below
             if (result == StoreInstallResult.Canceled && ct.IsCancellationRequested)
             {
                 statusText.Text = "Download cancelled";

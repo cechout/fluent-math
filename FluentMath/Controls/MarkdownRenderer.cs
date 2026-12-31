@@ -14,40 +14,45 @@ using Windows.UI.Text;
 namespace FluentMath.Controls
 {
     // the markdown renderer:
-    // renders the body of a GitHub release; not a general implementation, a release body is headings, lists, bold,
-    // inline code, links and callouts (the one library is a 0.1.x preview)
-    // anything unrecognised falls through as plain text instead of disappearing
-    // renders into a Panel, since RichTextBlock.Blocks only takes Paragraph and a callout needs a Border for its rule
+    // draws the release notes, the markdown body of a GitHub release, into a panel
+    //
+    // - supported: headings, lists, quotes, callouts, bold, italic, inline code, links and images
+    // - everything else shows as plain text instead of disappearing
+    // - the target is a Panel, since a callout needs a Border for its bar and a RichTextBlock only takes paragraphs
     public static class MarkdownRenderer
     {
         // === layout constants ===
 
-        // --- heading sizes and spacing (below full page sizes, a release dialog is narrow) ---
+        // --- text sizes and spacing ---
+        // in px
+        // (smaller than on a full page, since the release history is narrow)
         private const double H1FontSize = 20;
         private const double H2FontSize = 17;
         private const double H3FontSize = 15;
-        private const double HeadingTopMargin = 16; // except the very first one
+        private const double HeadingTopMargin = 16; // 0 for the first block
         private const double HeadingBottomMargin = 5;
         private const double ParagraphBottomMargin = 9;
         private const double ListItemBottomMargin = 3;
 
-        // a list packs its items tight, so the paragraph after it brings the gap
+        // the gap between a list and the paragraph after it; the list items themselves stand close
         private const double ParagraphTopMarginAfterList = 18;
 
-        // running text rhythm; a minimum (see NewTextBlock), so a heading keeps its taller line box
+        // the least line height; a heading keeps its taller lines
+        // (see NewTextBlock)
         private const double BodyLineHeight = 22;
-        private const double BulletIndent = 16; // list item inset
-        private const double BulletHang = -11; // pulls the marker back out of it
+        private const double BulletIndent = 16; // left inset of a list item and of a quote
+        private const double BulletHang = -11; // pulls the marker of a list item back to the left
         private const double InlineImageMaxWidth = 420;
 
-        // --- callout geometry ---
-        private const double AlertRuleThickness = 3; // the bar down the left
-        private const double AlertInset = 14; // bar to text
+        // --- callout ---
+        // in px
+        private const double AlertRuleThickness = 3; // the bar at the left
+        private const double AlertInset = 14; // between the bar and the text
 
 
-        // === callout colours ===
+        // === callout colors ===
 
-        // GitHub Primer, the values github.com uses; one light and dark pair per alert kind
+        // by the kind of the callout; the GitHub Primer colors github.com uses, one pair for light and dark
         private static readonly Dictionary<string, (Color Light, Color Dark)> AlertColors = new(StringComparer.OrdinalIgnoreCase)
         {
             ["NOTE"] = (Rgb(0x09, 0x69, 0xDA), Rgb(0x44, 0x93, 0xF8)),
@@ -62,7 +67,8 @@ namespace FluentMath.Controls
 
         // === dropped sections ===
 
-        // a case insensitive substring of the heading, so an emoji in front does not matter
+        // the sections DropSections leaves out;
+        // part of the heading is enough, in any case, so an emoji in front of it does not matter
         private static readonly string[] DroppedSections = { "Installation" };
 
 
@@ -75,14 +81,15 @@ namespace FluentMath.Controls
 
         private static readonly Regex QuotePattern = new(@"^\s*>\s?(.*)$", RegexOptions.Compiled);
 
-        // GitHub callouts inside a blockquote; otherwise "[!IMPORTANT]" would show as text
+        // the first line of a callout, e.g. "[!IMPORTANT]", which stands inside a quote
         private static readonly Regex AlertPattern = new(
             @"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // one pass over every inline form in precedence order, so "**bold**" is no italic pair and
-        // an image leaves no stray "!"
-        // no underscore emphasis, it would mangle identifiers like Some_Name_Here
+        // every inline form in one pattern, in the order they are tried:
+        // - bold stands before italic, so "**bold**" is not read as italic
+        // - an image stands before a link, so no "!" is left over
+        // - emphasis with underscores is left out, since it would break names like Some_Name_Here
         private static readonly Regex InlinePattern = new(
             @"(?<image>!\[(?<imageAlt>[^\]]*)\]\((?<imageUrl>[^\s)]+)\))" +
             @"|(?<link>\[(?<linkText>[^\]]+)\]\((?<linkUrl>[^\s)]+)\))" +
@@ -92,7 +99,7 @@ namespace FluentMath.Controls
             @"|(?<italic>\*(?<italicText>[^*\s][^*]*?)\*)",
             RegexOptions.Compiled);
 
-        // markdown and the html GitHub writes for a pasted image; the first one is the header image
+        // an image as markdown or as the html GitHub writes for a pasted one
         private static readonly Regex StandaloneImagePattern = new(
             @"!\[[^\]]*\]\((?<imageUrl>[^\s)]+)\)" +
             @"|<img[^>]*?\ssrc\s*=\s*[""'](?<imageUrl>[^""']+)[""'][^>]*>",
@@ -100,19 +107,22 @@ namespace FluentMath.Controls
 
         private static readonly Regex HtmlImagePattern = new(@"<img[^>]*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // a bare row of hashes, which GitHub leaves behind
+        // a row of hashes without a text
         private static readonly Regex EmptyHeadingPattern = new(@"^\s*#{1,6}\s*$", RegexOptions.Compiled);
 
-        // a release body ends on this line; it survives every section removal
+        // the changelog line, which ends a release body
         private static readonly Regex ChangelogLinkPattern = new(@"^\s*\*\*Full Changelog\*\*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // all ExtractChangelogLink keeps of that line
+        // the address inside the changelog line (see ExtractChangelogLink)
         private static readonly Regex UrlPattern = new(@"https?://[^\s<>""]+", RegexOptions.Compiled);
 
 
         // === public api ===
 
-        // lifts the first image out as the header image, so it does not show in the running text too
+        // takes the first image out of the body and returns the rest;
+        // imageUrl is the address of that image, null without one;
+        // every other html image is removed as well
+        // (the release page shows the banner that ships with the app in its place)
         public static string ExtractLeadingImage(string markdown, out string? imageUrl)
         {
             imageUrl = null;
@@ -124,12 +134,12 @@ namespace FluentMath.Controls
             imageUrl = match.Groups["imageUrl"].Value;
             string rest = markdown.Remove(match.Index, match.Length);
 
-            // leftover html images would show as raw tags
+            // removes the other html images, which would show as raw tags
             return HtmlImagePattern.Replace(rest, "");
         }
 
-        // strips sections the dialog has no use for (installation steps), down to the next
-        // heading or the full changelog line
+        // takes the DroppedSections out of the body;
+        // a dropped section ends at the next heading of any level or at the changelog line
         public static string DropSections(string markdown)
         {
             if (string.IsNullOrWhiteSpace(markdown)) return markdown;
@@ -159,8 +169,9 @@ namespace FluentMath.Controls
             return string.Join("\n", kept);
         }
 
-        // lifts the full changelog line out and returns its url; the release page shows it as its own XAML row, with a
-        // themed label and a link button
+        // takes the changelog line out of the body and returns the rest;
+        // url is the address in that line, null without one
+        // (the release page shows the changelog line as a row of its own)
         public static string ExtractChangelogLink(string markdown, out string? url)
         {
             url = null;
@@ -175,7 +186,7 @@ namespace FluentMath.Controls
                 {
                     string found = UrlPattern.Match(line).Value;
 
-                    // without a usable address the line stays in the body
+                    // without an address the line stays in the body
                     if (found.Length > 0)
                     {
                         url = found;
@@ -189,7 +200,7 @@ namespace FluentMath.Controls
             return string.Join("\n", kept);
         }
 
-        // replaces the target content, so re-rendering is safe
+        // clears target and draws markdown into it
         public static void Render(Panel target, string markdown)
         {
             if (target == null) return;
@@ -197,13 +208,13 @@ namespace FluentMath.Controls
             target.Children.Clear();
             if (string.IsNullOrWhiteSpace(markdown)) return;
 
-            // ActualTheme, the app sets its theme per element
+            // reads ActualTheme of the target, since the app sets its theme on an element, not on the application
             bool isDark = target.ActualTheme == ElementTheme.Dark;
 
             var lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             var writer = new BlockWriter(target);
 
-            // consecutive plain lines, so a soft-wrapped paragraph stays one
+            // the plain lines of the paragraph being collected; lines that follow each other are one paragraph
             var pending = new List<string>();
 
             void FlushPending()
@@ -223,7 +234,8 @@ namespace FluentMath.Controls
             {
                 string line = raw.TrimEnd();
 
-                // a blank line, a rule or an empty heading breaks and closes an open callout
+                // a blank line, a rule or an empty heading ends the paragraph and an open callout;
+                // none of the three is drawn
                 if (string.IsNullOrWhiteSpace(line) || RulePattern.IsMatch(line) || EmptyHeadingPattern.IsMatch(line))
                 {
                     FlushPending();
@@ -245,7 +257,7 @@ namespace FluentMath.Controls
                     continue;
                 }
 
-                // any non-quote line ends the callout
+                // the first line outside the quote ends the callout
                 writer.EndAlert();
 
                 var heading = HeadingPattern.Match(line);
@@ -282,7 +294,11 @@ namespace FluentMath.Controls
 
         // === block writer ===
 
-        // the running RichTextBlock, swapped for the callout one while an alert is open, inside a Border for the rule
+        // the block writer:
+        // adds the blocks to the target, in one RichTextBlock as long as no callout comes between them
+        //
+        // - BeginAlert: opens a callout, a Border with a RichTextBlock of its own; the next blocks go into that one
+        // - EndAlert: closes it; the next block starts a new RichTextBlock under the callout
         private sealed class BlockWriter
         {
             private readonly Panel _target;
@@ -295,10 +311,10 @@ namespace FluentMath.Controls
 
             public bool IsInAlert => _inAlert;
 
-            // until the first block lands; keeps a leading heading flush with the top
+            // nothing is drawn yet; a heading that comes first has no gap above it
             public bool IsFirstBlock => !_anyBlockWritten;
 
-            // so the paragraph after a list brings its gap
+            // the last block is a list item; the paragraph after it brings the gap to the list
             public bool LastBlockWasListItem => _lastWasListItem;
 
             public void Add(Block block, bool isListItem = false)
@@ -334,7 +350,7 @@ namespace FluentMath.Controls
                 stack.Children.Add(label);
                 stack.Children.Add(body);
 
-                // the rule is the Border left edge, so it spans the whole callout
+                // draws the bar as the left border, so it is as tall as the callout
                 _target.Children.Add(new Border
                 {
                     BorderBrush = brush,
@@ -344,7 +360,7 @@ namespace FluentMath.Controls
                     Child = stack
                 });
 
-                // everything until EndAlert lands in the callout
+                // every block until EndAlert goes into the callout
                 _current = body;
                 _anyBlockWritten = true;
                 _lastWasListItem = false;
@@ -366,7 +382,7 @@ namespace FluentMath.Controls
                 return block;
             }
 
-            // MaxHeight, so the line height is a floor; text loosens up and a heading still gets its room
+            // MaxHeight makes LineHeight the least height of a line, so a heading still gets the room it needs
             private static RichTextBlock NewTextBlock() => new RichTextBlock
             {
                 IsTextSelectionEnabled = true,
@@ -391,7 +407,7 @@ namespace FluentMath.Controls
                 _ => H3FontSize
             };
 
-            // a leading heading sits flush with the top
+            // a heading that comes first has no gap above it
             var paragraph = new Paragraph
             {
                 FontSize = fontSize,
@@ -403,7 +419,9 @@ namespace FluentMath.Controls
             return paragraph;
         }
 
-        // a quote inside a callout sits behind the rule already, without inset and dimming
+        // one line of a quote:
+        // - in a callout: neither inset nor dimmed, since the bar of the callout sets it off already
+        // - outside of one: inset like a list item, in the secondary text color
         private static Paragraph BuildQuote(string text, bool isInAlert)
         {
             var paragraph = new Paragraph
@@ -421,12 +439,13 @@ namespace FluentMath.Controls
             return paragraph;
         }
 
-        // resolves against the application theme, fixed at process start and blind to a theme switch; only blockquotes
-        // use it, which is why the changelog row is XAML
+        // a brush of the application theme, null for an unknown key;
+        // that theme is fixed at process start, so the brush does not follow a theme switch of the app
+        // (only a quote outside a callout uses it)
         private static Brush? ThemeBrush(string key) =>
             Application.Current.Resources.TryGetValue(key, out object value) ? value as Brush : null;
 
-        // hanging indent, so wrapped lines align under the text, not the bullet
+        // a list item with a hanging indent: a wrapped line starts under its text, not under its marker
         private static Paragraph BuildListItem(string marker, string text)
         {
             var paragraph = new Paragraph
@@ -479,7 +498,7 @@ namespace FluentMath.Controls
 
             if (match.Groups["url"].Success)
             {
-                // a url ending a sentence would swallow the punctuation
+                // cuts punctuation off the end of the address, which belongs to the sentence around it
                 string url = match.Groups["url"].Value.TrimEnd('.', ',', ';', ':', ')');
                 return BuildHyperlink(url, url);
             }
@@ -501,8 +520,8 @@ namespace FluentMath.Controls
             return new Run { Text = match.Groups["italicText"].Value, FontStyle = FontStyle.Italic };
         }
 
-        // an extra image in the running text; loads from its url, so it stays blank offline (unlike the header image,
-        // which ReleaseCatalog keeps on disk)
+        // an image inside the release notes; empty for a malformed address
+        // (it is loaded from its address, so it stays blank offline)
         private static Inline BuildImage(string url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
@@ -521,7 +540,7 @@ namespace FluentMath.Controls
             return new InlineUIContainer { Child = image };
         }
 
-        // a malformed url falls back to its plain text instead of costing the whole notes
+        // a link; a malformed address leaves its plain text instead of failing the whole release notes
         private static Inline BuildHyperlink(string text, string url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))

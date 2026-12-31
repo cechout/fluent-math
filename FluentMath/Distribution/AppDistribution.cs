@@ -9,25 +9,32 @@ using Windows.System;
 namespace FluentMath.Distribution
 {
     // the distribution channel:
-    // installer, portable or store, the one place to ask; installer and portable are the GitHub downloads and
-    // differ only in where the state lives
-    // a packaged store build never runs its own updater: the store forbids it, the install folder is read only and
-    // signed, and the inno installer would leave a second copy
+    // the one place that says how this copy of the app was installed: installer, portable or store
+    //
+    // - installer and portable: the two GitHub downloads; they differ only in where the state lives
+    // - store: the packaged build; the store updates it, never the updater of the app
+    //
+    // a packaged build cannot update itself:
+    // - the store forbids it
+    // - the install folder is read only and signed
+    // - the inno installer would leave a second copy
     public static class AppDistribution
     {
         // === win32 api imports ===
 
-        // DllImport, not LibraryImport; the generator cannot marshal the optional null buffer the probe needs
+        // the full name of the package the process runs in; the return code says whether it has one
+        // https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-getcurrentpackagefullname
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int GetCurrentPackageFullName(ref int packageFullNameLength, char[]? packageFullName);
 
-        private const int AppmodelErrorNoPackage = 15700; // no package identity
+        private const int AppmodelErrorNoPackage = 15700; // APPMODEL_ERROR_NO_PACKAGE; no package identity
 
 
         // === fields ===
 
-        // portable mode: this marker next to the exe moves the state from %LocalAppData% into the app
-        // folder; (only in the portable zip)
+        // the marker of the portable build:
+        // a file of this name next to the exe moves the state from %LocalAppData% into the app folder
+        // (only the portable zip holds it)
         public const string PortableMarkerFileName = "portable.txt";
 
         private static readonly Lazy<bool> _isPackaged = new Lazy<bool>(DetectPackaged);
@@ -40,11 +47,14 @@ namespace FluentMath.Distribution
 
         public static bool IsPortableBuild => _isPortableBuild.Value;
 
-        // the in-app updater keys off this; (the store build updates through the store, see StoreUpdateSource)
+        // whether the app downloads and installs its own update
+        // (the store build updates through the store, see StoreUpdateSource)
         public static bool SupportsSelfUpdate => !IsPackaged;
 
-        // the product page, where an update can always be installed by hand; found by the package family name,
-        // so no store id has to be kept here
+        // opens the product page of the app in the store, where an update can always be installed by hand;
+        // nothing happens without a package identity
+        //
+        // the page is found by the package family name, so no store id has to be kept here
         public static Task OpenStorePageAsync()
         {
             if (!IsPackaged) return Task.CompletedTask;
@@ -56,7 +66,7 @@ namespace FluentMath.Distribution
             }
             catch
             {
-                // no identity after all; nothing to open
+                // the package identity cannot be read, so there is no page to open
                 return Task.CompletedTask;
             }
 
@@ -66,8 +76,8 @@ namespace FluentMath.Distribution
 
         // === private helpers ===
 
-        // Launcher first, the shell as the fallback; (the answer of Launcher may never come back while the store
-        // replaces the package, so nothing waits on it)
+        // opens uri with Launcher, or through the shell where Launcher fails
+        // (Launcher may never return while the store swaps the package, so no caller waits for this method)
         private static async Task LaunchStoreAsync(Uri uri)
         {
             try
@@ -83,8 +93,10 @@ namespace FluentMath.Distribution
             catch { /* nothing left to try, the click simply does nothing */ }
         }
 
-        // a zero length buffer probes the identity: ERROR_INSUFFICIENT_BUFFER when packaged, APPMODEL_ERROR_NO_PACKAGE
-        // otherwise; (Package.Current would throw on every unpackaged start)
+        // asks for the package full name with a buffer of length zero:
+        // - ERROR_INSUFFICIENT_BUFFER: the app is packaged
+        // - APPMODEL_ERROR_NO_PACKAGE: the app is not packaged
+        // (Package.Current would throw on every unpackaged start)
         private static bool DetectPackaged()
         {
             try
@@ -94,12 +106,13 @@ namespace FluentMath.Distribution
             }
             catch
             {
-                // an api that cannot be reached at all means no package identity either
+                // a call that fails altogether counts as no package identity
                 return false;
             }
         }
 
-        // a packaged build never counts, its install folder is read only
+        // looks for the marker next to the exe;
+        // a packaged build never counts as portable, since its install folder is read only
         private static bool DetectPortableBuild()
         {
             if (IsPackaged) return false;
@@ -113,7 +126,7 @@ namespace FluentMath.Distribution
             }
             catch
             {
-                // an unreadable app folder counts as installed (%LocalAppData%)
+                // an unreadable app folder counts as the installer build, so the state stays in %LocalAppData%
                 return false;
             }
         }

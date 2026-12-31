@@ -9,9 +9,9 @@ using Microsoft.UI.Dispatching;
 
 namespace FluentMath.Distribution
 {
-    // a release: the bare version, its page, and the asset matching this distribution channel
+    // one release as the update check sees it: its version, its page and the asset for this distribution channel
     public record UpdateInfo(
-        string Version, // three part, no v, e.g. "2.5.0"
+        string Version, // three parts without the v, e.g. "2.5.0"; empty for a store update GitHub cannot name
         string ReleaseUrl,
         string Notes, // the raw markdown body
         string AssetName,
@@ -24,14 +24,15 @@ namespace FluentMath.Distribution
     {
         UpToDate,
         UpdateAvailable,
-        Failed // no network, rate limited, malformed response; the reason is never shown
+        Failed // no network, rate limited, malformed response; the reason is only logged
     }
 
 
-    // what the settings update card shows; (wider than UpdateCheckResult, it covers the states between calls)
+    // what the update card shows
+    // (UpdateCheckResult is the outcome of one check; this enum also has the states before and after it)
     public enum UpdateUiState
     {
-        Unknown, // nothing asked yet (startup check off, or not run yet)
+        Unknown, // not checked in this run
         Checking,
         UpToDate,
         UpdateAvailable,
@@ -41,10 +42,13 @@ namespace FluentMath.Distribution
 
 
     // the update service:
-    // asks the GitHub releases api once per app start for a newer version, for the title bar and the settings; the
-    // api returns published releases only, so a release workflow draft never reaches a user
-    // the store build asks the Microsoft Store instead (see StoreUpdateSource); GitHub only names the version there,
-    // since a GitHub release can go public before the store version clears certification
+    // looks for a newer version once per app start and on a click on the update card, for the update pill and the
+    // update card
+    //
+    // - installer and portable build: ask the GitHub releases api
+    //   (it returns published releases only, so a draft of the release workflow never reaches a user)
+    // - store build: asks the Microsoft Store (see StoreUpdateSource), and GitHub only for the name of the version
+    //   (a GitHub release can be public before the store version clears certification)
     public class UpdateService
     {
         // === fields ===
@@ -52,23 +56,25 @@ namespace FluentMath.Distribution
         private const string LatestReleaseUrl = "https://api.github.com/repos/cechout/fluent-math/releases/latest";
         private const string ReleasesPageUrl = "https://github.com/cechout/fluent-math/releases";
 
-        // one client per process; a per-call using would leave a socket in TIME_WAIT per check
+        // one client for every request to the api;
+        // a client per check would leave a socket in TIME_WAIT each time
         private static readonly HttpClient _http = CreateClient();
 
-        // GitHub allows 60 unauthenticated requests per hour and ip, so a manual check inside this window gets the
-        // last result; (a failed check leaves LastCheckedAt alone, a retry is never held back)
+        // a check this soon after the last one returns its result without a request,
+        // since GitHub allows 60 unauthenticated requests per hour and ip
+        // (a failed check leaves LastCheckedAt alone, so a retry is never held back)
         private static readonly TimeSpan CheckCooldown = TimeSpan.FromSeconds(60);
 
-        // shared with the release history, so the headers GitHub requires exist once
+        // shared with ReleaseCatalog, so the headers GitHub requires are set in one place
         internal static HttpClient Http => _http;
 
         private DispatcherQueue? _dispatcherQueue;
         private bool _hasCheckedOnStartup;
 
-        // the main window, which the store context is tied to
+        // the main window, which the store context belongs to
         private nint _ownerWindow;
 
-        // the last answer, newer or not
+        // the release the last successful check found, and whether it is newer than the running version
         private UpdateInfo? _latestRelease;
         private bool _isNewer;
 
@@ -83,32 +89,36 @@ namespace FluentMath.Distribution
 
         // === public api ===
 
-        // on the UI thread whenever the state moves (found, skipped, checking); one event keeps title bar and
-        // settings in step
+        // no value; raised on the UI thread at every change of UiState;
+        // consumers read UiState again;
+        // one event for the update pill and the update card, so both always show the same state
         public event Action? UpdateStateChanged;
 
         public UpdateUiState UiState { get; private set; } = UpdateUiState.Unknown;
 
-        // the last check that got an answer; a failed one leaves it alone
+        // the time of the last successful check; a failed one leaves it alone
         public DateTimeOffset? LastCheckedAt { get; private set; }
 
         public bool IsUpdateAvailable => UiState == UpdateUiState.UpdateAvailable;
 
-        // the release to install; null unless newer and not skipped, which keeps pill and dialog off a declined version
+        // the release to install; null unless it is newer and not skipped
+        // (so the update dialog never offers a skipped version)
         public UpdateInfo? Latest => _isNewer && UiState != UpdateUiState.Skipped ? _latestRelease : null;
 
-        // the newest release, newer or not
+        // the release the last successful check found, newer or not
         public UpdateInfo? LatestRelease => _latestRelease;
 
         public static string CurrentVersion => FormatVersion(Assembly.GetExecutingAssembly().GetName().Version);
 
-        // every version in front of the user, with the v (v2.4.0); internally the bare string stays (asset names, the
-        // skipped version, comparisons)
+        // a version as every screen shows it, with the v, e.g. "v2.4.0"; empty without a version
+        // (asset names, the skipped version and comparisons use the bare version)
         public static string VersionLabel(string? version) =>
             string.IsNullOrWhiteSpace(version) ? "" : $"v{version.TrimStart('v', 'V')}";
 
-        // the one automatic check, once the window is up; the guards live here, so the policy on reaching out sits in
-        // one place (the window is kept even with the check off, a check by hand still needs it)
+        // runs the one automatic check of an app start, unless the startup check is switched off;
+        // called once the main window exists
+        //
+        // the window is kept even without the startup check, since a check from the update card needs it
         public void Start(nint ownerWindow)
         {
             _ownerWindow = ownerWindow;
@@ -122,12 +132,13 @@ namespace FluentMath.Distribution
             _ = CheckAsync();
         }
 
-        // ignoreSkippedVersion, from the settings card when the user asks for a skipped version
+        // asks for the latest release and moves UiState along;
+        // ignoreSkippedVersion reports a skipped version as available (no caller sets it)
         public async Task<UpdateCheckResult> CheckAsync(bool ignoreSkippedVersion = false)
         {
             _dispatcherQueue ??= DispatcherQueue.GetForCurrentThread();
 
-            // see CheckCooldown; the state stays as the last answer left it
+            // within CheckCooldown: returns the result of the last check and leaves UiState alone
             if (LastCheckedAt.HasValue && DateTimeOffset.Now - LastCheckedAt.Value < CheckCooldown)
             {
                 return UiState == UpdateUiState.UpdateAvailable
@@ -155,7 +166,8 @@ namespace FluentMath.Distribution
                     return UpdateCheckResult.UpToDate;
                 }
 
-                // a skipped version stays out of pill and dialog; the release is kept for the way back
+                // a skipped version shows no update pill;
+                // the release is kept, so ClearSkippedVersion can offer it again
                 bool skipped = !ignoreSkippedVersion && IsSkipped(_latestRelease.Version);
                 if (skipped)
                 {
@@ -180,12 +192,12 @@ namespace FluentMath.Distribution
             }
         }
 
-        // persisted across restarts, as "Skip this version" promises; safe because the settings card names the
-        // skipped version and clears it
+        // skips the found release, also across restarts, as "Skip this version" says
+        // (the update card names the skipped version and takes the skip back with a click)
         public void SkipVersion()
         {
             if (_latestRelease == null || !_isNewer) return;
-            if (string.IsNullOrEmpty(_latestRelease.Version)) return; // a store update without a GitHub name
+            if (string.IsNullOrEmpty(_latestRelease.Version)) return; // a store update GitHub cannot name
 
             SettingsService.Instance.SkippedUpdateVersion = _latestRelease.Version;
 
@@ -193,7 +205,7 @@ namespace FluentMath.Distribution
             RaiseStateChanged();
         }
 
-        // the way back the settings card offers
+        // takes the skip back; a newer release found in this run is available again
         public void ClearSkippedVersion()
         {
             SettingsService.Instance.SkippedUpdateVersion = "";
@@ -226,9 +238,10 @@ namespace FluentMath.Distribution
             return (release, isNewer);
         }
 
-        // the store build: the store decides, the latest GitHub release only names it, and only while newer
-        // than this build (otherwise the update has no version); with nothing on offer a GitHub release
-        // ahead of the store is dropped
+        // asks the store whether there is an update, and GitHub for its version:
+        // - the store has one: the latest GitHub release names it when it is newer than this build;
+        //   otherwise the update has no version
+        // - the store has none: a GitHub release newer than this build is dropped, since the store does not offer it
         private async Task<(UpdateInfo? Release, bool IsNewer)> AskStoreAsync()
         {
             var storeCheck = StoreUpdateSource.HasUpdateAsync(_ownerWindow);
@@ -245,7 +258,7 @@ namespace FluentMath.Distribution
                 Debug.WriteLine($"[UpdateService] release lookup failed: {ex.Message}");
             }
 
-            // an unreachable store fails the check, so this one throws
+            // awaited outside the try, so an unreachable store fails the whole check
             bool hasUpdate = await storeCheck;
 
             if (!hasUpdate) return (isNewer ? null : release, false);
@@ -255,8 +268,8 @@ namespace FluentMath.Distribution
                 : (new UpdateInfo("", ReleasesPageUrl, "", "", "", 0), true);
         }
 
-        // debug only: a simulatedVersion above the running one makes every check report that release, with the real
-        // notes, url and asset; compiled out of release
+        // debug builds only: with a simulatedVersion set, every check reports the found release under that version,
+        // with its real notes, address and asset
         private static UpdateInfo? Simulate(UpdateInfo? release, ref bool isNewer)
         {
 #if DEBUG
@@ -274,7 +287,8 @@ namespace FluentMath.Distribution
             return release;
         }
 
-        // whatever the api described, installable or not (isNewer says that); null only for an unusable response
+        // reads the release out of the GitHub response, newer than the running version or not (isNewer says which);
+        // null when its tag is not a version
         private static UpdateInfo? ParseRelease(string json, out bool isNewer)
         {
             isNewer = false;
@@ -289,8 +303,8 @@ namespace FluentMath.Distribution
             var currentVersion = Assembly.GetExecutingAssembly().GetName().Version;
             if (currentVersion == null) return null;
 
-            // both cut to three parts; the tag parses with Revision -1, the assembly has a fourth part, and -1 sorts
-            // below 0
+            // compares three parts only;
+            // the tag has no fourth part, which counts as -1 and would sort below the 0 of the assembly version
             isNewer = Normalize(releaseVersion) > Normalize(currentVersion);
 
             string releaseUrl = root.TryGetProperty("html_url", out var htmlUrl)
@@ -322,7 +336,7 @@ namespace FluentMath.Distribution
                 }
             }
 
-            // a release without the matching asset still counts; the dialog opens the release page instead
+            // a release without a matching asset still counts; the update dialog opens its release page instead
             return new UpdateInfo(formattedVersion, releaseUrl, notes, "", "", 0);
         }
 
@@ -336,7 +350,8 @@ namespace FluentMath.Distribution
         private static string FormatVersion(Version? version) =>
             version == null ? "" : $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
 
-        // the check may resume off the UI thread; marshalled once here, consumers do not dispatch again
+        // raises UpdateStateChanged on the UI thread, so no consumer has to dispatch
+        // (a check may resume on another thread)
         private void RaiseStateChanged()
         {
             var queue = _dispatcherQueue;
