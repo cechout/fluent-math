@@ -10,9 +10,17 @@ using FluentMath.Persistence.Models;
 
 namespace FluentMath.Persistence.Services
 {
-    // the disk layer under every saved state:
-    // one json file per area, each written through its own debounce; callers hand in plain data and get plain
-    // data back, and the folder is handed in, so nothing here depends on the app
+    // the persistence service:
+    // the disk layer under every saved state, one json file per area
+    //
+    // - load: a missing or broken file gives the defaults
+    // - save: debounced per file; the rates are written at once
+    // - quarantine: a file that does not parse is moved aside
+    // - backup: exports and imports the files as one zip
+    // - reset: deletes the files of one group
+    //
+    // callers hand in plain data and get plain data back, and the root folder is handed in,
+    // so the tests run the service without the app
     public class PersistenceService
     {
         // === fields ===
@@ -25,13 +33,14 @@ namespace FluentMath.Persistence.Services
         public const string RatesFileName = "rates.json";
 
         // --- quarantine ---
-        // a file that does not parse is moved here rather than read again, and kept for a while in case a
-        // problem gets reported
+        // a file that does not parse is moved into the quarantine folder;
+        // it is kept there for a while, in case a problem gets reported
         private const string QuarantineFolderName = "quarantine";
         private const string CorruptSuffix = ".corrupt-";
         private static readonly TimeSpan QuarantineRetention = TimeSpan.FromDays(30);
 
-        // rapid changes, a window drag above all, are written once they settle
+        // a save waits until no further change came for this long,
+        // so rapid changes (a window drag above all) are written once
         private const int DebounceMs = 1000;
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
@@ -45,19 +54,20 @@ namespace FluentMath.Persistence.Services
         private readonly PendingFile _windowStates;
         private readonly PendingFile _pageState;
         private readonly PendingFile _history;
-        private readonly string _ratesPath; // no debounce, see SaveRates
+        private readonly string _ratesPath; // a path alone, since the rates have no debounce (see SaveRates)
 
-        // the timers fire on the thread pool; a write and the hand over of its json happen under this lock
+        // held while a json is handed over and while a file is written;
+        // the debounce timers fire on the thread pool, beside the ui thread
         private readonly object _gate = new object();
 
-        // set by a reset or an import, which a restart follows; whatever the app still holds in memory is
-        // older than the disk by then and is never written
+        // a reset or an import has changed the files, and a restart follows; every later save is refused
+        // (what the app still holds in memory is older than the files by then)
         private bool _isSuspended;
 
 
         // === singleton instance ===
 
-        // set once by App with the folder of this build; the tests make their own
+        // the service of the app; App initializes it once at launch with the folder of this build (see AppDataFolder)
         public static PersistenceService Instance { get; private set; } = null!;
 
         public static void Initialize(string rootFolder)
@@ -85,19 +95,22 @@ namespace FluentMath.Persistence.Services
 
         public string RootFolder => _rootFolder;
 
-        // load; a missing or broken file gives the defaults
+        // --- load ---
+        // a missing or broken file gives the defaults
         public AppSettingsData LoadSettings() => LoadFile<AppSettingsData>(_settings.Path) ?? new AppSettingsData();
         public Dictionary<string, WindowState> LoadWindowStates() => LoadFile<Dictionary<string, WindowState>>(_windowStates.Path) ?? new Dictionary<string, WindowState>();
         public PageStateData LoadPageState() => LoadFile<PageStateData>(_pageState.Path) ?? new PageStateData();
         public HistoryData LoadHistory() => LoadFile<HistoryData>(_history.Path) ?? new HistoryData();
 
-        // debounced save; the data is serialized on the spot, so a later change to it cannot reach this write
+        // --- debounced save ---
+        // the data is serialized at once, so a later change to the data cannot reach this write
         public void SaveSettingsDebounced(AppSettingsData data) => QueueSave(_settings, data);
         public void SaveWindowStatesDebounced(Dictionary<string, WindowState> data) => QueueSave(_windowStates, data);
         public void SavePageStateDebounced(PageStateData data) => QueueSave(_pageState, data);
         public void SaveHistoryDebounced(HistoryData data) => QueueSave(_history, data);
 
-        // writes whatever is still pending right away; on exit, where a timer would never get to fire
+        // writes every pending save at once
+        // (on exit and after a crash the timers would never get to fire)
         public void FlushAll()
         {
             Flush(_settings);
@@ -106,15 +119,18 @@ namespace FluentMath.Persistence.Services
             Flush(_history);
         }
 
-        // rates:
-        // the last ECB rates, for when the feed cannot be reached; a cache rather than a setting, so outside
-        // every backup and reset, and written once per fetch rather than debounced
+        // --- rates ---
+        // the last ECB rates, for when the feed cannot be reached;
+        // they are a cache and no setting, so no backup holds them and no reset deletes them
+
+        // the saved rates; null without a file or with an empty table
         public RateTable? LoadRates()
         {
             RateTable? rates = LoadFile<RateTable>(_ratesPath);
             return rates?.Rates?.Count > 0 ? rates : null;
         }
 
+        // writes the rates at once; each fetch saves only once, so there is nothing to debounce
         public void SaveRates(RateTable rates)
         {
             string json = JsonSerializer.Serialize(rates, JsonOptions);
@@ -127,17 +143,20 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // reset:
-        // deletes the files of one group; the others are written first, and nothing is written after, so the
-        // restart that follows brings the group back on its defaults
+        // --- reset ---
+        // deletes the files of one group, so the restart that follows brings the group back on its defaults
+        // (the caller restarts the app)
         public void ResetSettings() => Reset(_settings);
         public void ResetWindowAndPageStates() => Reset(_windowStates, _pageState);
         public void ResetHistory() => Reset(_history);
         public void ResetAll() => Reset(_settings, _windowStates, _pageState, _history);
 
-        // backup:
-        // the files in one zip, after a flush, so it holds what the app shows right now; a file not written
-        // yet is left out and comes back on its defaults
+        // --- backup ---
+
+        // writes every file into one zip;
+        // a file that was never written is left out, and an import brings its area back on the defaults
+        //
+        // flushes first, so the zip holds the state of this moment
         public void ExportBackup(string zipPath)
         {
             FlushAll();
@@ -151,9 +170,11 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // all or nothing: every entry has to be one of the files and has to load as its type before anything
-        // on disk is touched; false leaves the disk as it was
-        // the files the backup lacks are deleted, as an export of their defaults would have left them out
+        // writes the files of a backup over the current files;
+        // false for a zip that is no valid backup, and then no file is touched
+        // (the caller restarts the app)
+        // - every entry has to be one of the files and to load as its type, before any file is touched
+        // - a file the backup lacks is deleted, since an export leaves out only a file that was never written
         public bool ImportBackup(string zipPath)
         {
             try
@@ -200,6 +221,8 @@ namespace FluentMath.Persistence.Services
 
         private PendingFile[] AllFiles => new[] { _settings, _windowStates, _pageState, _history };
 
+        // deletes files and stops every later save;
+        // flushes first, since Suspend drops every pending save, those of the other groups included
         private void Reset(params PendingFile[] files)
         {
             lock (_gate)
@@ -214,7 +237,7 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // drops every pending write and refuses the later ones
+        // drops every pending save and refuses every later one
         private void Suspend()
         {
             _isSuspended = true;
@@ -227,6 +250,7 @@ namespace FluentMath.Persistence.Services
             }
         }
 
+        // json loads as the type of file
         private bool Parses(PendingFile file, string json)
         {
             try
@@ -251,7 +275,7 @@ namespace FluentMath.Persistence.Services
             catch { /* best effort; a file that stays is read on the next start like any other */ }
         }
 
-        // one file with its debounce timer and the json still waiting to be written
+        // one file with its debounce timer and the json waiting to be written; null while nothing is pending
         private sealed class PendingFile
         {
             public PendingFile(string path)
@@ -264,6 +288,7 @@ namespace FluentMath.Persistence.Services
             public string? Json { get; set; }
         }
 
+        // serializes data and starts the debounce of file again; a json still waiting is replaced
         private void QueueSave<T>(PendingFile file, T data)
         {
             string json = JsonSerializer.Serialize(data, JsonOptions);
@@ -278,6 +303,8 @@ namespace FluentMath.Persistence.Services
             }
         }
 
+        // writes the pending json of file, if there is one
+        //
         // the write itself stays inside the lock, so an older json can never land after a newer one
         private void Flush(PendingFile file)
         {
@@ -293,7 +320,7 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // through a temp file, so a crash mid write leaves the old file rather than half a new one
+        // writes json through a temp file, so a crash mid write leaves the last good file and not half a file
         private void WriteFile(string path, string json)
         {
             try
@@ -310,6 +337,8 @@ namespace FluentMath.Persistence.Services
             }
         }
 
+        // the content of a file; null when the file is missing, broken or cannot be read
+        // (a broken file goes to the quarantine)
         private T? LoadFile<T>(string path) where T : class
         {
             try
@@ -325,13 +354,14 @@ namespace FluentMath.Persistence.Services
             }
             catch
             {
-                // unreadable right now, a lock for instance; the file is left where it is
+                // the file cannot be read right now (a lock, for instance) and stays where it is
                 return null;
             }
         }
 
         private string QuarantineFolder => Path.Combine(_rootFolder, QuarantineFolderName);
 
+        // moves a broken file into the quarantine folder, with the time of the move in its name
         private void Quarantine(string path)
         {
             try
@@ -342,13 +372,15 @@ namespace FluentMath.Persistence.Services
                 string target = Path.Combine(QuarantineFolder, name);
                 File.Move(path, target, overwrite: true);
 
-                // a move keeps the old write time, and the retention counts from the move
+                // sets the write time to now, since QuarantineRetention counts from the move
+                // (a move keeps the write time of the file)
                 File.SetLastWriteTime(target, DateTime.Now);
             }
-            catch { /* if even the move fails, the next start tries again */ }
+            catch { /* best effort; a file that could not be moved stays until the next save replaces it */ }
         }
 
-        // removes what has been in the quarantine past its retention, once per start
+        // deletes every file that has been in the quarantine longer than QuarantineRetention;
+        // once per start
         private void TidyQuarantine()
         {
             try
@@ -360,7 +392,7 @@ namespace FluentMath.Persistence.Services
                     if (DateTime.Now - File.GetLastWriteTime(kept) > QuarantineRetention) File.Delete(kept);
                 }
             }
-            catch { /* housekeeping, never worth failing a start over */ }
+            catch { /* best effort; the next start tries again */ }
         }
     }
 }

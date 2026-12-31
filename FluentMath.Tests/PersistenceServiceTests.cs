@@ -9,7 +9,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the disk layer, each test in a folder of its own
+    // the tests of PersistenceService:
+    // each test runs in a temp folder of its own, which is deleted after the test
     public class PersistenceServiceTests : IDisposable
     {
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "FluentMathTests", Guid.NewGuid().ToString("N"));

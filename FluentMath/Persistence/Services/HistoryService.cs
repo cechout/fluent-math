@@ -4,12 +4,18 @@ using System.Collections.Generic;
 
 namespace FluentMath.Persistence.Services
 {
-    // the history of every calculator in memory; every change goes to disk debounced
+    // the history service:
+    // holds the history of both calculators in memory and saves every change, debounced
+    //
+    // - For: hands a calculator page its history
+    // - LoadFromDisk: takes over the saved history once at launch, before any page asks for one
     public class HistoryService
     {
         // === fields ===
 
-        private HistoryData _data = new HistoryData();
+        private HistoryData _data = new HistoryData(); // what the next save writes
+
+        // every history handed out, by page type name
         private readonly Dictionary<string, CalculationHistory> _histories = new Dictionary<string, CalculationHistory>();
 
 
@@ -25,7 +31,8 @@ namespace FluentMath.Persistence.Services
 
         // === public api ===
 
-        // the one history of a calculator, filled from disk the first time it is asked for
+        // the one history of a calculator, by its page type name;
+        // filled from the saved entries the first time it is asked for
         public CalculationHistory For(string calculator)
         {
             if (_histories.TryGetValue(calculator, out CalculationHistory? history)) return history;
@@ -38,8 +45,8 @@ namespace FluentMath.Persistence.Services
             return history;
         }
 
-        // persistence
-        // a null in a file edited by hand falls back to the default
+        // takes over the loaded history;
+        // a null list, from a file edited by hand, falls back to the default
         public void LoadFromDisk(HistoryData loaded)
         {
             loaded.Calculators ??= new HistoryData().Calculators;
@@ -47,7 +54,8 @@ namespace FluentMath.Persistence.Services
             _data = loaded;
         }
 
-        // an entry that does not read back is skipped rather than failing the whole list
+        // the saved entries of a calculator, newest first;
+        // an entry that does not read back is skipped, so the rest of the list survives
         private IEnumerable<HistoryEntry> Saved(string calculator)
         {
             if (!_data.Calculators.TryGetValue(calculator, out List<HistoryEntryData>? saved) || saved == null) yield break;

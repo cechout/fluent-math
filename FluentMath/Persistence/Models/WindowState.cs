@@ -1,7 +1,8 @@
 namespace FluentMath.Persistence.Models
 {
-    // the saved bounds of one window, in px; the key in window-state.json names the window
-    // (while maximized the rect stays the one it returns to)
+    // the bounds of one window as saved to window-state.json:
+    // in px, under a key that names the window
+    // (while the window is maximized, the rect stays the one it returns to)
     public class WindowState
     {
         public int X { get; set; }

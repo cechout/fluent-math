@@ -5,8 +5,9 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the live settings against the file: what LoadFromData takes over and what it refuses
-    // (only LoadFromData and ToData, which never save; nothing here has a folder to save to)
+    // the tests of SettingsService:
+    // what LoadFromData takes over from the file and what it corrects
+    // (only LoadFromData and ToData run here, which never save, so no test needs a folder)
     public class SettingsServiceTests
     {
         private static SettingsService Service => SettingsService.Instance;
@@ -124,7 +125,7 @@ namespace FluentMath.Tests
             Assert.Equal("2.5.0", back.SkippedUpdateVersion);
         }
 
-        // a file written before the update check, or edited by hand, may carry a null
+        // (a null comes only from a file edited by hand; a key missing from the file keeps its default)
         [Fact]
         public void AMissingSkippedVersionMeansNone()
         {

@@ -3,13 +3,16 @@ using System.Collections.Generic;
 
 namespace FluentMath.Persistence.Models
 {
-    // the history of every calculator, saved to history.json
+    // the history of both calculators as saved to history.json
     public class HistoryData
     {
-        // newest first, keyed by the page type name
+        // the history entries of each calculator, newest first, keyed by its page type name
+        // (e.g. "StandardPage")
         public Dictionary<string, List<HistoryEntryData>> Calculators { get; set; } = new Dictionary<string, List<HistoryEntryData>>();
     }
 
+    // one history entry as plain data
+    // (see HistoryEntry)
     public class HistoryEntryData
     {
         public List<TokenData> Formula { get; set; } = new List<TokenData>();
