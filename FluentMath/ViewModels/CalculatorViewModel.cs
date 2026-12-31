@@ -9,9 +9,16 @@ using System.Windows.Input;
 
 namespace FluentMath.ViewModels
 {
-    // the calculator ViewModel:
-    // the only translator between the keypad and the input engine; every key sends its CommandParameter
-    // through InputCommand, so a new key is a XAML change plus one arm in the switch below
+    // the calculator view model:
+    // the one translator between the keys of both calculator pages and the input engine
+    //
+    // - keys: every key sends its CommandParameter through InputCommand, and AddToTextBox turns it into a call of
+    //   MathInputManager, a switch of a layer or a mode, or a switch of the result form
+    // - equals key: evaluates the formula with MathEvaluator and shows the result in its first result form
+    // - display: the formula, the caret and the result are published as tokens after every key
+    // - history: every successful = is added to History
+    //
+    // a new key is a XAML change plus one arm in the switch of AddToTextBox
     public class CalculatorViewModel : INotifyPropertyChanged
     {
         // === fields ===
@@ -19,31 +26,37 @@ namespace FluentMath.ViewModels
         private readonly MathInputManager _inputManager = new MathInputManager();
         private readonly MathEvaluator _evaluator = new MathEvaluator();
 
-        // shared with the settings page, so handed in and read when it matters, never copied
+        // the settings of the settings page;
+        // handed in and read at every use, never copied, so a change there counts at once
         private readonly CalculatorSettings _settings;
 
-        // the display shows a result; the next key drops it or carries it on
+        // the input line shows a result; the next key drops it or carries it on (see BeginInputAfterResult)
         private bool _isShowingResult;
 
-        // the shape of the shown result; S⇔D cycles it, every = starts at the settings form
+        // the result form of the shown result;
+        // the S⇔D key cycles it, every = starts at the result form of the settings (see FirstAnswerForm)
         private AnswerForm _answerForm;
 
-        // a fraction shown mixed rather than improper; SHIFT S⇔D swaps it, every = starts at the settings
+        // a fraction shows mixed rather than improper;
+        // SHIFT S⇔D swaps it, every = starts at the fraction form of the settings
         private bool _mixedFraction;
 
-        // the result on screen, a pair included; LastAnswer on the evaluator only keeps its first value
+        // the shown result, both values of a pair included
+        // (LastAnswer of the evaluator keeps only its first value)
         private EvaluationResult _result;
 
-        // the power of ten the ENG view writes the result over
+        // the power of ten the engineering result form writes the result over
         private int _engineeringExponent;
 
-        // every successful =, newest first; shared with whoever saves it
+        // every successful =, newest first;
+        // shared with the caller, which saves it
         public CalculationHistory History { get; }
 
 
-        // === display properties ===
+        // === display ===
 
-        // both hold LaTeX; (only the tests read it, the display draws the tokens)
+        // the input line as LaTeX
+        // (only the tests read it; the display draws InputTokens)
         private string _inputAndResultText = "0";
         public string InputAndResultText
         {
@@ -58,8 +71,8 @@ namespace FluentMath.ViewModels
             }
         }
 
-        // the same snapshot as CalculationText, as tokens
-        // (a copy; the manager clears its root list in place when the next calculation starts)
+        // the calculation line as tokens, the snapshot CalculationText holds as LaTeX
+        // (a copy, since the input manager clears its root list in place when the next calculation starts)
         private IReadOnlyList<MathToken> _calculationTokens = new List<MathToken>();
         public IReadOnlyList<MathToken> CalculationTokens
         {
@@ -71,9 +84,11 @@ namespace FluentMath.ViewModels
             }
         }
 
-        // what the input line draws, and where the caret stands in it
-        // while typing, the live tree and cursor (the caret is matched by list identity, which tells two
-        // empty slots apart); a result drops the caret, an error replaces both with a line of text
+        // the input line as tokens, and where the caret stands in it:
+        // - while typing: the live formula and its caret
+        // - a result: the result tokens and no caret
+        // - an error: no tokens and no caret, the error text instead
+        // (CaretTokens is matched by list identity, which tells two empty slots apart)
         private IReadOnlyList<MathToken> _inputTokens = new List<MathToken>();
         public IReadOnlyList<MathToken> InputTokens => _inputTokens;
 
@@ -89,10 +104,13 @@ namespace FluentMath.ViewModels
             CaretIndex = caretIndex;
             InputErrorText = errorText;
 
-            // always raised; while typing the list is the same object and only its contents move
+            // raises InputTokens every time, also for the same list:
+            // while typing, the list stays the same object and only its contents move
             OnPropertyChanged(nameof(InputTokens));
         }
 
+        // the calculation line as LaTeX
+        // (only the tests read it; the display draws CalculationTokens)
         private string _calculationText = "";
         public string CalculationText
         {
@@ -108,9 +126,10 @@ namespace FluentMath.ViewModels
         }
 
 
-        // === angle mode ===
+        // === angle key ===
 
-        // the settings own the mode; this lets the keypad set it and the selector follow it
+        // the angle unit, held by the settings;
+        // the angle key sets it here, and its key label follows it
         public AngleMode CurrentAngleMode
         {
             get => _settings.AngleMode;
@@ -124,7 +143,7 @@ namespace FluentMath.ViewModels
             }
         }
 
-        // the three letters a Casio prints for the unit, on the selector in the caret bar
+        // the key label of the angle key: the three letters a Casio prints for the angle unit
         public string AngleModeLabel
         {
             get
@@ -136,7 +155,9 @@ namespace FluentMath.ViewModels
             }
         }
 
-        // the selector sends cycle; the three direct keys stay for the tests that press them
+        // sets the angle unit from the sign of a key:
+        // the angle key sends cmd_angle_cycle;
+        // the three direct signs stay for the tests that press them
         private void SetAngleMode(string sign)
         {
             if (sign == "cmd_angle_cycle") { CurrentAngleMode = NextAngleMode(CurrentAngleMode); }
@@ -145,7 +166,7 @@ namespace FluentMath.ViewModels
             else { CurrentAngleMode = AngleMode.Degrees; }
         }
 
-        // degrees, radians, gradians and round again, the Casio setup order
+        // the angle unit after current: degrees, radians, gradians and round again, in the setup order of a Casio
         private static AngleMode NextAngleMode(AngleMode current)
         {
             if (current == AngleMode.Degrees) return AngleMode.Radians;
@@ -157,8 +178,9 @@ namespace FluentMath.ViewModels
 
         // === shift layer ===
 
-        // each shiftable key is two buttons in one cell; these flags swap which is visible
-        // (plain bools, x:Bind converts them, so the ViewModel stays free of WinUI and testable)
+        // every key with a second function is two buttons in one cell, one per layer;
+        // IsNormalLayer and IsShiftLayer show one of the two
+        // (plain bools, which x:Bind converts, so the view model stays free of WinUI and testable)
         private bool _isShiftLayer;
 
         public bool IsNormalLayer => !_isShiftLayer;
@@ -166,11 +188,11 @@ namespace FluentMath.ViewModels
         public bool IsShiftLayer => _isShiftLayer;
 
 
-        // === trig panel layers ===
+        // === trig panel ===
 
-        // the two latches pick which of the four grids of the trig panel is up, like shift picks a layer
-        //
         // --- latches ---
+        // the inverse latch and the hyperbolic latch pick which of the four grids of the trig panel is up,
+        // as the shift key picks a layer
         private bool _isTrigInverseLatched;      // sin becomes sin⁻¹
         private bool _isTrigHyperbolicLatched;   // sin becomes sinh
 
@@ -183,7 +205,7 @@ namespace FluentMath.ViewModels
         public bool IsTrigHyperbolicUnlatched => !_isTrigHyperbolicLatched;
 
         // --- which grid is up ---
-        // one property per grid; a function binding does not reliably re-evaluate on its second argument
+        // one property per grid, since a function binding does not reliably re-evaluate on its second argument
         public bool ShowTrigPlain => !_isTrigInverseLatched && !_isTrigHyperbolicLatched;
 
         public bool ShowTrigInverse => _isTrigInverseLatched && !_isTrigHyperbolicLatched;
@@ -192,7 +214,8 @@ namespace FluentMath.ViewModels
 
         public bool ShowTrigInverseHyperbolic => _isTrigInverseLatched && _isTrigHyperbolicLatched;
 
-        // called when the panel closes, so the next one opens on the plain layer
+        // drops both latches;
+        // called when the trig panel closes, so it opens on its plain grid the next time
         public void ResetTrigLatches()
         {
             if (!_isTrigInverseLatched && !_isTrigHyperbolicLatched) return;
@@ -236,7 +259,7 @@ namespace FluentMath.ViewModels
 
         // === constructor ===
 
-        // a setup of its own at the defaults, for a caller without a shared one
+        // settings of its own at their defaults, for a caller without shared ones
         public CalculatorViewModel() : this(new CalculatorSettings()) { }
 
         // a history of its own for a caller that does not keep one
@@ -253,32 +276,38 @@ namespace FluentMath.ViewModels
             BackspaceCommand = new RelayCommand<object>(_ => Backspace());
             ToggleAnswerFormCommand = new RelayCommand<object>(_ => ToggleAnswerForm());
 
-            // the starting display from the engine, so the cursor stands right before the first key
+            // publishes the empty formula, so the input line shows its 0 and the caret before the first key
             PublishInput();
         }
 
 
         // === input handling ===
 
-        // three kinds of parameter: a "cmd_" keyword for anything structural, a bare operator, and a digit
-        // or decimal point; (a panel key sends the same as a pad key)
+        // types the sign of a key:
+        // an edit of the formula, or a switch of the shift layer, a latch, the angle unit or the result form
+        //
+        // three kinds of sign:
+        // - a "cmd_" keyword: anything structural
+        // - a bare operator: + - * /
+        // - a digit or the decimal point
+        // (a key of a panel sends its sign the same way as a key of the keypad)
         private void AddToTextBox(string sign)
         {
-            // shift only swaps the layer and never touches the input or a shown result
+            // the shift key only swaps the layer and touches neither the formula nor a shown result
             if (sign == "cmd_shift")
             {
                 ToggleShift();
                 return;
             }
 
-            // the same for the two trig latches
+            // the inverse latch and the hyperbolic latch only swap the grid of the trig panel, as the shift key does
             if (sign == "cmd_trig_inv" || sign == "cmd_trig_hyp")
             {
                 ToggleTrigLatch(sign);
                 return;
             }
 
-            // and for the angle unit, a mode rather than an input
+            // the angle key only switches the angle unit, a mode rather than an input
             if (sign.StartsWith("cmd_angle_"))
             {
                 SetAngleMode(sign);
@@ -286,12 +315,12 @@ namespace FluentMath.ViewModels
             }
 
             // --- revisit: keys drawn before they compute ---
-            // the memory key waits on the variable store
-            // they return here, since the fall-through would clear a shown result to a bare 0
-            // trigger: the branch that implements one takes it out of this set and Vocabulary.NotImplemented
+            // the memory-button waits on the variable store;
+            // a key of NotImplementedKeys returns here, since the fall-through would clear a shown result to a bare 0
+            // trigger: the branch that implements one takes it out of NotImplementedKeys and Vocabulary.NotImplemented
             if (NotImplementedKeys.Contains(sign)) return;
 
-            // a view key changes how the result is shown and leaves the formula alone, like the mode keys
+            // a view key changes the result form and leaves the formula alone, like the three kinds of key above
             if (sign == "cmd_prime")
             {
                 ShowPrimeFactors();
@@ -316,7 +345,8 @@ namespace FluentMath.ViewModels
                 return;
             }
 
-            // the °′″ key is a view key on a result only; during input it types a marker
+            // the °′″ key is a view key only on a shown result;
+            // during input it types a °′″ marker (below)
             if (sign == "cmd_dms" && _isShowingResult)
             {
                 ToggleSexagesimal();
@@ -325,9 +355,10 @@ namespace FluentMath.ViewModels
 
             if (_isShowingResult) BeginInputAfterResult(sign);
 
-            // an empty formula shows a 0, so a key that reads an operand finds it standing there (only at
-            // the root; an empty slot shows a box); not the mixed fraction, whose empty template is the point
-            // a °′″ marker stands behind the 0 the same way, which is how 0°39′ is typed
+            // an empty formula gets the 0 it shows typed in, so a key that reads an operand finds it standing there:
+            // - a key that continues from a result, except the mixed fraction, whose empty template is the point
+            // - the °′″ key, whose marker stands behind the 0 (which is how 0°39′ is typed)
+            // (only at the root; an empty slot shows a box, not a 0)
             if (((ContinuesFromResult(sign) && sign != "cmd_frac_mixed") || sign == "cmd_dms")
                 && _inputManager.RootTokens.Count == 0)
             {
@@ -363,7 +394,8 @@ namespace FluentMath.ViewModels
                         _inputManager.StartPower();
                         break;
 
-                    // the power with 2 prefilled; Right steps back out, so typing continues after it
+                    // x²: a power with the 2 typed in;
+                    // the step to the right leaves the exponent, so typing goes on after the power
                     case "cmd_pow_2":
                         _inputManager.StartPower();
                         _inputManager.AddNumber("2");
@@ -510,7 +542,8 @@ namespace FluentMath.ViewModels
                         _inputManager.StartFunction("intg");
                         break;
 
-                    // the functions of two arguments open in the first; Right walks on into the second
+                    // the functions of two arguments open in their first argument;
+                    // the right arrow key walks on into the second
                     case "cmd_gcd":
                         _inputManager.StartFunction("gcd");
                         break;
@@ -535,7 +568,8 @@ namespace FluentMath.ViewModels
                         _inputManager.AddRandom();
                         break;
 
-                    // nPr and nCr stand between n and r as an operator, written with the letter a Casio uses
+                    // nPr stands between n and r as an operator, written with the letter a Casio uses
+                    // (nCr further down likewise)
                     case "cmd_npr":
                         _inputManager.AddOperator("P");
                         break;
@@ -556,7 +590,8 @@ namespace FluentMath.ViewModels
                         _inputManager.AddOperator("C");
                         break;
 
-                    // the calculus structures open in their first slot, and x is the variable they run over
+                    // the calculus structures open in their first slot;
+                    // x is the variable they run over (cmd_x)
                     case "cmd_integral":
                         _inputManager.StartLargeOperator(LargeOperatorKind.Integral);
                         break;
@@ -613,7 +648,8 @@ namespace FluentMath.ViewModels
                         _inputManager.StartPowerOfE();
                         break;
 
-                    // log is the common logarithm, as on an FX-991; a chosen base is its own key
+                    // log is the common logarithm, as on an FX-991;
+                    // a chosen base is a key of its own
                     case "cmd_log":
                         _inputManager.StartLogarithm(customBase: false);
                         break;
@@ -636,17 +672,20 @@ namespace FluentMath.ViewModels
                 _inputManager.AddNumber(sign);
             }
 
-            // the engine has no change notification, so the display is republished after every key
+            // republishes the display after every key, since the input engine has no change notification
             PublishInput();
         }
 
-        // set by the display from its layout style; the engine knows no display
+        // set by the display from its layout style;
+        // the input engine knows no display
         public bool UseDisplayFractions { get; set; }
 
-        // the decimal key label; the key always types a dot, drawn as the mark the settings ask for
+        // the key label of the decimal key: the decimal mark of the settings
+        // (the decimal key types a dot either way)
         public string DecimalMarkLabel => _settings.DecimalMarkText;
 
-        // a cached page calls this on its way back, since the settings page writes the settings directly
+        // raises every key label that follows a setting: the angle key and the decimal key;
+        // a cached page calls it on its way back, since the settings page writes the settings directly
         public void RefreshSettingLabels()
         {
             OnPropertyChanged(nameof(CurrentAngleMode));
@@ -654,7 +693,9 @@ namespace FluentMath.ViewModels
             OnPropertyChanged(nameof(DecimalMarkLabel));
         }
 
-        // the input line is the only clickable one, so only it asks for addresses
+        // publishes the formula and its caret to the input line;
+        //
+        // only the LaTeX of the input line asks for addresses, since it is the only line a click places the caret in
         private void PublishInput()
         {
             InputAndResultText = _inputManager.GetLatexString(withCursor: true, withAddresses: true,
@@ -672,16 +713,19 @@ namespace FluentMath.ViewModels
                 _inputManager.ActiveTokens, _inputManager.ActiveCursorIndex, null);
         }
 
-        // whether the display is worth aiming at; the drawn 0 of an empty formula holds one position only
+        // whether a click in the input line can place the caret;
+        // the drawn 0 of an empty formula holds one position only
         public bool CanPlaceCursor => _inputManager.RootTokens.Count > 0;
 
-        // a click in the display; an address the input manager cannot use changes nothing
+        // a click in the input line:
+        // the caret moves to the address of the click;
+        // an address the input manager cannot use changes nothing
         public void PlaceCursor(string address)
         {
             if (!CanPlaceCursor) return;
 
-            // after = the address was worked out against the result, so the result is seeded first
-            // (a seed shaped unlike the drawing keeps the cursor where the seed left it)
+            // types a shown result in as the formula first, since the address was worked out against the result
+            // (a seed shaped unlike the drawing keeps the caret where the seed left it)
             bool seeded = false;
             if (_isShowingResult)
             {
@@ -696,8 +740,10 @@ namespace FluentMath.ViewModels
             PublishInput();
         }
 
-        // the key after =: an operator carries the result on, an arrow key edits the old formula,
-        // anything else starts over
+        // the first key after a result:
+        // - an operator, or a key that continues from a result: carries the result on
+        // - an arrow key: edits the formula that was evaluated
+        // - any other key: starts over
         private void BeginInputAfterResult(string sign)
         {
             _isShowingResult = false;
@@ -715,19 +761,24 @@ namespace FluentMath.ViewModels
         }
 
         // the keys that take the operand on their left as a whole, so a compound result goes in brackets
-        // (not EXP, a times sign)
+        // (not EXP, which acts as a times sign)
         private static bool TakesTheOperandBefore(string sign)
         {
             return (ContinuesFromResult(sign) && sign != "cmd_exp") || sign == "cmd_npr" || sign == "cmd_ncr";
         }
 
-        // the next calculation continues from exactly what the display shows, not from an Ans token
-        //
-        // a pair as its first value; a decimal as the written digits with the full value behind them; an
-        // exact form as real roots and π; a recurring decimal as its fraction; an angle as real markers
+        // types the shown result in as the new formula, exactly as the input line shows it, not as an Ans token:
+        // - a pair: its first value
+        // - prime factors: the product of prime powers
+        // - °′″: the angle with real markers
+        // - a fraction, also behind a recurring decimal: the fraction, improper or mixed
+        // - another exact form: real roots and π
+        // - a decimal: the written digits, with the full value behind them
+        // - a power of ten or a prefix: the digits over the power or the prefix, with the full value behind them
         private void SeedWithShownResult() => SeedWithShownResult(_inputManager);
 
-        // (into another manager too, for the value a history entry inserts)
+        // types the shown result into target;
+        // a second input manager gives the value a history entry inserts
         private void SeedWithShownResult(MathInputManager target)
         {
             MathValue value = _result.FirstValue;
@@ -783,7 +834,7 @@ namespace FluentMath.ViewModels
                 return;
             }
 
-            // the digits stand for the value over the power, so that is what they carry
+            // the digits stand for the value over the power of ten, so they carry that value
             MathValue power = new MathValue(Math.Pow(10, exponent),
                 ExactValue.Power(ExactValue.FromInteger(10), ExactValue.FromInteger(exponent)));
             MathValue mantissa = value / power;
@@ -792,9 +843,10 @@ namespace FluentMath.ViewModels
             else target.SeedWithScientific(written.Digits, mantissa, exponent);
         }
 
-        // the keys that read an operand to their left; on a shown result they carry it on, as 5 = x²
-        // does on a Casio
-        // (a key missing here clears the result to a bare 0; CommandVocabularyTests presses every key on one)
+        // the keys that read an operand on their left;
+        // on a shown result they carry it on, as 5 = x² does on a Casio
+        // (a key missing here clears the result to a bare 0)
+        // (CommandVocabularyTests presses every key on a result)
         private static bool ContinuesFromResult(string sign)
         {
             return sign == "cmd_fact"
@@ -811,14 +863,15 @@ namespace FluentMath.ViewModels
         // what every decimal prefix key sends, followed by the name of its prefix
         private const string PrefixCommand = "cmd_prefix_";
 
-        // nPr, nCr and the division with remainder stand between two operands like the arithmetic signs
+        // whether the sign stands between two operands: the arithmetic signs, nPr, nCr and the division with remainder
         private static bool IsOperator(string sign)
         {
             return sign == "+" || sign == "-" || sign == "*" || sign == "/"
                 || sign == "cmd_npr" || sign == "cmd_ncr" || sign == "cmd_div_r";
         }
 
-        // the keys drawn but computing nothing, see the revisit tag in AddToTextBox
+        // the keys drawn but computing nothing
+        // (see the revisit tag in AddToTextBox)
         private static readonly HashSet<string> NotImplementedKeys = new HashSet<string>
         {
             "cmd_memory"
@@ -832,11 +885,13 @@ namespace FluentMath.ViewModels
             OnPropertyChanged(nameof(IsShiftLayer));
         }
 
-        // = leaves the tree alone, so a Math ERROR can be corrected rather than retyped
-        // (returns whether there is a result, for a view key pressed during input)
+        // =: evaluates the formula and shows the result in its first result form, or the error;
+        // false on an error (a view key pressed during input reads it)
+        //
+        // the formula stays in the tree, so a Math ERROR can be corrected rather than retyped
         private bool CalculateResult()
         {
-            // the history line shows the formula as read, with brackets around a product that binds
+            // the calculation line shows the formula as read, with brackets around a product that binds
             // tighter than the division before it
             List<MathToken> asRead = MathEvaluator.CloneWithImpliedBrackets(_inputManager.RootTokens);
 
@@ -864,11 +919,12 @@ namespace FluentMath.ViewModels
             PublishResult();
             _isShowingResult = true;
 
-            // the formula as typed and the result as it stands now, both copies the next key cannot reach
-            // (= on the empty display is no calculation worth keeping)
+            // adds the formula as typed and the result as it stands now to the history,
+            // as copies the next key cannot reach
+            // (= on an empty formula is no calculation worth keeping)
             if (_inputManager.RootTokens.Count > 0)
             {
-                // the value as continuing from the result would type it, full value behind the digits
+                // the value as the next key would carry the result on, the full value behind the digits
                 MathInputManager value = new MathInputManager();
                 SeedWithShownResult(value);
 
@@ -901,7 +957,8 @@ namespace FluentMath.ViewModels
             PublishInputDisplay(tokens, null, 0, null);
         }
 
-        // the tree stays as it was, so the arrow keys go back into the formula that failed
+        // shows the error text in the input line;
+        // the formula stays in the tree, so the arrow keys go back into the formula that failed
         private void ShowError(EvaluationError error)
         {
             _isShowingResult = false;
@@ -910,8 +967,12 @@ namespace FluentMath.ViewModels
             PublishInputDisplay(new List<MathToken>(), null, 0, ResultFormatter.ErrorToText(error));
         }
 
-        // FACT, the result as a product of prime powers; pressed again, back to the decimal
-        // (during input it evaluates first; no prime factors is a Math ERROR, a pair uses its first value)
+        // FACT key:
+        // shows the result as a product of prime powers;
+        // pressed again, it shows the decimal
+        // (during input it evaluates first)
+        // (a result without prime factors is a Math ERROR)
+        // (a pair uses its first value)
         private void ShowPrimeFactors()
         {
             if (!_isShowingResult && !CalculateResult()) return;
@@ -934,11 +995,13 @@ namespace FluentMath.ViewModels
             PublishResult();
         }
 
-        // ENG and its shift, the result over a power of ten that is a multiple of three
-        //
-        // the first ENG leaves one to three digits before the point, the first shift one power further up
-        // (0.123×10³ for 123); every press after steps three powers, until the mantissa needs a power itself
-        // (during input it evaluates first; a pair uses its first value)
+        // ENG key and SHIFT ENG:
+        // shows the result over a power of ten that is a multiple of three
+        // - the first ENG: one to three digits before the point
+        // - the first SHIFT ENG: the next power up (0.123×10³ for 123)
+        // - every press after: three powers further, until the mantissa would need a power itself
+        // (during input it evaluates first)
+        // (a pair uses its first value)
         private void ShowEngineering(bool towardsSmallerPowers)
         {
             if (!_isShowingResult && !CalculateResult()) return;
@@ -964,8 +1027,10 @@ namespace FluentMath.ViewModels
             PublishResult();
         }
 
-        // the °′″ key on a result, between degrees, minutes and seconds and the decimal
-        // (a pair uses its first value; a value past the largest angle the form writes stays as it is)
+        // °′″ key on a result:
+        // switches the result between degrees, minutes and seconds and the decimal
+        // (a pair uses its first value)
+        // (a value past the largest angle the form writes stays as it is)
         private void ToggleSexagesimal()
         {
             if (_answerForm == AnswerForm.Sexagesimal)
@@ -982,7 +1047,9 @@ namespace FluentMath.ViewModels
             PublishResult();
         }
 
-        // deg, the result back in decimal degrees from any view; during input it evaluates first
+        // deg key:
+        // shows the result in decimal degrees, from any result form
+        // (during input it evaluates first)
         private void ShowDecimalDegrees()
         {
             if (!_isShowingResult && !CalculateResult()) return;
@@ -991,10 +1058,12 @@ namespace FluentMath.ViewModels
             PublishResult();
         }
 
-        // S⇔D: cycles the result through its exact form, recurring decimal and decimal (7/3, 2.3 with a
-        // bar, 2.333333333), skipping a form it lacks; a pair switches both values together
-        // (a result of a logarithm or e has only the fraction the numeric search finds; during input it
-        // evaluates first)
+        // S⇔D key:
+        // cycles the result through exact form, recurring decimal and decimal (7/3, 2.3 with a bar, 2.333333333);
+        // a form the result lacks is skipped;
+        // a pair switches both values together
+        // (a result of a logarithm or of e has only the fraction the numeric search finds)
+        // (during input it evaluates first)
         private void ToggleAnswerForm()
         {
             if (!_isShowingResult && !CalculateResult()) return;
@@ -1004,7 +1073,7 @@ namespace FluentMath.ViewModels
                 ? 0
                 : Array.IndexOf(cycle, _answerForm);
 
-            // the other views go to the decimal, where the cycle starts over
+            // every other result form goes to the decimal, where the cycle starts over
             if (at < 0)
             {
                 _answerForm = AnswerForm.Decimal;
@@ -1023,8 +1092,11 @@ namespace FluentMath.ViewModels
             }
         }
 
-        // SHIFT S⇔D, a b/c ⇔ d/c on a Casio: swaps the fraction between improper and mixed, from any view
-        // (no fraction, or a proper one, stays as it is; during input it evaluates first)
+        // SHIFT S⇔D, a b/c ⇔ d/c on a Casio:
+        // swaps the fraction between improper and mixed, from any result form
+        // (a proper fraction has no mixed form and shows as it is)
+        // (a result without a fraction stays in its result form)
+        // (during input it evaluates first)
         private void SwapFractionForm()
         {
             if (!_isShowingResult && !CalculateResult()) return;
@@ -1035,14 +1107,17 @@ namespace FluentMath.ViewModels
             PublishResult();
         }
 
-        // the exact form in the chosen fraction form; without a mixed form it is improper
+        // the exact form in the chosen fraction form;
+        // improper where the result has no mixed form
         private AnswerForm ExactForm()
         {
             return _mixedFraction && HasForm(AnswerForm.Mixed) ? AnswerForm.Mixed : AnswerForm.Improper;
         }
 
-        // the form a new result opens in: an angle as one; with exact first the exact form if any, else
-        // the decimal
+        // the result form a new result opens in:
+        // 1. an angle the °′″ form can write: °′″
+        // 2. with ExactFirst set and an exact form there: the exact form
+        // 3. else: the decimal
         private AnswerForm FirstAnswerForm()
         {
             if (_result.Kind == ResultKind.Single && _result.FirstValue.IsSexagesimal
@@ -1083,7 +1158,7 @@ namespace FluentMath.ViewModels
 
         private void Backspace()
         {
-            // backspacing out of a result means going back to editing the formula behind it
+            // the delete key on a result goes back to editing the formula behind it
             _isShowingResult = false;
 
             _inputManager.Backspace();
@@ -1093,7 +1168,8 @@ namespace FluentMath.ViewModels
 
         // === history ===
 
-        // the result of an entry typed in where the caret is; on a shown result it starts over, like a digit
+        // types the result of a history entry in where the caret is;
+        // on a shown result it starts over, like a digit
         public void InsertFromHistory(HistoryEntry entry)
         {
             if (_isShowingResult) BeginInputAfterResult("0");
@@ -1105,7 +1181,9 @@ namespace FluentMath.ViewModels
 
         // === keyboard and clipboard ===
 
-        // a sign from KeyMap; the three keys with a command of their own are routed to it
+        // a key typed on the keyboard, as a sign from KeyMap:
+        // types it as its key on the keypad would;
+        // the equals key, the delete key and the clear key go to the commands of their own
         public void Press(string sign)
         {
             switch (sign)
@@ -1138,9 +1216,11 @@ namespace FluentMath.ViewModels
             return true;
         }
 
-        // what the display shows: the result as a decimal in the settings precision and decimal mark, E for a
-        // power of ten, or else the formula as text, also the one an error left; null while it is empty
-        // (the first value of a pair; a fraction, a root or an angle is copied as its decimal)
+        // the text a copy takes, what the input line shows; null while the formula is empty:
+        // - a result: its decimal in the precision and the decimal mark of the settings, E before a power of ten
+        // - else: the formula as text, also the one an error left
+        // (a pair gives its first value)
+        // (a fraction, a root or an angle gives its decimal)
         public string? CopyText()
         {
             if (!_isShowingResult)

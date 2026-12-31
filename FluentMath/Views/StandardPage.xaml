@@ -11,10 +11,18 @@
     NavigationCacheMode="Required"
     mc:Ignorable="d">
 
-    <!--  the scientific page without its panel bar, shift layer and splitter: header, display, keypad  -->
     <!--
-        the history docks in the two columns on the right once the page is wide enough
-        (row floors in the code-behind; the columns are set by HistoryHost)
+        the standard page:
+        the scientific page without its panel bar, its shift layer and the splitter under its display
+
+        first row: page header
+        second row: display and caret bar
+        third row: keypad
+
+        second and third column: history (wide page)
+
+        (the row floors are constants in the code-behind)
+        (HistoryHost sets the widths of the three columns)
     -->
     <Grid Margin="4,4,4,4">
         <Grid.RowDefinitions>
@@ -29,14 +37,21 @@
         </Grid.ColumnDefinitions>
 
 
-        <!--  page header  -->
-        <!--  (the left margin clears the navigation views hamburger button)  -->
+        <!--  === page header ===  -->
+        <!--
+            first: page title and compact-button, left
+            second: history-button and memory-button, right
+
+            (the left margin clears the hamburger button of the navigation view)
+        -->
         <Grid
             x:Name="Header"
             Grid.Row="0"
             Height="38"
             Margin="45,0,0,0"
             Background="Transparent">
+
+            <!--  page title and compact-button, left  -->
             <StackPanel
                 HorizontalAlignment="Left"
                 Orientation="Horizontal"
@@ -48,8 +63,8 @@
                     Style="{ThemeResource SubtitleTextBlockStyle}"
                     Text="Standard" />
 
-                <!--  compact mode toggle  -->
-                <!--  (the Windows Calculator keep on top glyph)  -->
+                <!--  compact-button  -->
+                <!--  (the glyph of the keep on top button of the Windows Calculator)  -->
                 <Button
                     Width="32"
                     Height="32"
@@ -62,12 +77,13 @@
                 </Button>
             </StackPanel>
 
-            <!--  history and memory  -->
-            <!--  (memory is disabled until the variable store exists)  -->
+            <!--  history-button and memory-button, right  -->
             <StackPanel
                 HorizontalAlignment="Right"
                 Orientation="Horizontal"
                 Spacing="4">
+
+                <!--  history-button  -->
                 <Button
                     x:Name="HistoryButton"
                     Width="32"
@@ -80,6 +96,9 @@
                     ToolTipService.ToolTip="History (Ctrl+H)">
                     <FontIcon FontSize="16" Glyph="&#xE81C;" />
                 </Button>
+
+                <!--  memory-button  -->
+                <!--  (disabled until the variable store exists)  -->
                 <Button
                     Width="32"
                     Height="32"
@@ -96,23 +115,29 @@
         </Grid>
 
 
-        <!--  calculator display  -->
-        <!--  (both lines are one CalculatorDisplay, the caret bar is the Auto row under it)  -->
+        <!--  === display and caret bar ===  -->
+        <!--
+            first row: display
+            second row: caret bar
+        -->
         <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
+            <!--  display  -->
+            <!--  (the calculation line over the input line, both drawn by one CalculatorDisplay)  -->
             <controls:CalculatorDisplay
                 x:Name="Display"
                 Grid.Row="0"
                 ViewModel="{x:Bind ViewModel}" />
 
-            <!--  caret bar  -->
+            <!--  caret bar:  -->
             <!--
-                only the arrow keys, the way out of a fraction, root or square slot
-                (no angle unit; nothing on this pad reads it)
+                keys: down, up, left, right
+                (the arrow keys move the caret, also out of the slot of a fraction, a root or a square)
+                (no angle key, since no key of this page reads the angle unit)
             -->
             <StackPanel
                 Grid.Row="1"
@@ -165,8 +190,18 @@
         </Grid>
 
 
-        <!--  keypad  -->
-        <!--  (the commands of the scientific pad; grows in through PadEntrance)  -->
+        <!--  === keypad ===  -->
+        <!--
+            first row: keys: (, ), delete, AC
+            second row: keys: fraction, ²√, x², ÷
+            third row: keys: 7, 8, 9, ×
+            fourth row: keys: 4, 5, 6, −
+            fifth row: keys: 1, 2, 3, +
+            sixth row: keys: 0, decimal, S⇔D, =
+
+            (every key sends the command of the same key on the scientific page)
+            (grows in on every way onto the page, see PadEntrance)
+        -->
         <Grid
             x:Name="Pad"
             Grid.Row="2"
@@ -189,7 +224,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!--  row 0  -->
+            <!--  keys: (, ), delete, AC  -->
             <Button
                 Grid.Row="0"
                 Grid.Column="0"
@@ -239,7 +274,7 @@
                 <TextBlock Style="{ThemeResource BodyTextBlockStyle}" Text="AC" />
             </Button>
 
-            <!--  row 1  -->
+            <!--  keys: fraction, ²√, x², ÷  -->
             <Button
                 Grid.Row="1"
                 Grid.Column="0"
@@ -249,7 +284,7 @@
                 Command="{x:Bind ViewModel.InputCommand}"
                 CommandParameter="cmd_frac"
                 Style="{StaticResource OperatorButtonStyle}">
-                <!--  the stacked fraction it inserts  -->
+                <!--  key label; x over y, the stacked fraction the fraction key inserts  -->
                 <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -316,7 +351,7 @@
                 <FontIcon FontSize="14" Glyph="&#xE94A;" />
             </Button>
 
-            <!--  row 2  -->
+            <!--  keys: 7, 8, 9, ×  -->
             <Button
                 Grid.Row="2"
                 Grid.Column="0"
@@ -360,7 +395,7 @@
                 <FontIcon FontSize="14" Glyph="&#xE947;" />
             </Button>
 
-            <!--  row 3  -->
+            <!--  keys: 4, 5, 6, −  -->
             <Button
                 Grid.Row="3"
                 Grid.Column="0"
@@ -404,7 +439,7 @@
                 <FontIcon FontSize="14" Glyph="&#xE949;" />
             </Button>
 
-            <!--  row 4  -->
+            <!--  keys: 1, 2, 3, +  -->
             <Button
                 Grid.Row="4"
                 Grid.Column="0"
@@ -448,7 +483,7 @@
                 <FontIcon FontSize="14" Glyph="&#xE948;" />
             </Button>
 
-            <!--  row 5  -->
+            <!--  keys: 0, decimal, S⇔D, =  -->
             <Button
                 Grid.Row="5"
                 Grid.Column="0"
@@ -469,7 +504,11 @@
                 Command="{x:Bind ViewModel.InputCommand}"
                 CommandParameter="."
                 Style="{StaticResource NumberPadButtonStyle}">
-                <!--  (always types a dot; the label follows the decimal mark of the display)  -->
+                <!--  key label:  -->
+                <!--
+                    shows the decimal mark of the settings
+                    (the decimal key types a dot either way)
+                -->
                 <TextBlock Style="{ThemeResource BodyLargeTextBlockStyle}" Text="{x:Bind ViewModel.DecimalMarkLabel, Mode=OneWay}" />
             </Button>
             <Button
@@ -485,13 +524,13 @@
             </Button>
 
             <!--  equals key  -->
-            <!--  (no padding; a short key has no room for the accent style padding)  -->
+            <!--  (no padding, since a key this short has no room for the padding of the accent style)  -->
             <Button
                 Grid.Row="5"
                 Grid.Column="3"
+                Padding="0"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
-                Padding="0"
                 AutomationProperties.AcceleratorKey="Enter"
                 AutomationProperties.Name="Equals"
                 Command="{x:Bind ViewModel.CalculateCommand}"
@@ -505,8 +544,20 @@
         </Grid>
 
 
-        <!--  history divider  -->
-        <!--  (the ends reach the window edge; centered in the 9px band of the splitter)  -->
+        <!--  === history ===  -->
+        <!--
+            wide page: history divider, history splitter, history pane
+            narrow page: history dismiss area, history sheet
+
+            (all of it hidden while the history is closed and in compact mode)
+            (HistoryHost picks the place, the wide one from the page width DockFromWidth)
+        -->
+
+        <!--  history divider:  -->
+        <!--
+            (its ends reach over the page margin to the window edges)
+            (centered in the band of the history splitter, SplitterBandWidth in HistoryHost)
+        -->
         <Rectangle
             x:Name="HistoryDividerLine"
             Grid.RowSpan="3"
@@ -520,28 +571,29 @@
             RadiusY="0.5"
             Visibility="Collapsed" />
 
-        <!--  history grab  -->
+        <!--  history splitter:  -->
         <!--
-            (PreviousAndNext trades the calculator column against the history column; their MinWidth is how far it goes;
-            over the pane, which reaches into the band)
+            a drag trades width between the calculator column and the history column, down to the MinWidth of each
+            (on top of the history pane, which reaches into its band)
         -->
         <toolkit:GridSplitter
             x:Name="HistorySplitter"
-            Canvas.ZIndex="1"
             Grid.RowSpan="3"
             Grid.Column="1"
             Margin="0,-4,0,-4"
             Padding="0"
+            Canvas.ZIndex="1"
             IsThumbVisible="False"
             ResizeBehavior="PreviousAndNext"
             ResizeDirection="Columns"
             Visibility="Collapsed" />
 
-        <!--  history pane, docked  -->
+        <!--  history pane:  -->
         <!--
-            flush on the window edges and on the divider, so the list scrolls there and its rows keep the
-            same inset on both sides; the panel carries the inset inside
-            (the left side reaches over the half of the splitter band right of the line)
+            holds the history list on a wide page;
+            flush on the window edges and on the history divider, so the history list scrolls there
+            (the history list carries the inset inside, the same on both sides)
+            (its left side reaches over the half of the history splitter band right of the history divider)
         -->
         <Border
             x:Name="HistoryDock"
@@ -550,10 +602,10 @@
             Margin="-4,-4,-4,-4"
             Visibility="Collapsed" />
 
-        <!--  history sheet, narrow window  -->
+        <!--  history dismiss area:  -->
         <!--
-            a tap beside the sheet closes it; the sheet slides up over the caret bar and the pad
-            (the margin is set by HistoryHost, it reaches the window edges)
+            a tap on it, beside the history sheet, closes the history sheet
+            (reaches over the page margin to the window edges)
         -->
         <Grid
             x:Name="HistoryDismiss"
@@ -561,6 +613,13 @@
             Margin="-4,-4,-4,-4"
             Background="Transparent"
             Visibility="Collapsed" />
+
+        <!--  history sheet:  -->
+        <!--
+            holds the history list on a narrow page;
+            slides up over the caret bar and the keypad
+            (HistoryHost sets its margin, which reaches the window edges)
+        -->
         <Border
             x:Name="HistorySheet"
             Grid.Row="2"
