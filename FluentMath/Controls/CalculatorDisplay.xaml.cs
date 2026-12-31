@@ -13,20 +13,25 @@ using Windows.Foundation;
 
 namespace FluentMath.Controls
 {
-    // the calculator display:
-    // the previous calculation over the formula being typed, both a MathPanel;
-    // neither can be bound to, so the tokens are pushed in from the property change
+    // the display:
+    // the calculation line over the input line, each drawn by a MathPanel
+    //
+    // - drawing: a MathPanel cannot be bound to, so every change in the view model is handed to it here
+    // - click into the input line: places the caret; a hover shows where it would land
+    // - caret: kept in sight while the formula is wider than the display
+    // - screen reader: puts both lines into words and announces results, errors and caret moves
     public sealed partial class CalculatorDisplay : UserControl
     {
         // === fields ===
 
-        // rebuilt on every theme change
+        // built again on every Loaded and every theme change (see RebuildStyles)
         private MathLayoutStyle _historyStyle;
         private MathLayoutStyle _inputStyle;
 
         private CalculatorViewModel _viewModel;
 
-        // set by the page through x:Bind; (never unsubscribed, the page, control and ViewModel live together)
+        // set by the page through x:Bind
+        // (never unsubscribed, since the page, the display and the view model live as long as each other)
         public CalculatorViewModel ViewModel
         {
             get => _viewModel;
@@ -39,7 +44,7 @@ namespace FluentMath.Controls
             }
         }
 
-        // in px; set once by the page in its constructor, read on every Loaded
+        // in px; set once by the page in its constructor
         public double InputFontSize { get; set; } = MathLayoutStyle.InputLineFontSize;
         public double HistoryFontSize { get; set; } = MathLayoutStyle.HistoryLineFontSize;
 
@@ -59,17 +64,17 @@ namespace FluentMath.Controls
 
         // === lifecycle ===
 
+        // the display is in the visual tree: builds the styles and draws both lines
         private void CalculatorDisplay_Loaded(object sender, RoutedEventArgs e)
         {
-            // ActualTheme only answers once the control is in the tree
             RebuildStyles();
         }
 
 
         // === clicking into the formula ===
 
-        // a tap moves the caret to the nearest place it could stand; an unusable address changes nothing
-        // (the point is relative to the panel, the space the boxes were laid out in, scroll offset and all)
+        // input line: a tap moves the caret to the nearest place it can stand
+        // (the point is relative to the panel, so it counts the scroll offset in)
         private void InputDisplay_Tapped(object sender, TappedRoutedEventArgs e)
         {
             string address = MathDisplay2.AddressAt(e.GetPosition(MathDisplay2));
@@ -81,12 +86,11 @@ namespace FluentMath.Controls
 
         // === caret preview ===
 
-        // hovering the input line shows where a click would leave the caret
-        //
-        // on the scroller like the tap, so the air beside a short formula counts too; through AddHandler
-        // with handledEventsToo, since the ScrollViewer marks pointer input handled
-        private bool _isPreviewPressed;
+        private bool _isPreviewPressed; // the pointer is down on the input line
 
+        // starts the caret preview: a hover over the input line shows where a click would put the caret
+        // - on the scroll viewer, as the tap, so the empty room beside a short formula counts too
+        // - with AddHandler for handled events, since the scroll viewer marks pointer input as handled
         private void HookCaretPreview()
         {
             InputScroller.AddHandler(PointerMovedEvent, new PointerEventHandler(InputDisplay_PointerMoved), true);
@@ -96,12 +100,13 @@ namespace FluentMath.Controls
             InputScroller.AddHandler(PointerCanceledEvent, new PointerEventHandler(InputDisplay_PointerLeft), true);
         }
 
-        // no preview for touch; a finger would drag it along
+        // false for touch, which gets no caret preview, since a finger would drag it along
         private static bool Hovers(PointerRoutedEventArgs e)
         {
             return e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Touch;
         }
 
+        // input line: the pointer moved over it
         private void InputDisplay_PointerMoved(object sender, PointerRoutedEventArgs e)
         {
             if (!Hovers(e)) return;
@@ -109,6 +114,7 @@ namespace FluentMath.Controls
             MathDisplay2.ShowPreviewCaret(e.GetCurrentPoint(MathDisplay2).Position, _isPreviewPressed);
         }
 
+        // input line: the pointer went down
         private void InputDisplay_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
             if (!Hovers(e)) return;
@@ -117,6 +123,7 @@ namespace FluentMath.Controls
             MathDisplay2.ShowPreviewCaret(e.GetCurrentPoint(MathDisplay2).Position, true);
         }
 
+        // input line: the pointer came up
         private void InputDisplay_PointerReleased(object sender, PointerRoutedEventArgs e)
         {
             if (!Hovers(e)) return;
@@ -125,6 +132,7 @@ namespace FluentMath.Controls
             MathDisplay2.ShowPreviewCaret(e.GetCurrentPoint(MathDisplay2).Position, false);
         }
 
+        // input line: the pointer left it or was lost
         private void InputDisplay_PointerLeft(object sender, PointerRoutedEventArgs e)
         {
             _isPreviewPressed = false;
@@ -139,41 +147,44 @@ namespace FluentMath.Controls
             PushStyles();
         }
 
-        // a theme change is a rebuild of the styles and a redraw
         private void PushStyles()
         {
             RebuildStyles();
         }
 
+        // builds the styles of both lines from the font sizes and the settings, and draws both lines with them
         private void RebuildStyles()
         {
             _historyStyle = MathLayoutStyle.ForHistoryLine();
             _inputStyle = MathLayoutStyle.ForInputLine();
 
-            // the page picks the sizes; everything else in a style is in em and scales along with them
+            // takes the font sizes of the page; everything else in a style is in em and scales with them
             _historyStyle.FontSizePx = HistoryFontSize;
             _inputStyle.FontSizePx = InputFontSize;
 
-            // read again on every way back, so a settings change is in force
+            // reads the settings again, since they may have changed while the page was away
             foreach (MathLayoutStyle style in new[] { _historyStyle, _inputStyle })
             {
                 style.DecimalMark = App.Settings.DecimalMarkText;
                 style.GroupDigits = App.Settings.GroupDigits;
             }
 
-            // the panels redraw with the new knobs; (their colors are ThemeResources in the markup)
+            // hands the styles to the panels
+            // (the colors are not part of them; the markup sets them)
             MathDisplay1.LayoutStyle = _historyStyle;
             MathDisplay2.LayoutStyle = _inputStyle;
 
             MathDisplay1.Show(ViewModel.CalculationTokens);
             ShowInputLine();
 
-            // the evaluator has to agree here; it decides the shape a result comes back in
+            // tells the view model whether fractions are drawn stacked, since it picks the result form by that
             ViewModel.UseDisplayFractions = _inputStyle.UseDisplayFractions;
         }
 
+
         // === rendering ===
 
+        // the view model changed one of the lines: draws it and puts it into words
         private void ViewModel_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(ViewModel.CalculationTokens))
@@ -190,10 +201,10 @@ namespace FluentMath.Controls
             }
         }
 
-        // an error message is plain text and skips the layout
+        // draws the input line: the formula or the result, or an error as plain text
         private void ShowInputLine()
         {
-            // set before the redraw, which works the preview and the caret room out from it
+            // set before the line is drawn, which reads it for the caret preview and for the room of the caret
             MathDisplay2.CaretIsPlaceable = ViewModel.InputErrorText == null && ViewModel.CanPlaceCursor;
 
             if (ViewModel.InputErrorText != null)
@@ -211,15 +222,18 @@ namespace FluentMath.Controls
 
         // === screen reader ===
 
-        // what CalculatorDisplayAutomationPeer reads: the input line in words, and the calculation above it
+        // both lines in words, for CalculatorDisplayAutomationPeer
         public string SpokenFormula { get; private set; } = "0";
         public string SpokenCalculation { get; private set; } = "";
 
-        private IReadOnlyList<MathToken>? _spokenCaret; // the token list the caret stood in, null on a result
+        // the token list the caret was in when last spoken; null on a result
+        private IReadOnlyList<MathToken>? _spokenCaret;
 
         protected override AutomationPeer OnCreateAutomationPeer() => new CalculatorDisplayAutomationPeer(this);
 
-        // a result and an error are announced wherever the focus is, a caret move only into or out of a slot
+        // puts the input line into words and announces the change, wherever the focus is:
+        // - result, error: always
+        // - caret: only a move into a slot or out of one
         private void SpeakInputLine()
         {
             string mark = App.Settings.DecimalMarkText;
@@ -257,10 +271,10 @@ namespace FluentMath.Controls
             }
         }
 
-        // keeps the caret in sight once the formula runs wider than the display
+        // scrolls the input line so the caret stays in sight, with one font size of room beside it
         private void RevealCaret()
         {
-            // the layout pass first, or the caret rect is still the one from the keystroke before
+            // lays the panel out first; the place of the caret would be the one before the last key otherwise
             MathDisplay2.UpdateLayout();
 
             if (MathDisplay2.CaretViewport is not Rect caret) return;

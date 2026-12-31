@@ -3,8 +3,10 @@ using Microsoft.UI.Xaml.Automation.Peers;
 
 namespace FluentMath.Controls
 {
-    // the display as one text for a screen reader: the formula in words as its name, the calculation before it
-    // as its help text; the glyphs the panels draw are left out, they read as loose pieces
+    // the display for a screen reader, as one text:
+    // - name: the input line in words
+    // - help text: the calculation line in words
+    // (it has no children, since the drawn glyphs would read as loose pieces)
     public sealed class CalculatorDisplayAutomationPeer : FrameworkElementAutomationPeer
     {
         private readonly CalculatorDisplay _owner;
