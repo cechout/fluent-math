@@ -11,20 +11,27 @@
     mc:Ignorable="d">
 
     <Page.Resources>
-        <!--  the release body inset  -->
+        <!--  release content: its padding  -->
         <Thickness x:Key="ReleaseContentPadding">16,16,16,28</Thickness>
 
-        <!--  the full changelog label; the link button has its own style  -->
+        <!--  changelog line: the font size of its label, the one SourceLinkButtonStyle gives the link  -->
         <x:Double x:Key="ChangelogLabelFontSize">12</x:Double>
     </Page.Resources>
 
-    <!--  (no padding here, a scroller clips it; the body carries the inset)  -->
+    <!--
+        the release page:
+        first: banner
+        second: release content (release meta, release notes, changelog line)
+
+        (the padding is on the release content, so the banner reaches the edges)
+    -->
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
 
+            <!--  banner  -->
             <!--
-                header image, edge to edge; scaled once to the physical pixels of the page width, and Fill at exactly
-                that size maps one bitmap pixel onto one screen pixel (see RenderHeroAsync)
+                (scaled in code to the exact pixels of the page width, so Fill draws one bitmap pixel per screen pixel,
+                see RenderHeroAsync)
             -->
             <Image
                 x:Name="HeroImage"
@@ -33,11 +40,13 @@
                 Stretch="Fill"
                 Visibility="Collapsed" />
 
-            <!--  release body: date, notes (the Grid only carries the padding)  -->
+            <!--  release content  -->
+            <!--  (the Grid only carries the padding)  -->
             <Grid Padding="{StaticResource ReleaseContentPadding}">
                 <StackPanel Spacing="16">
 
-                    <!--  release meta, no name (the header image carries it)  -->
+                    <!--  release meta: date and link to the release  -->
+                    <!--  (no version, which the banner shows)  -->
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <TextBlock
                             x:Name="DateText"
@@ -50,10 +59,12 @@
                             Style="{StaticResource SourceLinkButtonStyle}" />
                     </StackPanel>
 
-                    <!--  release notes, a panel so callouts can be Borders  -->
+                    <!--  release notes  -->
+                    <!--  (filled by MarkdownRenderer)  -->
                     <StackPanel x:Name="NotesHost" />
 
-                    <!--  empty state  -->
+                    <!--  empty text  -->
+                    <!--  (shown only for a release without notes)  -->
                     <TextBlock
                         x:Name="EmptyText"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -62,10 +73,8 @@
                         TextWrapping="Wrap"
                         Visibility="Collapsed" />
 
-                    <!--
-                        full changelog, the closing line lifted out by ExtractChangelogLink; the flush label ends the
-                        indented bullets, the button names the compare range
-                    -->
+                    <!--  changelog line  -->
+                    <!--  (its address comes from the last line of the release notes, see ExtractChangelogLink)  -->
                     <StackPanel
                         x:Name="ChangelogRow"
                         Orientation="Horizontal"

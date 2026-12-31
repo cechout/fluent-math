@@ -10,27 +10,36 @@
     mc:Ignorable="d">
 
     <!--
-        the style has to be named: an implicit style reaches its exact type only, never a subclass like this;
-        without it the template stays but CornerRadius, BorderThickness and the button styles go (square corners)
+        the release history
+
+        (the style is named, since an implicit style reaches its exact type only and never a subclass like this one;
+        without it the dialog loses its corner radius, its border and its button styles)
     -->
 
     <ContentDialog.Resources>
         <!--
-            no button text, so the template collapses the command bar (NoneVisible) and the header X closes;
-            zero padding lets header and navigation pane reach the edges
+            no padding, so the dialog header and the release tabs reach the edges
+            (the dialog has no button text, so its template hides the button row; the close-button closes it)
         -->
         <Thickness x:Key="ContentDialogPadding">0</Thickness>
         <Thickness x:Key="ContentDialogSeparatorThickness">0</Thickness>
 
-        <!--  (the template caps the width at 548 and floors it at 320; RootGrid decides instead, see ResizeToWindow)  -->
+        <!--  takes the width limits of the template away (320 to 548), since RootGrid sets the width  -->
+        <!--  (see ResizeToWindow)  -->
         <x:Double x:Key="ContentDialogMaxWidth">600</x:Double>
         <x:Double x:Key="ContentDialogMinWidth">0</x:Double>
 
-        <!--  painted on the content grid, which at zero padding covers the whole dialog  -->
+        <!--  no overlay on the content, which covers the whole dialog without a padding  -->
         <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="Transparent" />
     </ContentDialog.Resources>
 
-    <!--  (the size is applied in code, see ResizeToWindow)  -->
+    <!--
+        first row: dialog header
+        second row: release tabs
+        third row: release page
+
+        (the size is set in the code-behind, see ResizeToWindow)
+    -->
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -38,7 +47,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!--  header: title and close button, instead of the dialog Title so the padding stays ours  -->
+
+        <!--  === dialog header ===  -->
+        <!--
+            title, left; close-button, right
+            (a Grid rather than the Title of the dialog, which brings a padding of its own)
+        -->
         <Grid
             Grid.Row="0"
             Padding="12,8,12,8"
@@ -48,7 +62,8 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!--  title; Tight and TrimSideBearings start the visible text at the padding  -->
+            <!--  title  -->
+            <!--  (Tight and TrimSideBearings cut the room around the letters, so the text starts at the padding)  -->
             <TextBlock
                 Margin="8,0,0,0"
                 VerticalAlignment="Center"
@@ -57,7 +72,7 @@
                 Text="What's New"
                 TextLineBounds="Tight" />
 
-            <!--  close button  -->
+            <!--  close-button  -->
             <Button
                 Grid.Column="1"
                 Width="36"
@@ -71,17 +86,20 @@
                 ToolTipService.ToolTip="Close">
                 <FontIcon FontSize="14" Glyph="&#xE711;" />
                 <Button.KeyboardAccelerators>
-                    <!--  (without a command bar ESC has no close button to map onto)  -->
+                    <!--  (a key of its own, since the dialog has no button row Esc could close it with)  -->
                     <KeyboardAccelerator Key="Escape" />
                 </Button.KeyboardAccelerators>
             </Button>
         </Grid>
 
-        <!--  release list: a NavigationView driving the Frame below, for the native page transition  -->
+
+        <!--  === release tabs ===  -->
         <!--
-            (the Frame is not its content: on top the pane asks for its items, the overflow button and a 48 wide
-            custom content column, and a narrower dialog arranges the whole control at that width and clips it,
-            the page with it)
+            one entry per release, newest first; the chosen one shows in the frame below
+
+            (a NavigationView, for the page transition of the platform)
+            (the frame is not its content: in a dialog narrower than its entries it would lay itself out at their
+            width and clip the release page with it)
         -->
         <NavigationView
             x:Name="ReleaseNav"
@@ -94,13 +112,18 @@
             PaneDisplayMode="Top"
             SelectionChanged="ReleaseNav_SelectionChanged">
 
-            <!--  (no custom content in the pane, so its column needs no width of its own)  -->
+            <!--  0 takes the empty column for custom content away, 48 wide by default  -->
             <NavigationView.Resources>
                 <x:Double x:Key="TopNavigationViewPaneCustomContentMinWidth">0</x:Double>
             </NavigationView.Resources>
         </NavigationView>
 
-        <!--  release page, with the fill and the line the NavigationView would draw under a top pane  -->
+
+        <!--  === release page ===  -->
+        <!--
+            release page, loading ring or status text, one at a time
+            (the fill and the line on top are the ones a NavigationView draws around its content)
+        -->
         <Border
             Grid.Row="2"
             Background="{ThemeResource NavigationViewContentBackground}"
@@ -120,7 +143,8 @@
                     IsActive="False"
                     Visibility="Collapsed" />
 
-                <!--  status text instead of the frame, offline or an empty catalog  -->
+                <!--  status text  -->
+                <!--  (shown only when the releases could not be loaded and none are saved)  -->
                 <TextBlock
                     x:Name="StatusText"
                     Margin="28"
