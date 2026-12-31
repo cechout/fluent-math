@@ -10,22 +10,25 @@ using System.Collections.Specialized;
 
 namespace FluentMath.Controls
 {
-    // the history of one calculator:
-    // every successful calculation, the formula small over the result, newest first; a click types the
-    // result in at the caret, a right click deletes one entry, the clear key empties the list
+    // the history list:
+    // the history entries of one calculator, newest first, each with its formula over its result
+    //
+    // - click on a history entry: types its result in at the caret
+    // - right click on a history entry: offers "Delete" for that one
+    // - clear-button: deletes every history entry
     public sealed partial class HistoryPanel : UserControl
     {
         // --- entry lines ---
-        // in px; the formula as the calculation line draws it, the result one step larger
+        // in px
         private const double FormulaFontSize = 14;
         private const double ResultFontSize = 22;
 
         private CalculatorViewModel? _viewModel;
 
-        // the right click menu of an entry, one for all of them; it reads its entry from the item it opens on
+        // the right click menu, one for all history entries; it reads its history entry from the item it opens on
         private readonly MenuFlyout _entryMenu;
 
-        // the result of an entry was typed in; the page closes a sheet that covers the pad
+        // the result of a history entry was typed in; HistoryHost closes the history sheet then
         public event EventHandler? EntryRecalled;
 
 
@@ -41,7 +44,8 @@ namespace FluentMath.Controls
 
         // === binding ===
 
-        // set once by the page; (never unsubscribed, the page, panel and ViewModel live together)
+        // the calculator whose history shows; set once by HistoryHost
+        // (never unsubscribed, since the page, the panel and the view model live as long as each other)
         public CalculatorViewModel ViewModel
         {
             get => _viewModel!;
@@ -59,6 +63,7 @@ namespace FluentMath.Controls
             ShowEmptyState();
         }
 
+        // shows the empty text while there are no history entries, else the clear-button
         private void ShowEmptyState()
         {
             bool empty = _viewModel == null || _viewModel.History.Entries.Count == 0;
@@ -67,7 +72,7 @@ namespace FluentMath.Controls
             ClearButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        // the decimal mark and the digit groups come from the settings, so a way back draws them again
+        // draws every history entry again, for a changed decimal mark or digit grouping
         public void Redraw()
         {
             EntryList.ItemsSource = null;
@@ -77,7 +82,8 @@ namespace FluentMath.Controls
 
         // === entries ===
 
-        // the two lines of an entry cannot be bound to, so they are filled as the container comes up
+        // history list: a history entry comes on screen
+        // fills its two lines, which no binding can reach, and names it for Narrator
         private void EntryList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
             if (args.InRecycleQueue || args.Item is not HistoryEntry entry) return;
@@ -93,6 +99,7 @@ namespace FluentMath.Controls
                 + FormulaSpeech.Speak(entry.Result, App.Settings.DecimalMarkText));
         }
 
+        // draws tokens into one line of a history entry, in the number format of the settings
         private static void Fill(UIElement line, IReadOnlyList<MathToken> tokens, double fontSize)
         {
             if (line is not Viewbox { Child: MathPanel panel }) return;
@@ -106,6 +113,7 @@ namespace FluentMath.Controls
             panel.Show(tokens);
         }
 
+        // history entry: a click types its result in at the caret
         private void EntryList_ItemClick(object sender, ItemClickEventArgs e)
         {
             if (e.ClickedItem is not HistoryEntry entry || _viewModel == null) return;
@@ -124,14 +132,17 @@ namespace FluentMath.Controls
             delete.Click += DeleteEntry_Click;
 
             // --- workaround: busy cursor over a windowed flyout ---
-            // a menu WinUI hosts in a popup window of its own shows the busy cursor until the mouse moves
-            // (microsoft-ui-xaml #8829, #12516, open; Windows App SDK 2.7.2); kept inside the app window it
-            // gets no popup window, and one item always fits
+            // problem: a menu in a popup window of its own shows the busy cursor until the mouse moves
+            // https://github.com/microsoft/microsoft-ui-xaml/issues/8829
+            // https://github.com/microsoft/microsoft-ui-xaml/issues/12516
+            // fix: the menu stays inside the app window, so it gets no popup window; its one item always fits
+            // (Windows App SDK 2.7.2)
             var menu = new MenuFlyout { ShouldConstrainToRootBounds = true };
             menu.Items.Add(delete);
             return menu;
         }
 
+        // "Delete" in the right click menu: deletes the history entry the menu opened on
         private void DeleteEntry_Click(object sender, RoutedEventArgs e)
         {
             if (_entryMenu.Target is not ListViewItem item) return;
@@ -140,6 +151,7 @@ namespace FluentMath.Controls
             _viewModel?.History.Remove(entry);
         }
 
+        // clear-button: deletes every history entry
         private void ClearButton_Click(object sender, RoutedEventArgs e)
         {
             _viewModel?.History.Clear();
