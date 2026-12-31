@@ -13,16 +13,26 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
+    <!--
+        first row: title bar
+        second row: navigation view with the page
+        both rows: title bar divider
+    -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!--  custom title bar  -->
+
+        <!--  === title bar ===  -->
         <!--
-            the content extends into the caption area; the metrics of the WinUI TitleBar, which hid its title
-            once content was set and the window got narrow (SetTitleBar and the passthrough, see MainWindow)
+            return-button, app icon, app title, update pill
+
+            (a Grid with the measures of the WinUI TitleBar, which hides its title once it holds content and the
+            window gets narrow)
+            (the window content extends into the caption area, see the constructor of MainWindow)
+            (the bar drags the window, its buttons are cut out of that, see UpdateTitleBarPassthrough)
         -->
         <Grid
             x:Name="AppTitleBar"
@@ -40,10 +50,11 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!--  compact return key  -->
+            <!--  return-button:  -->
             <!--
-                only in the bar while compact, sized and placed from MainWindow
-                (the Windows Calculator back to full view glyph)
+                leads from compact mode back to the full window
+                (shown only in compact mode, sized and placed in EnterCompactMode)
+                (the glyph of the back to full view button of the Windows Calculator)
             -->
             <Button
                 x:Name="CompactReturnButton"
@@ -58,7 +69,7 @@
                 <FontIcon FontSize="16" Glyph="&#xEE47;" />
             </Button>
 
-            <!--  icon  -->
+            <!--  app icon  -->
             <ImageIcon
                 x:Name="AppTitleIcon"
                 Grid.Column="3"
@@ -68,7 +79,8 @@
                 VerticalAlignment="Center"
                 Source="/Assets/Icon/Icon.ico" />
 
-            <!--  title  -->
+            <!--  app title  -->
+            <!--  (its MaxWidth keeps it clear of the caption buttons, see FitTitle)  -->
             <TextBlock
                 x:Name="AppTitleText"
                 Grid.Column="4"
@@ -79,10 +91,11 @@
                 TextTrimming="CharacterEllipsis"
                 TextWrapping="NoWrap" />
 
-            <!--  update pill  -->
+            <!--  update pill:  -->
             <!--
-                only while an update is waiting and the window is full, see ShowUpdatePill
-                (the foreground is set on both children, an accent button does not pass its own down)
+                opens the update dialog
+                (shown only while an update waits and the window is not in compact mode, see ShowUpdatePill)
+                (the foreground is set on both children, since an accent button does not pass its own down)
             -->
             <Button
                 x:Name="UpdatePillButton"
@@ -110,11 +123,14 @@
             </Button>
         </Grid>
 
-        <!--  title bar divider  -->
+
+        <!--  === title bar divider ===  -->
         <!--
-            the divider of a docked history continued through the bar, placed by the page through
-            ShowTitleBarDivider; 33 high, since the navigation view keeps a transparent 1px border above
-            its content (spans both rows, so it does not make the Auto row taller)
+            continues the history divider up through the title bar
+            (the page places it, see ShowTitleBarDivider)
+
+            height: title bar 32 + the transparent border the navigation view keeps above its content 1 = 33
+            (it spans both rows, so it does not make the Auto row taller)
         -->
         <Rectangle
             x:Name="TitleBarDivider"
@@ -129,7 +145,12 @@
             RadiusY="0.5"
             Visibility="Collapsed" />
 
-        <!--  navigation view  -->
+
+        <!--  === navigation view ===  -->
+        <!--
+            navigation pane: the calculators and the converters, each under a header; "What's New" and "Settings" at the foot
+            content: the frame with the page
+        -->
         <NavigationView
             x:Name="NavView"
             Grid.Row="1"
@@ -140,16 +161,16 @@
             PaneDisplayMode="LeftMinimal">
 
             <!--
-                the content fill and the 1px line above it, both transparent, so the pages sit on the
-                bare Mica the keypad colors are set against
-                (on the control, where a key wins over XamlControlsResources)
+                the content fill and the 1px line above it are transparent, so the pages sit on the bare Mica the
+                colors of the keys are set against
+                (set on the control, where a key wins over XamlControlsResources)
             -->
             <NavigationView.Resources>
                 <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                 <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
             </NavigationView.Resources>
 
-            <!--  menu items: calculators and converters, each under a header  -->
+            <!--  the calculators and the converters, each under a header  -->
             <NavigationView.MenuItems>
                 <NavigationViewItemHeader Content="Calculator" />
 
@@ -159,7 +180,8 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <!--  the Windows Calculator scientific flask; (Segoe Fluent Icons only, blank on Windows 10)  -->
+                <!--  icon; the flask of the scientific mode of the Windows Calculator  -->
+                <!--  (only in Segoe Fluent Icons, so it is blank on Windows 10)  -->
                 <NavigationViewItem Content="Scientific" Tag="Scientific">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xF196;" />
@@ -169,7 +191,8 @@
                 <NavigationViewItemHeader Content="Converter" />
 
                 <!--
-                    the Windows Calculator currency coins, copied as a path from its own icon font (EB0D, MIT)
+                    icon; the coins of the currency mode of the Windows Calculator
+                    (a path copied from the icon font of the Windows Calculator: EB0D, MIT)
                     (the explicit 16 by 16 keeps the icon box from scaling the path up)
                 -->
                 <NavigationViewItem Content="Currency" Tag="Currency">
@@ -181,7 +204,8 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <!--  the Windows Calculator volume cube, copied as a path from its own icon font (F1AA, MIT)  -->
+                <!--  icon; the cube of the volume mode of the Windows Calculator  -->
+                <!--  (a path copied from the icon font of the Windows Calculator: F1AA, MIT)  -->
                 <NavigationViewItem Content="Volume" Tag="Volume">
                     <NavigationViewItem.Icon>
                         <PathIcon
@@ -191,7 +215,7 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <!--  the Windows Calculator ruler  -->
+                <!--  icon; the ruler of the length mode of the Windows Calculator  -->
                 <NavigationViewItem Content="Length" Tag="Length">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xECC6;" />
@@ -200,8 +224,11 @@
             </NavigationView.MenuItems>
 
             <NavigationView.FooterMenuItems>
-                <!--  release history  -->
-                <!--  (opens the dialog and never selects, so the page behind it keeps its highlight)  -->
+                <!--  "What's New":  -->
+                <!--
+                    opens the release history
+                    (never selected, so the navigation entry of the page behind the dialog stays highlighted)
+                -->
                 <NavigationViewItem
                     Content="What's New"
                     SelectsOnInvoked="False"
