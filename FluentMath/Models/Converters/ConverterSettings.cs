@@ -3,9 +3,11 @@ using System.Collections.Generic;
 
 namespace FluentMath.Models.Converters
 {
-    // the converter setup, one object for the whole app; the decimal mark and the digit grouping are the
-    // calculators, which the converters share
-    // (every setter reports a change through Changed, which is what saves it)
+    // the converter setup:
+    // how many decimals the converters show, one object for the whole app
+    //
+    // every setter that changes a value raises Changed, which is what saves it
+    // (the decimal mark and the digit grouping stand in CalculatorSettings, which the converters share)
     public sealed class ConverterSettings
     {
         // --- ranges ---
@@ -17,11 +19,11 @@ namespace FluentMath.Models.Converters
         // raised once per value that actually changed
         public event Action? Changed;
 
-        // a money amount to this many decimals, trailing zeros dropped
+        // the decimals of a money amount; trailing zeros are dropped
         private int _currencyDecimals = 2;
         public int CurrencyDecimals { get => _currencyDecimals; set => Set(ref _currencyDecimals, value); }
 
-        // a measure to this many decimals, trailing zeros dropped
+        // the decimals of a measure; trailing zeros are dropped
         private int _unitDecimals = 4;
         public int UnitDecimals { get => _unitDecimals; set => Set(ref _unitDecimals, value); }
 

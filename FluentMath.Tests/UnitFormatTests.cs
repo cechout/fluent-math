@@ -4,7 +4,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the numbers a converter shows: the rounding to plain text, then the decimal mark and the grouping
+    // the numbers a converter shows:
+    // the rounding to plain text, then the decimal mark and the digit grouping
     public class UnitFormatTests
     {
         private static readonly ConverterSettings Defaults = new ConverterSettings();

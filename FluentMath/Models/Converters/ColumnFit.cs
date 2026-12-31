@@ -3,17 +3,24 @@ using System.Collections.Generic;
 
 namespace FluentMath.Models.Converters
 {
-    // the columns of the extended list:
-    // items fill row by row, each column is as wide as its widest item, and the most columns that fit win;
-    // UI-free, the widths come in as numbers
+    // the columns of the unit list:
+    // picks how many columns the items get and how wide each column is
+    //
+    // - order: the items fill row by row
+    // - width: each column is as wide as its widest item
+    // - count: the most columns that fit
+    // (UI-free; ExtendedColumnsLayout hands in the widths as numbers)
     public static class ColumnFit
     {
-        // the width of each column, left to right; one column at least, however narrow the space
+        // the width of each column, left to right;
+        // one column at least, however narrow the space;
+        // empty without items
         public static double[] Choose(IReadOnlyList<double> widths, double available, double gap)
         {
             if (widths.Count == 0) return Array.Empty<double>();
 
-            // not monotonic: one wide item can land in a column of its own at n and share one at n + 1
+            // tries every count from the most columns down, since more columns can take less width than fewer:
+            // a wide item can stand in a column of its own at n and share one at n + 1
             for (int count = widths.Count; count > 1; count--)
             {
                 double[] columns = Widths(widths, count);

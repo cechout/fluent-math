@@ -1,8 +1,10 @@
 namespace FluentMath.Models.Converters
 {
-    // the volume converter; the units and the order of the Windows Calculator, in litres
-    // (the US and the imperial measures are exact by definition: the US gallon is 231 cubic inches, the
-    // imperial one 4.54609 litres)
+    // the volume converter:
+    // the units of the Windows Calculator in its order, each with its size in litres
+    // (the US and the imperial measures are exact by definition: the US gallon is 231 cubic inches,
+    // the imperial gallon 4.54609 litres)
+    // (only the imperial teaspoon has endless decimals and is cut to 15 digits)
     public static class VolumeUnits
     {
         public static LinearUnitSource Create()

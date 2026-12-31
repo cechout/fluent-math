@@ -4,6 +4,7 @@ using FluentMath.Models.Converters;
 
 namespace FluentMath.Models
 {
+    // the currency names:
     // the display name of an ISO currency code, from the regions Windows knows
     public static class CurrencyHelper
     {
@@ -16,12 +17,13 @@ namespace FluentMath.Models
                 BuildCurrencyMap();
             }
 
-            // no region for it: the raw code on both halves of the label
+            // a code without a region: the raw code on both halves of the name
             string displayName = _currencyNames.ContainsKey(code) ? _currencyNames[code] : $"{code} - {code}";
             return new UnitInfo { Id = code, Symbol = code, DisplayName = displayName };
         }
 
-        // built once, lazily; enumerating every culture is not cheap
+        // fills the currency names;
+        // runs once, on the first name asked for, since enumerating every culture is not cheap
         private static void BuildCurrencyMap()
         {
             _currencyNames = new Dictionary<string, string>();
@@ -38,11 +40,11 @@ namespace FluentMath.Models
                     // the first region that claims a code wins
                     if (!_currencyNames.ContainsKey(isoCode))
                     {
-                        // reads as "United States - US Dollar" or "Japan - Japanese Yen"
+                        // e.g. "United States - US Dollar" or "Japan - Japanese Yen"
                         _currencyNames[isoCode] = $"{region.EnglishName} - {region.CurrencyEnglishName}";
                     }
                 }
-                catch { /* a culture without a matching region cannot contribute a name, skip it */ }
+                catch { } // a culture without a matching region has no name to give and is skipped
             }
 
             // the euro would otherwise be labelled by whichever eurozone country came first

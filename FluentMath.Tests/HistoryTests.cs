@@ -10,7 +10,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the history: what goes in on =, what comes back on a click, and what survives on disk
+    // the history:
+    // what goes in on =, what comes back on a click, and what survives on disk
     public class HistoryTests : IDisposable
     {
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "FluentMathTests", Guid.NewGuid().ToString("N"));
@@ -20,7 +21,7 @@ namespace FluentMath.Tests
             if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
         }
 
-        // the plain text copy writes, which tells every structure apart
+        // the tokens as the plain text a copy writes, which tells every structure apart
         private static string Text(IReadOnlyList<MathToken> tokens) => FormulaText.Write(tokens, ".");
 
         private static CalculatorViewModel Typed(params string[] keys)
@@ -77,7 +78,7 @@ namespace FluentMath.Tests
             Assert.Equal(3, Typed("1", "+", "2", "=", "4", "=", "1", "+", "2", "=").History.Entries.Count);
         }
 
-        // the entry is a copy; the next calculation clears the tree it came from in place
+        // the history entry holds a copy, since the next calculation clears the tree of the formula in place
         [Fact]
         public void TheNextCalculationLeavesTheEntryAsItWas()
         {

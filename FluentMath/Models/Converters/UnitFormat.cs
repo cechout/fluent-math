@@ -4,14 +4,16 @@ using System.Globalization;
 namespace FluentMath.Models.Converters
 {
     // the numbers a converter shows, in two steps:
-    // Amount and Rate round a value to plain text with a dot, the way the keypad types it, so a line that
-    // becomes active can be edited from there; Display then puts in the decimal mark and the grouping
+    // 1. Amount and Rate round a value to plain text with a dot, as the keypad types it
+    // 2. Display puts in the decimal mark and the digit grouping
+    //
+    // an amount line that becomes active is edited from the plain text of step 1
     public static class UnitFormat
     {
-        // a measure from here up is written as 1.5e15, like one that would round to nothing
+        // a measure from here up is written with a power of ten, e.g. "1.5e15" (see ToMeasure)
         private const double LargestPlain = 1e15;
 
-        private const int ExtraRateDecimals = 2; // the currency rate line; (more than an amount)
+        private const int ExtraRateDecimals = 2; // how many more the rate of a currency has than an amount
         private const string GroupGap = " "; // thin space
 
         public static string Amount(double value, bool isMoney, ConverterSettings settings)
@@ -28,7 +30,8 @@ namespace FluentMath.Models.Converters
                 : ToMeasure(value, settings.UnitDecimals);
         }
 
-        // the decimal mark for the dot, and a gap every three digits of the whole part when grouping is on
+        // the plain text as an amount line shows it:
+        // the decimal mark for the dot, and a gap every three digits of the whole part while GroupDigits is on
         public static string Display(string plain, CalculatorSettings settings)
         {
             int end = plain.IndexOfAny(new[] { '.', 'e' });
@@ -51,8 +54,10 @@ namespace FluentMath.Models.Converters
             return value.ToString(Pattern(decimals), CultureInfo.InvariantCulture);
         }
 
-        // the decimals as for money, but a measure that would round to nothing or is too long to write out
-        // gets a power of ten, the same decimals on its mantissa, so 1 mm never reads as 0 mi
+        // rounds a measure:
+        // - by default: to its decimals, as money
+        // - one that would round to nothing or reaches LargestPlain: over a power of ten, the mantissa to its decimals
+        // (so 1 mm never reads as 0 mi)
         private static string ToMeasure(double value, int decimals)
         {
             if (value == 0) return "0";
@@ -67,7 +72,8 @@ namespace FluentMath.Models.Converters
             return front + "e" + int.Parse(mantissa.Substring(e + 1), CultureInfo.InvariantCulture);
         }
 
-        // "0.##" for two decimals; rounds, writes no exponent and drops trailing zeros
+        // the format string for that many decimals, "0.##" for two;
+        // it rounds, writes no exponent and drops trailing zeros
         private static string Pattern(int decimals)
         {
             return decimals > 0 ? "0." + new string('#', decimals) : "0";

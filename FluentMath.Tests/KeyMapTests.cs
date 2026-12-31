@@ -8,7 +8,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the keyboard and the clipboard: which key types which pad sign, what a paste reads, what a copy writes
+    // the keyboard and the clipboard:
+    // which key types which sign, what a paste reads and what a copy writes
     public class KeyMapTests
     {
         // === helpers ===
@@ -44,7 +45,7 @@ namespace FluentMath.Tests
 
         // === typed keys ===
 
-        // a page only types what its own pad has, so a letter can never reach a key that is not there
+        // a page only types the signs of its own keys, so a letter can never reach a key that is not there
         [Theory]
         [InlineData(PadKind.Standard, "StandardPage")]
         [InlineData(PadKind.Scientific, "ScientificPage")]
@@ -217,7 +218,7 @@ namespace FluentMath.Tests
 
             string? copied = viewModel.CopyText();
             Assert.Equal("3E20", copied);
-            Assert.NotNull(KeyMap.ForPaste(copied!, PadKind.Scientific)); // and it pastes back
+            Assert.NotNull(KeyMap.ForPaste(copied!, PadKind.Scientific)); // the copied text pastes back
         }
 
         [Theory]

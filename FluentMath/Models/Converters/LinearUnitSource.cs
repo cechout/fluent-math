@@ -3,13 +3,15 @@ using System.Linq;
 
 namespace FluentMath.Models.Converters
 {
-    // a converter whose units are each a fixed multiple of one base unit, e.g. length in metres;
-    // a new one of these is a table and nothing else
+    // a converter of linear units:
+    // every unit is a fixed multiple of one base unit, e.g. length in metres
+    //
+    // another converter of this kind is one more table and nothing else (see LengthUnits)
     public class LinearUnitSource : IUnitSource
     {
         // === fields ===
 
-        private readonly Dictionary<string, double> _factors; // id to the base unit
+        private readonly Dictionary<string, double> _factors; // the size of a unit in the base unit, by id
 
 
         // === unit source ===
@@ -26,7 +28,7 @@ namespace FluentMath.Models.Converters
 
         // === constructor ===
 
-        // the units in picker order, each with its size in the base unit
+        // units in the order of the unit picker, each with its size in the base unit
         public LinearUnitSource(string key, string defaultFrom, string defaultTo,
             IEnumerable<(string Id, string Symbol, string DisplayName, double Factor)> units)
         {

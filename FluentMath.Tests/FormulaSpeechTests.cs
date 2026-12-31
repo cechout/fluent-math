@@ -66,7 +66,7 @@ namespace FluentMath.Tests
         }
 
 
-        // === the cursor ===
+        // === caret ===
 
         [Fact]
         public void TheCaretIsAnnouncedOnlyWhenItChangesSlot()

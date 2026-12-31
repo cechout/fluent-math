@@ -3,7 +3,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the columns of the extended converter list: the widest item per column, the most columns that fit
+    // the columns of the unit list:
+    // each column as wide as its widest item, and the most columns that fit
     public class ColumnFitTests
     {
         [Fact]
@@ -33,7 +34,8 @@ namespace FluentMath.Tests
         [Fact]
         public void MoreColumnsCanBeWiderThanFewer()
         {
-            // five columns give the second wide item a column of its own; four put it under the first one
+            // the second wide item stands under the first one at four columns, and in a column of its own at three;
+            // so four columns fit into 210, where three would need 230
             double[] widths = { 100, 10, 10, 10, 100, 10 };
 
             Assert.Equal(new double[] { 100, 10, 10, 10 }, ColumnFit.Choose(widths, 210, 10));

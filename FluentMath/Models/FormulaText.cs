@@ -4,10 +4,12 @@ using System.Text;
 
 namespace FluentMath.Models
 {
-    // the formula as plain text, for the clipboard: what the display shows, written on one line
+    // the formula as plain text:
+    // what the display shows, written on one line for the clipboard
     //
-    // a slot of more than one piece goes in brackets, so the line reads as the display does; the plain parts
-    // (numbers, the four signs, brackets, ^ and √) paste back in, the named functions are text only
+    // a slot of more than one piece goes in brackets, so the text reads as the display does
+    // (what PasteReader reads pastes back in: numbers, arithmetic signs, brackets, ^, √, !, % and π)
+    // (a named function is text only)
     public static class FormulaText
     {
         // an empty slot, the box of the display
@@ -22,7 +24,7 @@ namespace FluentMath.Models
         private sealed class Writer
         {
             private readonly string _mark;
-            private readonly string _separator; // between two arguments, never the decimal mark
+            private readonly string _separator; // between two arguments; never the decimal mark
 
             public Writer(string decimalMark)
             {
@@ -36,7 +38,7 @@ namespace FluentMath.Models
 
                 foreach (MathToken token in tokens)
                 {
-                    // a fraction among other pieces keeps its slash from reading into its neighbours
+                    // puts a fraction among other pieces in brackets, so its slash does not read into its neighbours
                     string piece = Token(token);
                     if (token is FractionToken && tokens.Count > 1) piece = "(" + piece + ")";
 
@@ -159,7 +161,7 @@ namespace FluentMath.Models
                 };
             }
 
-            // a slot that brings its own brackets
+            // a slot the caller writes brackets or bars around, so it gets none of its own
             private string Argument(List<MathToken> tokens)
             {
                 return tokens.Count == 0 ? EmptySlot : List(tokens);

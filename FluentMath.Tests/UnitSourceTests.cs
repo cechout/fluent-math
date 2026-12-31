@@ -7,7 +7,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // what the converters convert with: the length and volume tables and the currency rates
+    // the unit sources of the converters:
+    // the length and volume tables and the currency rates
     public class UnitSourceTests
     {
         public static TheoryData<string> Tables => new TheoryData<string> { "Length", "Volume" };
