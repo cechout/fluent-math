@@ -7,17 +7,16 @@ using Windows.Foundation;
 namespace FluentMath.Views
 {
     // the pad entrance:
-    // the keypad grows in from a little under full size when its page shows
-    // (like the mode switch of the Windows Calculator, which starts from 0.92)
+    // the page switches without a transition and its pad grows in from a little under full size
+    // (the Windows Calculator mode switch, which starts from 0.92)
     internal static class PadEntrance
     {
-        private const double StartScale = 0.9; // the share of full size it starts at; 1 = no growth (tuned)
-
-        // the storyboard of the Windows Calculator (measured)
+        // --- pad entrance ---
+        private const double StartScale = 0.9; // the share of full size it starts at; (1 = no growth)
         private static readonly TimeSpan GrowTime = TimeSpan.FromMilliseconds(367);
-        private const double EaseExponent = 5; // higher = more of the growth in the first frames
+        private const double EaseExponent = 5; // (higher = more of the growth in the first frames)
 
-        // grows the pad in, from its middle toward all four edges
+        // scales around the middle, so the pad grows toward all four edges
         public static void Play(UIElement pad)
         {
             var scale = new ScaleTransform { ScaleX = StartScale, ScaleY = StartScale };
