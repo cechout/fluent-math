@@ -25,7 +25,7 @@ namespace FluentMath.Views
         private const double SplitterBandWidth = 9; // the history splitter, with the history divider in its middle
 
         // --- history sheet ---
-        private const double PageMargin = 4; // in px; the page margin the history sheet reaches over to the window edges
+        private const double PageMargin = 4; // in px; the history sheet reaches over it to the window edges
 
         // the slide, on the ease of PadEntrance (first cut)
         private static readonly TimeSpan SlideInTime = TimeSpan.FromMilliseconds(367);

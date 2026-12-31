@@ -50,7 +50,7 @@ namespace FluentMath.Views
 
         // --- small key labels ---
         // the key labels shrink by SmallKeyTextScale while the keypad is shorter than SmallKeysBelowHeight
-        private const double SmallKeysBelowHeight = 200; // in px
+        private const double SmallKeysBelowHeight = 200; // in px (tuned)
         private const double SmallKeyTextScale = 0.8;
 
 

@@ -52,7 +52,7 @@ namespace FluentMath.Controls
 
         // --- small key labels ---
         // the key labels shrink by SmallKeyTextScale while the keypad is shorter than SmallKeysBelowHeight
-        private const double SmallKeysBelowHeight = 170; // in px
+        private const double SmallKeysBelowHeight = 170; // in px; five rows of 32 with their gaps (derived)
         private const double SmallKeyTextScale = 0.8;
 
 
@@ -149,7 +149,8 @@ namespace FluentMath.Controls
             ViewModel.ActivateLine(top: false);
         }
 
-        // number of the top line: got longer or shorter, so the line scrolls to its right end, where the next digit lands
+        // number of the top line: got longer or shorter, so the line scrolls to its right end;
+        // the next digit lands there
         // (the offset is the whole width of the number, which the scroll viewer clamps to the end)
         private void Amount1_SizeChanged(object sender, SizeChangedEventArgs e)
         {

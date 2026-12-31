@@ -46,7 +46,8 @@ namespace FluentMath.Views
         private const double IconBoxSize = 20; // the platform value of SettingsCardHeaderIconMaxSize
 
         // --- header icons ---
-        private const double HeaderIconsMinWidth = 286; // in px, the card width; the toolkit value of SettingsCardWrapNoIconThreshold
+        // in px, the card width; the toolkit value of SettingsCardWrapNoIconThreshold
+        private const double HeaderIconsMinWidth = 286;
 
         // every card and expander with a header icon, and that icon for the way back
         private readonly List<(Control Element, IconElement Icon)> _headerIcons = new();

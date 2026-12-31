@@ -289,7 +289,7 @@
                                 ContentTransitions="{TemplateBinding ContentTransitions}"
                                 CornerRadius="{TemplateBinding CornerRadius}"
                                 Foreground="{TemplateBinding Foreground}">
-                                <!--  (ControlFasterAnimationDuration; its platform key is a string, not a TimeSpan)  -->
+                                <!--  (ControlFasterAnimationDuration; the platform key is a string, no TimeSpan)  -->
                                 <ContentPresenter.BackgroundTransition>
                                     <BrushTransition Duration="0:0:0.083" />
                                 </ContentPresenter.BackgroundTransition>
