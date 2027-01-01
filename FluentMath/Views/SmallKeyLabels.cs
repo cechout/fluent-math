@@ -6,8 +6,7 @@ using System.Linq;
 namespace FluentMath.Views
 {
     // the small key labels:
-    // the labels of a keypad drop to a smaller size once the keypad is shorter than a threshold
-    // (the markup sizes are read on the first switch)
+    // every key label of a keypad is drawn smaller while the keypad is shorter than a threshold
     internal sealed class SmallKeyLabels
     {
         private readonly Panel _keypad;
@@ -16,16 +15,18 @@ namespace FluentMath.Views
 
         private bool _isSmall;
 
-        // every label with its markup size; filled on the first switch
+        // every key label with its size from the markup; collected on the first switch
         private List<(DependencyObject Label, DependencyProperty Property, double Size)>? _labels;
 
-        // the keypad handler keeps the instance alive
+        // starts watching a keypad;
+        // while it is shorter than belowHeight (in px), its key labels take scale of their size:
+        // scale 0.8 → a key label of 20 is drawn at 16
+        // (the SizeChanged handler of the keypad keeps the instance alive)
         public static void Attach(Panel keypad, double belowHeight, double scale)
         {
             _ = new SmallKeyLabels(keypad, belowHeight, scale);
         }
 
-        // the keypad height comes from its row, not its keys, so a label switch never feeds back
         private SmallKeyLabels(Panel keypad, double belowHeight, double scale)
         {
             _keypad = keypad;
@@ -35,6 +36,9 @@ namespace FluentMath.Views
             _keypad.SizeChanged += Keypad_SizeChanged;
         }
 
+        // the keypad changed its size:
+        // the key labels switch when its height crossed the threshold
+        // (the height comes from its row, not from its keys, so a switch never triggers the next one)
         private void Keypad_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             bool small = e.NewSize.Height < _belowHeight;
@@ -50,7 +54,7 @@ namespace FluentMath.Views
             }
         }
 
-        // the text or glyph of every key, and the letters of a stacked key like the fraction
+        // the text or glyph of every key, and every letter of a key that stacks several, like the fraction key
         private List<(DependencyObject Label, DependencyProperty Property, double Size)> CollectLabels()
         {
             var labels = new List<(DependencyObject Label, DependencyProperty Property, double Size)>();

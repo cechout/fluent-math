@@ -2,16 +2,15 @@ using Windows.Foundation;
 
 namespace FluentMath.Views
 {
-    // a page that can be shown in compact mode; MainWindow owns the mode, the page brings its sizes
+    // a page that can be shown in compact mode
+    // (MainWindow owns compact mode, the page brings its sizes)
     public interface ICompactPage
     {
-        // in px; the first compact window of a session on this page
-        Size CompactStartSize { get; }
+        // in px
+        Size CompactStartSize { get; } // the window in compact mode, until a size is saved for the page
+        Size CompactMinSize { get; } // the least size of the page in compact mode, without the title bar and the resize border
 
-        // in px; the smallest the page gets while compact, without title bar and resize border
-        Size CompactMinSize { get; }
-
-        // hides the page header and switches to the compact row floors
+        // lays the page out for compact mode, or back for the full window
         void SetCompactLayout(bool compact);
     }
 }
