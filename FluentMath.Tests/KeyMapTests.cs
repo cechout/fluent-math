@@ -8,18 +8,20 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the keyboard and the clipboard: which key types which pad sign, what a paste reads, what a copy writes
+    // the keyboard and the clipboard:
+    // which key types which sign, what a paste reads and what a copy writes
     public class KeyMapTests
     {
         // === helpers ===
 
-        // every printable character a keyboard can send, and the few marks a text editor adds
+        // every printable ASCII character, and the math signs KeyMap knows beyond them
         private static IEnumerable<char> EveryCharacter()
         {
             for (char c = ' '; c <= '~'; c++) yield return c;
             foreach (char c in "−×÷√²π") yield return c;
         }
 
+        // the result after a paste and =, as LaTeX
         private static string Pasted(string text, PadKind pad = PadKind.Scientific, CalculatorSettings? settings = null)
         {
             CalculatorViewModel viewModel = new CalculatorViewModel(settings ?? new CalculatorSettings { ExactFirst = false });
@@ -44,7 +46,7 @@ namespace FluentMath.Tests
 
         // === typed keys ===
 
-        // a page only types what its own pad has, so a letter can never reach a key that is not there
+        // a page only types the signs of its own keys, so a letter can never reach a key that is not there
         [Theory]
         [InlineData(PadKind.Standard, "StandardPage")]
         [InlineData(PadKind.Scientific, "ScientificPage")]
@@ -100,7 +102,9 @@ namespace FluentMath.Tests
             Assert.Equal("cmd_sqrt", KeyMap.ForCharacter('@', PadKind.Standard));
         }
 
-        // the numpad sends a comma in a region with a decimal comma
+        // the numpad sends a comma in a region with a decimal comma:
+        // 1,5 → 1.5
+        // 1.5 → 1.5
         [Fact]
         public void BothMarksTypeTheDecimalPoint()
         {
@@ -126,11 +130,11 @@ namespace FluentMath.Tests
         [InlineData("2*(3+4)", "14")]
         [InlineData(" 2 × 3 ÷ 4 ", "1.5")]
         [InlineData("1,5+1", "2.5")]
-        [InlineData("2^(3+1)", "16")]
-        [InlineData("2^3+1", "9")]
+        [InlineData("2^(3+1)", "16")] // the whole group is the exponent
+        [InlineData("2^3+1", "9")]    // only the 3 is
         [InlineData("2^-1", "0.5")]
-        [InlineData("√9+1", "4")]
-        [InlineData("√(7+9)", "4")]
+        [InlineData("√9+1", "4")]   // only the 9 is under the root
+        [InlineData("√(7+9)", "4")] // the whole group is
         [InlineData("3²", "9")]
         [InlineData("1.5E-3*2", "0.003")]
         [InlineData("2E3", "2000")]
@@ -141,14 +145,14 @@ namespace FluentMath.Tests
         }
 
         [Theory]
-        [InlineData("sin(30)")]
-        [InlineData("1.2.3")]
-        [InlineData("2^")]
-        [InlineData("√")]
-        [InlineData("1E")]
+        [InlineData("sin(30)")] // letters
+        [InlineData("1.2.3")]   // a second decimal mark
+        [InlineData("2^")]      // no exponent
+        [InlineData("√")]       // no radicand
+        [InlineData("1E")]      // no power of ten
         [InlineData("")]
         [InlineData("   ")]
-        [InlineData("2 = 3")]
+        [InlineData("2 = 3")]   // = calculates and is no part of a formula
         public void APasteWithAnythingUnreadableIsRefusedAsAWhole(string text)
         {
             Assert.Null(KeyMap.ForPaste(text, PadKind.Scientific));
@@ -204,7 +208,7 @@ namespace FluentMath.Tests
             viewModel.Paste("1/4", PadKind.Standard);
             viewModel.Press(KeyMap.Calculate);
 
-            // a fraction on screen goes out as its decimal
+            // the display shows the fraction 1/4, the copy is its decimal
             Assert.Equal("0,25", viewModel.CopyText());
         }
 
@@ -217,7 +221,7 @@ namespace FluentMath.Tests
 
             string? copied = viewModel.CopyText();
             Assert.Equal("3E20", copied);
-            Assert.NotNull(KeyMap.ForPaste(copied!, PadKind.Scientific)); // and it pastes back
+            Assert.NotNull(KeyMap.ForPaste(copied!, PadKind.Scientific)); // the copied text pastes back
         }
 
         [Theory]
@@ -248,6 +252,8 @@ namespace FluentMath.Tests
             Assert.Equal("27,5", target.CopyText());
         }
 
+        // the + after Right stands behind the fraction:
+        // 1/2, Right, +3 → (1/2)+3
         [Fact]
         public void TheSlashTypesAFractionOnTheScientificPad()
         {

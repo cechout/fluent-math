@@ -7,10 +7,15 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // turning a point in the display back into a place in the tree
-    // (every address is fed to MathInputManager.SetCursorPosition rather than compared to a literal)
+    // the hit test:
+    // turns a point in the display into the address of a place in the formula, e.g. "0.1@2"
+    // (each address goes through MathInputManager.SetCursorPosition, and the test looks at where the caret ends up)
     public class MathHitTestTests
     {
+        // a measurer without a font: every character as wide as the font size,
+        // three quarters of it above the baseline and one quarter below;
+        // every expected number is a short multiplication that way:
+        // "12" at 10 px → width 2 × 10 = 20, ascent 7.5, descent 2.5
         private sealed class FakeMeasurer : ITextMeasurer
         {
             public TextMetrics Measure(string text, double fontSizePx)
@@ -19,7 +24,8 @@ namespace FluentMath.Tests
             }
         }
 
-        // a one half the width of any other digit, the way a proportional face sets it
+        // a measurer whose 1 is half as wide as every other character, as in a proportional font:
+        // "119" at 10 px → width 5 + 5 + 10 = 20
         private sealed class ProportionalMeasurer : ITextMeasurer
         {
             public TextMetrics Measure(string text, double fontSizePx)
@@ -165,7 +171,7 @@ namespace FluentMath.Tests
             MathInputManager manager = Keys.Press("123");
             RowBox row = Laid(manager.RootTokens);
 
-            // just past the first digit of a run that is three digits wide
+            // 11 from the left, the places being 0, 10, 20 and 30
             string address = MathHitTest.NearestAddress(row, FontSize * 1.1, row.Baseline);
 
             Assert.True(manager.SetCursorPosition(address));
@@ -189,7 +195,7 @@ namespace FluentMath.Tests
         [Fact]
         public void AnEmptySlotCanBeClickedInto()
         {
-            // the numerator is still empty, and a slot that could not be aimed at would be unreachable
+            // an empty numerator, drawn as a small square
             MathInputManager manager = Keys.Press("frac");
             FractionToken fraction = (FractionToken)manager.RootTokens.Single();
 
@@ -212,8 +218,9 @@ namespace FluentMath.Tests
         [Fact]
         public void APointBetweenTwoDigitsTakesTheGapThatWasMeasuredRatherThanAnEqualShare()
         {
-            // 1, 1, 9 at half, half and one: the gaps are at 0, 5, 10 and 20, where cutting the run into
-            // three equal shares would put them at 0, 6.7, 13.3 and 20
+            // the places the caret can stand at:
+            // measured     → 0, 5, 10, 20     (8.5 is nearest to 10, behind the second 1)
+            // equal shares → 0, 6.7, 13.3, 20 (8.5 would be nearest to 6.7, in front of it)
             MathInputManager manager = Keys.Press("119");
             RowBox row = Laid(manager.RootTokens, new ProportionalMeasurer());
 
@@ -226,8 +233,9 @@ namespace FluentMath.Tests
 
         // === a click lands in the line it was aimed at ===
 
-        // a slot and the row around it cover the same screen, so the line is picked first; scored together,
-        // most of a base would go to the position in front of the whole token
+        // the base and the line around the power cover the same spot, so the hit test picks the innermost line first,
+        // then the place in it
+        // (by the distance alone, the place in front of the power and the start of its base would tie)
         [Fact]
         public void APointOnTheBaseOfAPowerLandsInTheBaseRatherThanInFrontOfTheWholePower()
         {
@@ -237,8 +245,8 @@ namespace FluentMath.Tests
             RowBox row = Laid(manager.RootTokens);
             MathBox baseBox = ((RowBox)row.Children.Single()).Children[0];
 
-            // the left half of the base, which is nearer to the position in front of the power than to
-            // either end of the base itself
+            // a point in the left half of the base, as far from the start of the base as from the place in front of the
+            // power
             string address = MathHitTest.NearestAddress(row, baseBox.X + baseBox.Width * 0.3, baseBox.Baseline);
 
             Assert.True(manager.SetCursorPosition(address));
@@ -263,8 +271,8 @@ namespace FluentMath.Tests
         [Fact]
         public void APointOnTheNameOfALogarithmLandsBesideItRatherThanInsideIt()
         {
-            // the name and the brackets are drawn by the token and belong to no slot, so a click on them
-            // is a click on the token as a whole
+            // "log" and the brackets belong to no slot, so a click on them puts the caret in front of the logarithm or
+            // behind it
             MathInputManager manager = Keys.Press("logb", "2", "right", "8");
 
             RowBox row = Laid(manager.RootTokens);
@@ -279,8 +287,7 @@ namespace FluentMath.Tests
         [Fact]
         public void APointInTheAirAboveTheFormulaAnswersAtTheEdgeItIsNearest()
         {
-            // the display is taller and wider than the formula in it, and clicking in that air is how a
-            // formula that is only a few characters long is aimed at at all
+            // the display is larger than a short formula, so many clicks land beside the formula
             MathInputManager manager = Keys.Press("12", "+", "34");
             RowBox row = Laid(manager.RootTokens);
 
@@ -294,8 +301,7 @@ namespace FluentMath.Tests
 
         // === the caret and a click agree ===
 
-        // the caret the layout reports for the cursor the manager is holding, and the row it was
-        // drawn in
+        // the caret of the manager as the layout places it, and the row of the formula
         private static (RowBox Row, CaretPlacement Caret) CaretOf(MathInputManager manager)
         {
             MathLayoutEngine engine = new MathLayoutEngine(new FakeMeasurer(),
@@ -308,7 +314,7 @@ namespace FluentMath.Tests
             return (row, engine.Caret.Value);
         }
 
-        // where the caret is drawn for the cursor the manager is holding, and the row it was drawn in
+        // where the caret of the manager is drawn, and the row of the formula
         private static (RowBox Row, double X, double Baseline) CaretPoint(MathInputManager manager)
         {
             (RowBox row, CaretPlacement caret) = CaretOf(manager);
@@ -316,8 +322,9 @@ namespace FluentMath.Tests
             return (row, caret.Box.X + caret.Offset, caret.Line.Baseline);
         }
 
-        // click the point the caret is drawn at and it has to stay on that point, for every position
-        // (the point, not the position: two positions can share a pixel, before a power and in its base)
+        // a click on the spot where the caret is drawn leaves it on that spot, for every place in the formula
+        // (compares the spot, not the place: in front of a power and at the start of its base are two places on one
+        // spot)
         [Theory]
         [InlineData("123", "+", "456")]
         [InlineData("1", "frac", "2", "down", "3")]
@@ -342,7 +349,8 @@ namespace FluentMath.Tests
         [InlineData("deriv", "x", "right", "2")]
         public void AClickOnTheCaretLeavesItExactlyWhereItStands(params string[] keys)
         {
-            // every position the cursor reaches walking left out of the formula it just typed
+            // every place the caret reaches with Left from where the typing ended
+            // (the start of the formula is at most 7 presses away)
             for (int steps = 0; steps < 12; steps++)
             {
                 List<string> run = new List<string>(keys);
@@ -364,8 +372,9 @@ namespace FluentMath.Tests
 
         // === a preview and the caret it previews ===
 
-        // the preview comes from NearestCaret, the real caret from the engine after the click; the two
-        // have to agree at every sample point over the formula, an exponent and an empty slot included
+        // the two ways to a caret agree at sample points all over the formula:
+        // - the caret preview: NearestCaret at the point
+        // - the caret: placed by the layout after a click on the point
         [Theory]
         [InlineData("1", "+", "2")]
         [InlineData("1", "frac", "2", "down", "3")]

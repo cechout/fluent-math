@@ -10,24 +10,24 @@ namespace FluentMath.Distribution
 {
     public enum StoreInstallPhase
     {
-        Waiting, // queued, nothing moving yet
+        Waiting, // queued, nothing moves yet
         Downloading,
-        Installing // replacing the package ends this process
+        Installing // the store swaps the package, which ends this process
     }
 
     public record StoreInstallProgress(StoreInstallPhase Phase, double Fraction);
 
     public enum StoreInstallResult
     {
-        Installed, // rare, the install usually ends the process first
+        Installed, // rare; the install usually ends the process first
         Canceled,
         Failed // store error, low battery, metered connection, background installs off
     }
 
 
     // the store update source:
-    // asks the Microsoft Store for a newer package and installs it; the store never names the version,
-    // UpdateService takes that from GitHub
+    // asks the Microsoft Store for a newer package and installs it
+    // (the store never names the version; UpdateService takes the name from GitHub)
     public static class StoreUpdateSource
     {
         // === win32 api imports ===
@@ -41,7 +41,8 @@ namespace FluentMath.Distribution
 
         // === fields ===
 
-        // a restart after an update only, not after a crash, a hang or a reboot
+        // flags of RegisterApplicationRestart:
+        // Windows starts the app again after an update only, not after a crash, a hang or a reboot
         private const uint RestartNoCrash = 0x1;
         private const uint RestartNoHang = 0x2;
         private const uint RestartNoReboot = 0x8;
@@ -52,7 +53,10 @@ namespace FluentMath.Distribution
 
         // === public api ===
 
-        // throws on an unreachable store (a failed check); ownerWindow carries the store context, see GetContext
+        // asks the store for updates and keeps them for InstallAsync;
+        // true when there is one;
+        // throws when the store is unreachable, which UpdateService shows as a failed check
+        // (ownerWindow is the window the store context belongs to, see GetContext)
         public static async Task<bool> HasUpdateAsync(nint ownerWindow)
         {
             var context = GetContext(ownerWindow);
@@ -61,9 +65,12 @@ namespace FluentMath.Distribution
             return _updates.Count > 0;
         }
 
-        // a silent install; our own update dialog is the consent, as in the GitHub builds
-        // the store ends the process to replace the package, so the app registers for a restart first; installs what
-        // the last HasUpdateAsync found, on its context
+        // downloads and installs the updates the last HasUpdateAsync found;
+        // Failed without such an update, or where the store allows no silent install
+        //
+        // - the install is silent: the update dialog is the consent, as in the GitHub builds
+        // - the store ends the process to swap the package, so the app registers for a restart first;
+        //   an install that does not complete takes the registration back
         public static async Task<StoreInstallResult> InstallAsync(IProgress<StoreInstallProgress> progress, CancellationToken ct)
         {
             var context = _context;
@@ -111,7 +118,8 @@ namespace FluentMath.Distribution
 
         // === private helpers ===
 
-        // without a CoreWindow the store context is tied to the main window
+        // creates the store context once and ties it to the main window
+        // (a desktop app has no CoreWindow the store could find on its own)
         private static StoreContext GetContext(nint ownerWindow)
         {
             if (_context != null) return _context;
@@ -123,7 +131,8 @@ namespace FluentMath.Distribution
             return context;
         }
 
-        // no error states, the install result reports those
+        // the phase the update dialog shows for a store state;
+        // null for the canceled and error states, which the result of InstallAsync reports
         private static StoreInstallPhase? ToPhase(StorePackageUpdateState state) => state switch
         {
             StorePackageUpdateState.Pending => StoreInstallPhase.Waiting,

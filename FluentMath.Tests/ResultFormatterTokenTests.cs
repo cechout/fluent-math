@@ -5,7 +5,7 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the result as tokens, the ones the display draws
+    // the result as the tokens the display draws
     // (ToTokens mirrors ToLatex arm for arm, so these check the decisions ResultFormatterTests checks)
     public class ResultFormatterTokenTests
     {
@@ -64,7 +64,8 @@ namespace FluentMath.Tests
             Assert.Equal("4", Digits(fraction.DenominatorTokens));
         }
 
-        // the structure the mixed fraction key types, so seeding it puts back exactly what is drawn
+        // the structure the mixed fraction key types, so seeding it puts back exactly what is drawn:
+        // 1.75 → 1 3/4
         [Fact]
         public void TheMixedFormIsAMixedFractionToken()
         {
@@ -95,7 +96,8 @@ namespace FluentMath.Tests
             Assert.Equal("Q=3, R=2", string.Concat(tokens.Select(token => token.Value)));
         }
 
-        // real powers and real times signs, so seeding them carries the product on
+        // real powers and real times signs, so seeding them carries the product on:
+        // 1440 → 2⁵×3²×5
         [Fact]
         public void ThePrimeFactorsArePowersJoinedByTimes()
         {
@@ -108,10 +110,11 @@ namespace FluentMath.Tests
             Assert.Equal("5", tokens.Last().Value);
         }
 
+        // the same fallback as in ToLatex: √2 as a plain double has no fraction
+        // √2 → 1.41421356237
         [Fact]
         public void AValueWithNoFractionFallsBackToTheDecimal()
         {
-            // the same fallback ToLatex makes: a value out of a root has no fraction to find
             List<MathToken> tokens = ResultFormatter.ToTokens(System.Math.Sqrt(2), AnswerForm.Improper, false);
 
             Assert.All(tokens, token => Assert.Equal(TokenType.Number, token.Type));
@@ -144,7 +147,8 @@ namespace FluentMath.Tests
             Assert.Equal("3", period.Value);
         }
 
-        // real roots over a real bar, so seeding them carries the exact value on
+        // real roots over a real bar, so seeding them carries the exact value on:
+        // sin(15) → (√6−√2)/4
         [Fact]
         public void ARootFormIsAFractionOverRealRoots()
         {
@@ -161,7 +165,8 @@ namespace FluentMath.Tests
             Assert.Equal("4", Digits(fraction.DenominatorTokens));
         }
 
-        // the minus in front of the whole value is drawn as part of it and seeded as a sign
+        // the minus in front of the whole value is drawn as part of it and seeded as a sign:
+        // √2−√3 → −√3+√2
         [Fact]
         public void ALeadingMinusIsDrawnWithTheNumberAndSeededAsASign()
         {
@@ -189,7 +194,8 @@ namespace FluentMath.Tests
 
         // === sexagesimal ===
 
-        // real markers between the digits, the minus drawn with the number and seeded as a sign
+        // real markers between the digits, the minus drawn with the number and seeded as a sign:
+        // −2.2583 → −2°15′29.88″
         [Fact]
         public void AnAngleIsItsDigitsWithTheRealMarkers()
         {
@@ -207,10 +213,11 @@ namespace FluentMath.Tests
 
         // === scientific ===
 
+        // the same shape the EXP key types:
+        // 1.5 EXP 20 → 1.5×10²⁰
         [Fact]
         public void AValueOutsideTheWindowIsSpelledOutAsAMultiplicationAndAPower()
         {
-            // the same shape the EXP key produces
             List<MathToken> tokens = ResultFormatter.ToTokens(1.5e20);
 
             Assert.Equal("1.5", Digits(tokens.Take(tokens.Count - 2)));

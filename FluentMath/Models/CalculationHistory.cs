@@ -6,8 +6,10 @@ using System.Text.Json;
 
 namespace FluentMath.Models
 {
-    // one calculation of the history: the formula as typed and the result in the form it was shown in at
-    // =, both to draw, and the result as input tokens, which a click types in at the caret
+    // one history entry:
+    // - Formula: the formula as typed
+    // - Result: the result in the result form it opened in
+    // - Value: the result as input tokens, which a click types in at the caret
     public class HistoryEntry
     {
         public IReadOnlyList<MathToken> Formula { get; }
@@ -22,19 +24,21 @@ namespace FluentMath.Models
             Value = value;
         }
 
-        // the formula as the calculation line reads it, with the brackets the evaluator implies
+        // the formula as the calculation line reads it, with the brackets the evaluator implies:
+        // 6÷2(1+2) → 6÷(2(1+2))
         public IReadOnlyList<MathToken> ShownFormula => MathEvaluator.CloneWithImpliedBrackets(Formula);
     }
 
-    // the history of one calculator, newest first and without a limit
+    // the history of a calculator page:
+    // its history entries, newest first and without a limit
     public class CalculationHistory
     {
         public ObservableCollection<HistoryEntry> Entries { get; } = new ObservableCollection<HistoryEntry>();
 
-        // after every add and clear, for whoever saves it
-        public event EventHandler? Changed;
+        public event EventHandler? Changed; // the entries changed by an add, a remove or a clear; HistoryService saves them on it
 
-        // the same calculation twice in a row, an = pressed again on its result, is kept once
+        // adds a history entry as the newest;
+        // the same calculation twice in a row is kept once (an = pressed again on its result)
         public void Add(HistoryEntry entry)
         {
             if (Entries.Count > 0 && SameAs(Entries[0], entry)) return;
@@ -58,7 +62,8 @@ namespace FluentMath.Models
             Changed?.Invoke(this, EventArgs.Empty);
         }
 
-        // the saved entries, oldest last as they are shown; nothing is raised, nothing has changed
+        // fills the history with the saved entries, newest first, in place of the ones it held;
+        // Changed is not raised, since there is nothing new to save
         public void Load(IEnumerable<HistoryEntry> entries)
         {
             Entries.Clear();

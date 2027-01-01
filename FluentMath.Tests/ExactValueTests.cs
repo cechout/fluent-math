@@ -5,8 +5,10 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the exact path on its own: which values it can hold, the one shape it keeps each of them in, and
-    // where it lets go and leaves the double alone
+    // the exact value on its own:
+    // - which values it can hold
+    // - the one shape it keeps each of them in
+    // - where it lets go and leaves the double alone
     public class ExactValueTests
     {
         // === helpers ===
@@ -37,14 +39,15 @@ namespace FluentMath.Tests
         {
             Assert.Equal(Fraction(1, 10), ExactValue.FromDecimal("0.1"));
             Assert.Equal(Fraction(-5, 4), ExactValue.FromDecimal("-1.25"));
-            Assert.Equal(Whole(1230), ExactValue.FromDecimal("1.23", 3));
-            Assert.Equal(Fraction(1, 1000), ExactValue.FromDecimal("1", -3));
+            Assert.Equal(Whole(1230), ExactValue.FromDecimal("1.23", 3)); // 1.23×10³
+            Assert.Equal(Fraction(1, 1000), ExactValue.FromDecimal("1", -3)); // 1×10⁻³
 
             Assert.Null(ExactValue.FromDecimal("."));
             Assert.Null(ExactValue.FromDecimal("1.2.3"));
         }
 
-        // 0.1 + 0.2 is 0.30000000000000004 as doubles and a plain 3/10 here
+        // a sum of fractions has no rounding noise:
+        // 0.1+0.2 = 3/10, not the 0.30000000000000004 of the doubles
         [Fact]
         public void AddsFractionsWithoutRoundingNoise()
         {
@@ -54,7 +57,8 @@ namespace FluentMath.Tests
             Assert.Equal(0.3, sum!.ToDouble());
         }
 
-        // each side is cut before it becomes a double, so a fraction of two huge numbers is still read
+        // each side is cut to its leading bits before it becomes a double:
+        // (3×10³⁰⁰+1)/10³⁰⁰ → 3
         [Fact]
         public void ReadsAFractionOfTwoHugeNumbersAsADouble()
         {
@@ -95,7 +99,8 @@ namespace FluentMath.Tests
             Assert.Equal(ExactValue.FromInteger(BigInteger.Pow(10, 20)), ExactValue.SquareRoot(square));
         }
 
-        // a large number that is no square would need a search too long to be worth it
+        // a large number that is no square would need a search too long to be worth it:
+        // √(10²⁰+1) → no exact value
         [Fact]
         public void GivesUpOnTheRootOfALargeNumberThatIsNoSquare()
         {
@@ -108,7 +113,7 @@ namespace FluentMath.Tests
             Assert.Equal(Root(6), ExactValue.Multiply(Root(2), Root(3)));
             Assert.Equal(Whole(2), ExactValue.Multiply(Root(2), Root(2)));
 
-            // √6×√10 is √60, which is 2√15
+            // √6×√10 = √60 = 2√15
             ExactValue product = ExactValue.Multiply(Root(6), Root(10))!;
             Assert.Equal(new Rational(2, 1), product.Terms[0].Coefficient);
             Assert.Equal(15, product.Terms[0].Radicand);
@@ -135,14 +140,17 @@ namespace FluentMath.Tests
 
         // === the shape of a value ===
 
-        // a Casio shows two terms at most, and √2+√3+√5 is a decimal there
+        // a Casio shows two terms at most, so a third one ends the exact value:
+        // √2+√3+√5 → no exact value
         [Fact]
         public void LetsGoOfAThirdTerm()
         {
             Assert.Null(ExactValue.Add(Root(2), ExactValue.Add(Root(3), Root(5))));
         }
 
-        // the rational term first, then the roots from the largest radicand down
+        // the rational term first, then the roots from the largest radicand down:
+        // √3+(−2) → −2+√3
+        // √2+√3   → √3+√2
         [Fact]
         public void PutsTheRationalTermInFront()
         {
@@ -197,7 +205,10 @@ namespace FluentMath.Tests
             Assert.Null(ExactValue.Power(Whole(2), ExactValue.Pi));
         }
 
-        // zero to a power that is not positive has no value, which the double path reports
+        // zero to a power that is not positive has no value, which the double path reports:
+        // 0⁰  → no exact value
+        // 0⁻¹ → no exact value
+        // 0³  = 0
         [Fact]
         public void LeavesZeroToNothingToTheDouble()
         {
@@ -206,7 +217,9 @@ namespace FluentMath.Tests
             Assert.Equal(ExactValue.Zero, ExactValue.Power(ExactValue.Zero, Whole(3)));
         }
 
-        // past the limits a value lets go of the exact path, and the double carries on alone
+        // past the limits a value lets go of the exact path, and the double carries on alone:
+        // 2¹⁰⁰⁰ → kept
+        // 2¹¹⁰⁰ → no exact value
         [Fact]
         public void LetsGoOfAValueTooLargeToKeep()
         {

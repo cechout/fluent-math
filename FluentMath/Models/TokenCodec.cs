@@ -3,8 +3,9 @@ using System.Collections.Generic;
 
 namespace FluentMath.Models
 {
-    // one token as plain data, the shape a token tree is saved in
-    // (the slots in the order TokenCodec writes them; a leaf has none)
+    // one token as plain data:
+    // the shape a token tree is saved in
+    // (Slots holds the child lists in the order of TokenCodec.SlotsOf; null for a leaf)
     public class TokenData
     {
         public TokenType Type { get; set; }
@@ -12,10 +13,15 @@ namespace FluentMath.Models
         public List<List<TokenData>>? Slots { get; set; }
     }
 
-    // a token tree to plain data and back, for what is saved to disk
+    // the token codec:
+    // turns a token tree into plain data and back, for what is saved to disk
     //
-    // the leaves rebuild from their name like MathTokenCloner does; the full value a seeded result carries
-    // is not kept, so a saved formula reads as the digits it shows
+    // a leaf is built again from its name, as MathTokenCloner does:
+    // 1/2 → Fraction with the slots (Number "1") and (Number "2")
+    //
+    // the full value behind a seeded result is not saved, so a saved formula reads as the digits it shows
+    // (see SeededValue):
+    // 0.333333333333 from 1÷3, then ×3 → 1, and 0.999999999999 once it was saved and loaded
     public static class TokenCodec
     {
         public static List<TokenData> ToData(IReadOnlyList<MathToken> tokens)
@@ -26,7 +32,9 @@ namespace FluentMath.Models
             return data;
         }
 
-        // null when the data names a token that does not exist, a file edited by hand or from a newer build
+        // null without data, or when one token cannot be built from it, in a file edited by hand or from a newer build:
+        // - an unknown token type or an unknown large operator
+        // - a number of slots the token does not have
         public static List<MathToken>? FromData(IReadOnlyList<TokenData>? data)
         {
             if (data == null) return null;
@@ -64,7 +72,7 @@ namespace FluentMath.Models
             }
             catch (Exception)
             {
-                // a name the token does not know
+                // data its token cannot be built from
                 return null;
             }
 

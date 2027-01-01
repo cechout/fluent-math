@@ -8,10 +8,15 @@ using System.Threading.Tasks;
 namespace FluentMath.Distribution
 {
     // the update installer:
-    // downloads the asset of this build and hands the replacement to a detached powershell, since a running
-    // process cannot replace itself
-    // the two GitHub channels differ: the portable zip over an installed build would leave a stale uninstall entry and
-    // move the settings into program files (portable.txt)
+    // downloads the asset of this build and hands the installation to a detached powershell script,
+    // since a running process cannot replace its own files
+    //
+    // each GitHub build takes its own asset:
+    // - installer build: FluentMath_Installer.exe
+    // - portable build: the portable zip
+    //
+    // the portable zip over an installed build would leave a stale uninstall entry, and its portable.txt would move the
+    // state into Program Files
     public static class UpdateInstaller
     {
         // === fields ===
@@ -20,20 +25,25 @@ namespace FluentMath.Distribution
         private const string PortableAssetPrefix = "FluentMath_Portable_";
         private const string DownloadFolderName = "FluentMath_Update";
 
-        // apart from the check client; a portable zip of about 90 MB outlasts the ten second api timeout
+        // a client of its own for the download, apart from the one in UpdateService:
+        // its timeout is 30 minutes instead of ten seconds, and it sends no api header
         private static readonly HttpClient _http = CreateClient();
 
 
         // === public api ===
 
+        // the asset of this build in a release, by its version:
+        // installer build: "2.5.0" → "FluentMath_Installer.exe"
+        // portable build:  "2.5.0" → "FluentMath_Portable_2.5.0.zip"
         public static string PickAssetName(string version) =>
             AppDistribution.IsPortableBuild ? $"{PortableAssetPrefix}{version}.zip" : InstallerAssetName;
 
         public static string DownloadFolder =>
             Path.Combine(Path.GetTempPath(), DownloadFolderName);
 
-        // streams the asset to disk with progress 0 to 1; null without a matching asset (the
-        // caller opens the release page)
+        // downloads the asset into DownloadFolder and returns its path;
+        // progress runs from 0 to 1;
+        // null for a release without a matching asset, where the caller opens the release page
         public static async Task<string?> DownloadAsync(UpdateInfo? info, IProgress<double>? progress, CancellationToken ct)
         {
             if (info == null || string.IsNullOrEmpty(info.AssetUrl)) return null;
@@ -66,7 +76,7 @@ namespace FluentMath.Distribution
             }
             catch
             {
-                // or a partial file of up to 90 MB sits in %TEMP%
+                // deletes the partial file, which could leave up to 90 MB in %TEMP% otherwise
                 TryDeletePartial(targetPath);
                 throw;
             }
@@ -74,7 +84,8 @@ namespace FluentMath.Distribution
             return targetPath;
         }
 
-        // starts the handoff script; the caller exits right after, which the script waits for
+        // starts the script that installs the downloaded file and starts the app again;
+        // the caller exits the app right after, since the script waits for that
         public static void ApplyAndRestart(string downloadedPath)
         {
             string? exePath = Environment.ProcessPath;
@@ -91,8 +102,9 @@ namespace FluentMath.Distribution
                 FileName = "powershell",
                 UseShellExecute = false,
 
-                // no console; the installer shows the inno progress, the portable path is silent (why its
-                // extraction avoids the slow cmdlet)
+                // without a console window:
+                // - installer build: the setup shows its own progress
+                // - portable build: nothing shows, so BuildPortableScript unpacks the zip the fast way
                 CreateNoWindow = true,
                 WorkingDirectory = DownloadFolder
             };
@@ -117,10 +129,17 @@ namespace FluentMath.Distribution
             return client;
         }
 
-        // the zip has one top level folder (the workflow compresses the staging folder), so the copy comes out of it
-        // ExtractToDirectory, not Expand-Archive, which is slow over five hundred files with nothing on screen
-        // paths single quoted with quotes doubled; the relaunch sits in finally, so a half-failed
-        // copy still leaves a running app
+        // the script of the portable build:
+        // 1. waits until the app has exited
+        // 2. unpacks the zip into an extract folder
+        // 3. copies the files over the app folder
+        // 4. deletes the extract folder and the zip
+        // 5. starts the app again
+        //
+        // - a failure opens the download folder in Explorer; the app starts either way, since the start sits in finally
+        // - the zip holds one top level folder, so the files are copied out of that folder
+        // - ExtractToDirectory unpacks the more than five hundred files much faster than Expand-Archive
+        // - every path stands in single quotes (see Quote)
         private static string BuildPortableScript(string zipPath, string appFolder, string exePath)
         {
             string extractPath = Path.Combine(DownloadFolder, "extract");
@@ -141,10 +160,16 @@ namespace FluentMath.Distribution
                    $"finally {{ Start-Process -FilePath {Quote(exePath)} }}";
         }
 
-        // /SILENT, not /VERYSILENT, so the inno progress shows (an invisible minute looks like a crash); the .iss
-        // launch is skipifsilent, so the relaunch happens here
-        // the app runs unelevated, so setup asks for elevation itself (Program Files); a declined prompt still
-        // relaunches the old build
+        // the script of the installer build:
+        // 1. waits until the app has exited
+        // 2. runs the setup and waits for it
+        // 3. deletes the setup
+        // 4. starts the app again
+        //
+        // - /SILENT shows the progress of the setup; with /VERYSILENT a minute without a window would look like a crash
+        // - the script starts the app, since a silent setup skips its own launch entry (skipifsilent)
+        // - the app runs unelevated, so the setup asks for elevation itself (it writes into Program Files);
+        //   a declined prompt opens the download folder and starts the installed build again
         private static string BuildInstallerScript(string installerPath, string exePath)
         {
             return "$ErrorActionPreference='Stop'; " +

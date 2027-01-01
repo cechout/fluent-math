@@ -3,10 +3,14 @@ using System.Numerics;
 
 namespace FluentMath.Models
 {
-    // what went wrong, in the categories a calculator display names
-    // Syntax does not parse; the rest parse but have no real result
-    // Argument: bounds the wrong way round or not whole, as in RanInt#(6,1)
-    // TimeOut: a calculus structure that ran out of work before its answer was good enough
+    // what went wrong:
+    // - Syntax: the formula does not parse (2+×3)
+    // - DivideByZero: 1÷0
+    // - Domain: the formula has no real result (√−1, ln(0))
+    // - Overflow: the result is too large for a double (200!)
+    // - Argument: bounds the wrong way round or not whole (RanInt#(6,1))
+    // - TimeOut: a Σ, a Π, an integral or a derivative that ran out of work before its result was good enough
+    // (DivideByZero, Domain and Overflow all show as "Math ERROR", see ResultFormatter.ErrorToText)
     public enum EvaluationError
     {
         None,
@@ -19,7 +23,10 @@ namespace FluentMath.Models
     }
 
 
-    // the unit the trigonometric functions read; degrees by default, as on a Casio
+    // the unit the trigonometric functions read; degrees by default, as on a Casio:
+    // sin(90)  = 1 in degrees
+    // sin(π÷2) = 1 in radians
+    // sin(100) = 1 in gradians
     public enum AngleMode
     {
         Degrees,
@@ -28,10 +35,18 @@ namespace FluentMath.Models
     }
 
 
-    // the shape a finished result is shown in; S⇔D cycles exact, recurring and decimal, its shift swaps
-    // improper and mixed
-    // (the exact form is a fraction, or roots and π, drawn alike under both names; PrimeFactors is FACT,
-    // Engineering the ENG keys, Sexagesimal the °′″ key)
+    // the result form, the shape a result is shown in:
+    // - Decimal: 2.33333333333
+    // - Improper: 7/3
+    // - Mixed: 2 1/3
+    // - Recurring: 2.3 with the bar over the 3
+    // - PrimeFactors: 2³×3²×5 for 360 (FACT key)
+    // - Engineering: 12.345×10³ for 12345 (ENG key)
+    // - Sexagesimal: 2°30′0″ for 2.5 (°′″ key)
+    //
+    // the S⇔D key cycles the exact form (Improper or Mixed), Recurring and Decimal;
+    // SHIFT S⇔D swaps Improper and Mixed
+    // (a form with roots or π is drawn alike as Improper and as Mixed)
     public enum AnswerForm
     {
         Decimal,
@@ -44,8 +59,13 @@ namespace FluentMath.Models
     }
 
 
-    // one value, or the pair a Casio shows for a division with remainder and for Pol and Rec
-    // (only as the whole calculation; inside one, and in Ans, the pair hands on its first value)
+    // one value, or the pair a Casio shows for a division with remainder and for Pol and Rec:
+    // 17÷R5    → Q=3, R=2
+    // Pol(3,4) → r=5, θ=53.1301023542
+    //
+    // a pair needs ÷R as the last operation of the formula, or Pol or Rec as the whole formula;
+    // anywhere else, and in Ans, only its first value counts:
+    // 1+Pol(3,4) → 6
     public enum ResultKind
     {
         Single,
@@ -57,15 +77,15 @@ namespace FluentMath.Models
 
     // a number as the evaluator carries it: the double, and the exact value while every step was exact
     //
-    // with an exact value the double is read off it, so √2×√2 is 2 in both and 1÷(√2×√2−2) a Math ERROR
+    // with an exact value the double is read off it, so both say the same:
+    // √2×√2       = 2, not 2.0000000000000004
+    // 1÷(√2×√2−2) → Math ERROR
     // (a plain double converts without an exact value; a constant is made exact on purpose, see Whole)
     public readonly struct MathValue
     {
         public double Value { get; }
         public ExactValue? Exact { get; }
-
-        // an angle in degrees, minutes and seconds; every operation below drops it but the sign (−2°30′)
-        public bool IsSexagesimal { get; }
+        public bool IsSexagesimal { get; } // an angle in °′″; every operator below drops it but the sign (−2°30′)
 
         public MathValue(double value, ExactValue? exact = null) : this(value, exact, false) { }
 
@@ -78,7 +98,10 @@ namespace FluentMath.Models
 
         public MathValue AsSexagesimal(bool sexagesimal) => new MathValue(Value, Exact, sexagesimal);
 
-        // a whole number with its exact value; past 2^53 the digits are no longer the value
+        // a whole number with its exact value;
+        // from 2⁵³ up it gets none, since a double skips whole numbers there:
+        // 3   → 3, exact
+        // 2⁵³ → 2⁵³, only a double
         public static MathValue Whole(double value)
         {
             if (Math.Abs(value) >= 9007199254740992) return new MathValue(value);
@@ -124,7 +147,7 @@ namespace FluentMath.Models
         public EvaluationError Error { get; }
         public ResultKind Kind { get; }
 
-        public MathValue FirstValue { get; } // the first value of a pair, which is also what Ans takes
+        public MathValue FirstValue { get; } // the single value or the first of a pair, which is also what Ans takes
         public MathValue SecondValue { get; } // the remainder, the angle or y; 0 for a single value
 
         public double Value => FirstValue.Value;

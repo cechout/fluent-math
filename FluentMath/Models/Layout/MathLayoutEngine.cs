@@ -5,8 +5,12 @@ using System.Text;
 
 namespace FluentMath.Models.Layout
 {
-    // turns a token list into a box tree, in the slot order of MathInputManager.GetSlots, so a place in
-    // the tree maps straight back onto a cursor position
+    // the layout engine:
+    // turns a token list into a tree of boxes, which MathPanel draws and MathHitTest reads
+    //
+    // every box of a token carries the address of the place in front of it, as LatexRenderContext writes it:
+    // 1+2/3, the 3 → 2.1@0
+    // (the slots count in the order of MathInputManager.GetSlots, so an address leads straight back to the caret)
     public sealed class MathLayoutEngine
     {
         // === fields ===
@@ -15,21 +19,21 @@ namespace FluentMath.Models.Layout
         private readonly MathLayoutStyle _style;
         private readonly CaretTarget _caret;
 
-        // where the caret ended up, read once the boxes are placed; (no box, or it would move its neighbours)
+        // where the caret ended up, read once the boxes are placed
+        // (not a box of its own, since a box would move its neighbours)
         public CaretPlacement? Caret { get; private set; }
 
-        // the glyph an empty row takes its height from
-        private const string StrutText = "0";
+        private const string StrutText = "0"; // the glyph whose height counts where there is no text, as in an empty slot
 
         // signs the display draws that no token carries as its value
-        private const string MinusOne = "−1"; // the reciprocal and the inverse hyperbolics
+        private const string MinusOne = "−1"; // raised, behind the operand of the reciprocal and in every inverse function
         private const string VariableEquals = "x="; // in front of the lower bound of Σ and Π and the point of a derivative
         private const string Differential = "dx"; // behind an integrand, and under the d of a derivative
 
 
         // === construction ===
 
-        // the caret is left out for the history line, which has none
+        // the caret is left out for the calculation line, which has none
         public MathLayoutEngine(ITextMeasurer measurer, MathLayoutStyle style, CaretTarget caret = default)
         {
             _measurer = measurer;
@@ -45,8 +49,8 @@ namespace FluentMath.Models.Layout
             return BuildRow(tokens, _style.FontSizePx, 0, "");
         }
 
-        // the size and script level come in, since a slot further in is set smaller
-        // (path is the address of this list, empty at the root, built the way LatexRenderContext builds it)
+        // lays out one token list as a row, at the font size and the script level of its slot
+        // (path is the address of the list, empty at the root)
         public RowBox BuildRow(IReadOnlyList<MathToken> tokens, double fontSize, int scriptLevel,
             string path = "")
         {
@@ -107,14 +111,14 @@ namespace FluentMath.Models.Layout
 
             row.FontSize = fontSize;
 
-            // past the last token there is no box to hang off, so it hangs off the row itself
+            // a caret past the last token has no box to hang off, so it hangs off the row itself
             if (carriesCaret && _caret.Index >= tokens.Count)
             {
                 caretBox = row;
                 caretOffset = row.Width;
             }
 
-            // reported once the row exists, because the row is what the caret takes its height from
+            // reported once the row exists, since the caret stands on the baseline of the row
             if (carriesCaret && caretBox != null)
             {
                 Caret = new CaretPlacement(caretBox, caretOffset, row, fontSize);
@@ -156,8 +160,10 @@ namespace FluentMath.Models.Layout
 
         // === leaves ===
 
-        // consecutive digits and the decimal point become one run
-        // (with digit grouping, cut where a group of three begins; the cuts never depend on the caret)
+        // consecutive digits and the decimal point become one run, or one run per group with digit grouping:
+        // 1234.5 → "1234.5"
+        // 1234.5 → "1" and "234.5" with digit grouping
+        // (the cuts never depend on the caret)
         private List<TextRunBox> BuildNumberRun(IReadOnlyList<MathToken> tokens, int start, int end,
             double fontSize, string path)
         {
@@ -194,7 +200,9 @@ namespace FluentMath.Models.Layout
             return groups;
         }
 
-        // where a group of three begins in each whole part of the run, counted from its last digit
+        // where a group of three begins in each whole part of the run, counted from its last digit:
+        // 1234567   → 1 and 4, drawn as 1 234 567
+        // 1234.5678 → 1, drawn as 1 234.5678
         // (every stretch of digits on its own, since a pair writes two numbers into one run)
         private static List<int> GroupCuts(IReadOnlyList<MathToken> tokens, int start, int end)
         {
@@ -214,8 +222,10 @@ namespace FluentMath.Models.Layout
 
                 if (first > start && tokens[first - 1].Value == ".") continue;
 
-                // the first group takes what is left over, one to three digits, and every cut after it
-                // is three further on
+                // the first group takes what is left over, one to three digits;
+                // every cut after it is three further on:
+                // 12345  → first group 12
+                // 123456 → first group 123
                 int length = index - first;
                 for (int cut = first + (length - 1) % 3 + 1; cut < index; cut += 3) cuts.Add(cut);
             }
@@ -228,8 +238,13 @@ namespace FluentMath.Models.Layout
             return token.Value.Length == 1 && char.IsAsciiDigit(token.Value[0]);
         }
 
-        // what a character of a number run is drawn as: the decimal point as the mark the settings ask
-        // for, and the comma between the two values of a pair as the separator that goes with it
+        // what a character of a number run is drawn as:
+        // - the decimal point: the decimal mark of the settings
+        // - the comma between the two values of a pair: the separator that goes with that mark
+        //
+        // with a decimal comma:
+        // 1.5      → 1,5
+        // Q=3, R=2 → Q=3; R=2
         private string Drawn(MathToken token)
         {
             if (token.Value == ".") return _style.DecimalMark;
@@ -238,7 +253,9 @@ namespace FluentMath.Models.Layout
             return token.Value;
         }
 
-        // how far into a run the caret stands between two digits; the run stays whole, so no digit shifts
+        // how far into a run the caret stands between two digits;
+        // the run stays whole, so no digit shifts:
+        // 12, caret behind the 1 → the width of the 1
         private static double OffsetInRun(TextRunBox run, int tokenOffset)
         {
             if (tokenOffset <= 0) return run.TokenOffsets is { Count: > 0 } offsets ? offsets[0] : 0;
@@ -247,7 +264,8 @@ namespace FluentMath.Models.Layout
             return run.TokenOffsets[tokenOffset];
         }
 
-        // one cursor position per digit of the run, each measured, since a point is narrower than a digit
+        // gives the run one place of the caret per digit, each measured, since a point is narrower than a digit:
+        // 1.5 → @0 at 0, @1 behind "1", @2 behind "1."
         // (the first at the left edge, or back in the gap before a digit group)
         private TextRunBox Addressed(TextRunBox run, string path, int firstTokenIndex, double fontSize,
             double firstOffset = 0)
@@ -271,7 +289,8 @@ namespace FluentMath.Models.Layout
             return run;
         }
 
-        // the caret list by identity; two empty slots differ only by reference
+        // whether the caret stands in this list
+        // (compared by identity, since two empty slots differ only by reference)
         private bool CaretIsIn(IReadOnlyList<MathToken> tokens)
         {
             return _caret.Tokens != null && ReferenceEquals(tokens, _caret.Tokens);
@@ -293,7 +312,8 @@ namespace FluentMath.Models.Layout
             double operatorSize = fontSize * _style.OperatorScale;
             TextRunBox box = TextRun(OperatorSymbol(token.Value), operatorSize, token);
 
-            // the raise in em of the operator, the axis in em of the text, the lift of the fraction bar
+            // raises the sign by OperatorRaise and by the lift of the fraction bar, so both stay level
+            // (OperatorRaise is in em of the sign, MathAxisRaise in em of the text)
             box.Raise = operatorSize * _style.OperatorRaise + fontSize * _style.MathAxisRaise;
 
             // the gap follows the size only as far as OperatorGapScaling says
@@ -341,8 +361,9 @@ namespace FluentMath.Models.Layout
                 fontSize, scriptLevel, path, tokenIndex);
         }
 
-        // the whole part in front of an ordinary fraction, nothing drawn ahead of it (see
-        // MathInputManager.BeginsWithItsFirstSlot); the gap keeps the two caret places apart
+        // a mixed fraction: the whole part in front of an ordinary fraction
+        // (nothing is drawn ahead of the whole part, see MathInputManager.BeginsWithItsFirstSlot)
+        // (the gap keeps the caret behind the whole part and the caret in the fraction apart)
         private RowBox BuildMixedFraction(MixedFractionToken token, double fontSize, int scriptLevel, string path, int tokenIndex)
         {
             double size = fontSize * _style.FractionScale;
@@ -356,7 +377,9 @@ namespace FluentMath.Models.Layout
             return new RowBox(new List<MathBox> { whole, fraction });
         }
 
-        // firstSlot is the slot index of the numerator, which the whole part of a mixed fraction moves on
+        // firstSlot is the slot index of the numerator, which the whole part of a mixed fraction moves on:
+        // 1/2   → 0
+        // 2 1/3 → 1
         private FractionBox BuildFractionBox(IReadOnlyList<MathToken> numerator, IReadOnlyList<MathToken> denominator,
             int firstSlot, double fontSize, int scriptLevel, string path, int tokenIndex)
         {
@@ -377,7 +400,8 @@ namespace FluentMath.Models.Layout
                 size * _style.FractionSidePadding);
         }
 
-        // the base is a slot of its own, so nothing can bind to the wrong thing
+        // a power: the base, and the exponent a script level smaller and raised
+        // (the base is a slot of its own, so the exponent belongs to exactly what stands in it)
         private RowBox BuildPower(PowerToken token, double fontSize, int scriptLevel, string path, int tokenIndex)
         {
             double size = fontSize * _style.PowerScale;
@@ -403,7 +427,8 @@ namespace FluentMath.Models.Layout
 
             MathBox radicand = BuildSlot(token.RadicandTokens, size, scriptLevel, SlotPath(path, tokenIndex, 1));
 
-            // the tip is measured from the baseline; only a radicand deeper than a digit takes it lower
+            // how far the tip of the sign reaches below the baseline;
+            // only a radicand deeper than a digit takes it lower, by its extra depth
             double signDescent = size * _style.RadicalBottomDrop
                 + Math.Max(0, radicand.Descent - _measurer.Measure(StrutText, size).Descent);
 
@@ -476,8 +501,10 @@ namespace FluentMath.Models.Layout
             return new RowBox(parts);
         }
 
-        // what stands between the brackets: the one slot, or the slots with the drawn separator between them
-        // (which also keeps the end of one argument and the start of the next apart)
+        // what stands between the brackets:
+        // sin(x)    → the one slot
+        // GCD(4, 6) → slot, separator, slot
+        // (the separator also keeps the end of one argument and the start of the next apart)
         private MathBox BuildArguments(FunctionToken token, double size, int scriptLevel, string path, int tokenIndex)
         {
             if (token.Arguments.Count == 1)
@@ -501,8 +528,10 @@ namespace FluentMath.Models.Layout
             return new RowBox(arguments);
         }
 
-        // Σ and Π: bounds a level smaller above and below the sign, x= in front of the lower as on a Casio,
-        // the body in brackets on the right; (the Σ and Π section of MathLayoutStyle)
+        // Σ and Π:
+        // - bounds: a script level smaller, above and below the sign, x= in front of the lower one as on a Casio
+        // - body: in brackets on the right
+        // (sizes in the Σ and Π section of MathLayoutStyle)
         private RowBox BuildSeries(LargeOperatorToken token, double fontSize, int scriptLevel, string path, int tokenIndex)
         {
             double boundSize = ScriptSize(fontSize, scriptLevel);
@@ -534,8 +563,10 @@ namespace FluentMath.Models.Layout
             return new RowBox(parts);
         }
 
-        // the integral: the sign with its bounds at the top and bottom right, the integrand, and dx, which
-        // ends it without brackets; (the integral section of MathLayoutStyle)
+        // the integral:
+        // - bounds: a script level smaller, at the top and bottom right of the sign
+        // - integrand: without brackets, since dx ends it
+        // (sizes in the integral section of MathLayoutStyle)
         private RowBox BuildIntegral(LargeOperatorToken token, double fontSize, int scriptLevel, string path, int tokenIndex)
         {
             double boundSize = ScriptSize(fontSize, scriptLevel);
@@ -559,8 +590,8 @@ namespace FluentMath.Models.Layout
             });
         }
 
-        // Σ, Π or ∫ as a letter of the font, scale times the size of the text and moved up by raise em of
-        // the text
+        // Σ, Π or ∫ as a letter of the font, scale times the size of the text
+        // (raise moves it up, in em of the text)
         private TextRunBox BuildLargeSign(LargeOperatorToken token, double fontSize, double scale, double raise)
         {
             TextRunBox sign = TextRun(LargeSign(token.Kind), fontSize * scale, token);
@@ -580,8 +611,9 @@ namespace FluentMath.Models.Layout
             lower.Raise = sign.Raise - lowerDrop - Math.Max(0, lower.Ascent - digits.Ascent);
         }
 
-        // d/dx as a fraction, the function in brackets, a bar, and the point at its bottom right, as a
-        // Casio writes it; (the derivative section of MathLayoutStyle)
+        // the derivative, as a Casio writes it:
+        // d/dx as a fraction, the function in brackets, a bar, and the point at the bottom right of the bar
+        // (sizes in the derivative section of MathLayoutStyle)
         private RowBox BuildDerivative(DerivativeToken token, double fontSize, int scriptLevel, string path, int tokenIndex)
         {
             double size = fontSize * _style.FractionScale;
@@ -621,15 +653,17 @@ namespace FluentMath.Models.Layout
             return new RowBox(parts);
         }
 
-        // the factorial and the percent stand behind their operand as plain signs; the reciprocal is a
-        // raised minus one, the way a Casio prints it
+        // the sign of a postfix key behind its operand, a plain sign except for the reciprocal:
+        // 5!  → "!" on the baseline
+        // 5k  → "k" on the baseline
+        // 5⁻¹ → "−1" raised and a script level smaller, as a Casio prints it
         private MathBox BuildPostfix(PostfixToken token, double fontSize, int scriptLevel)
         {
             if (token.Value != "inv") return BuildAtom(token, fontSize);
 
             TextRunBox raised = TextRun(MinusOne, ScriptSize(fontSize, scriptLevel), token);
 
-            // no base box to measure, so the lift comes off a digit
+            // the operand is not at hand to measure, so the lift comes off a digit
             raised.Raise = _measurer.Measure(StrutText, fontSize).Ascent * _style.SuperscriptShift;
 
             return raised;
@@ -638,7 +672,7 @@ namespace FluentMath.Models.Layout
 
         // === helpers ===
 
-        // an empty slot still occupies space, as a placeholder
+        // the row of a slot, or the small square of an empty one
         private MathBox BuildSlot(IReadOnlyList<MathToken> tokens, double fontSize, int scriptLevel,
             string path)
         {
@@ -659,7 +693,7 @@ namespace FluentMath.Models.Layout
             return placeholder;
         }
 
-        // a delimiter takes its height from what it encloses, so it is a box of its own
+        // puts content between two delimiters, each a box of its own that takes its height from the content
         private void AddDelimited(List<MathBox> parts, MathBox content,
             DelimiterKind open, DelimiterKind close, double fontSize)
         {
@@ -681,7 +715,7 @@ namespace FluentMath.Models.Layout
         }
 
         // how far a delimiter reaches around content of this size, for a function and a typed bracket alike
-        // (at least the strut, so an empty pair is as tall as one around a digit)
+        // (at least as far as around a digit, so an empty pair is as tall as one around a digit)
         private (double Ascent, double Descent) DelimiterReach(double ascent, double descent, double fontSize)
         {
             TextMetrics strut = _measurer.Measure(StrutText, fontSize);
@@ -691,7 +725,8 @@ namespace FluentMath.Models.Layout
                 Math.Max(descent, strut.Descent) * _style.DelimiterHeightScale + padding);
         }
 
-        // a typed bracket is a delimiter, so it grows with its content; built at the floor, stretched later
+        // a typed bracket is a delimiter, so it grows with its content
+        // (built as tall as around a digit, then stretched by StretchTypedBrackets)
         private DelimiterBox BuildTypedBracket(MathToken token, double fontSize)
         {
             DelimiterKind kind = token.Type == TokenType.BracketOpen
@@ -711,9 +746,13 @@ namespace FluentMath.Models.Layout
             return bracket;
         }
 
-        // every typed bracket takes its height from what stands between it and its partner, before the
-        // RowBox is built; the row stays flat, so every cursor position inside stays on its line
-        // (a lone bracket reaches to the end of the row, or back to its start)
+        // stretches every typed bracket to what stands between it and its partner:
+        // (1/2)+3 → both as tall as the fraction needs
+        // 3+(1/2  → a lone bracket counts everything to the end of the row
+        // 1/2)+3  → or back to its start
+        //
+        // runs before the RowBox is built, which takes its height from its children;
+        // the row stays flat, so every place of the caret inside stays on its line
         private void StretchTypedBrackets(List<MathBox> children, double fontSize)
         {
             List<int> open = new List<int>();
@@ -758,7 +797,7 @@ namespace FluentMath.Models.Layout
             {
                 MathBox child = children[index];
 
-                // the reach a row works out of its children, raise and all
+                // the reach of a child with its raise, as RowBox counts it
                 ascent = Math.Max(ascent, child.Ascent + child.Raise);
                 descent = Math.Max(descent, child.Descent - child.Raise);
             }
@@ -774,13 +813,16 @@ namespace FluentMath.Models.Layout
             return new TextRunBox(text, fontSize, _measurer.Measure(text, fontSize), new[] { token });
         }
 
-        // one cursor position, and the address of one slot of one token, built the way LatexRenderContext
-        // builds them
+        // the address of one place of the caret, as LatexRenderContext.Address writes it:
+        // list 2.1, place 0 → 2.1@0
         private static string Address(string path, int cursorIndex)
         {
             return path + "@" + cursorIndex.ToString(CultureInfo.InvariantCulture);
         }
 
+        // the address of one slot of one token, as LatexRenderContext.Slot writes it:
+        // the formula, token 2, slot 1 → 2.1
+        // list 2.1, token 0, slot 1    → 2.1/0.1
         private static string SlotPath(string path, int tokenIndex, int slotIndex)
         {
             string step = tokenIndex.ToString(CultureInfo.InvariantCulture)
@@ -789,13 +831,20 @@ namespace FluentMath.Models.Layout
             return path.Length == 0 ? step : path + "/" + step;
         }
 
-        // how wide a gap is once its piece is set smaller: scaling 1 fully proportional, 0 the full size gap
+        // the font size a gap is worked out from once its piece is set smaller:
+        // size 10 of 20, scaling 1   → 10, the gap shrinks as much as the piece
+        // size 10 of 20, scaling 0.5 → 15
+        // size 10 of 20, scaling 0   → 20, the gap stays as it is
         private static double GapAt(double size, double fullSize, double scaling)
         {
             return fullSize + (size - fullSize) * scaling;
         }
 
-        // the size one step further in; (both ratios are of the base size, so deep nesting stops shrinking)
+        // the font size one script level further in:
+        // level 0 → 1: ScriptScale of the text
+        // level 1 → 2: ScriptScriptScale of the text
+        // level 2 → 3: the same size
+        // (both scales are of the full text size, so deep nesting stops shrinking)
         private double ScriptSize(double fontSize, int fromLevel)
         {
             return fontSize * (LevelScale(fromLevel + 1) / LevelScale(fromLevel));
@@ -823,7 +872,7 @@ namespace FluentMath.Models.Layout
             };
         }
 
-        // the three operators that are typed as one character and drawn as another
+        // the operators that are drawn as another character than the one they are typed as
         private static string OperatorSymbol(string value)
         {
             return value switch

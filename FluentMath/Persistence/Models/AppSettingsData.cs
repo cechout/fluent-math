@@ -3,7 +3,9 @@ using FluentMath.Models.Converters;
 
 namespace FluentMath.Persistence.Models
 {
-    // the page the app opens on; the names are the navigation tags
+    // the page the app opens on:
+    // - names: the tags of the navigation entries
+    // - order: the order of the "Start Page" card, which selects by index
     public enum StartupPage
     {
         Standard,
@@ -15,25 +17,31 @@ namespace FluentMath.Persistence.Models
 
 
     // the settings as saved to settings.json:
-    // the initial values are the defaults, for a fresh install, a key an older file lacks and every reset
+    // a data holder; its initial values are the defaults
     //
-    // the calculator defaults are read off a fresh CalculatorSettings, which the tests construct directly,
-    // so each default is still written in one place; the converter defaults off a fresh ConverterSettings
+    // the defaults count for:
+    // - a fresh install or a broken file
+    // - a key an older file lacks
+    // - a reset
+    //
+    // the calculator and converter defaults are read off a fresh CalculatorSettings and a fresh ConverterSettings,
+    // so each default is written in one place
     public class AppSettingsData
     {
         private static readonly CalculatorSettings CalculatorDefaults = new CalculatorSettings();
         private static readonly ConverterSettings ConverterDefaults = new ConverterSettings();
 
         // --- general ---
-        public string AppTheme { get; set; } = "Default"; // Default, Light or Dark
+        public string AppTheme { get; set; } = "Default"; // "Default", "Light" or "Dark"
         public StartupPage StartupPage { get; set; } = StartupPage.Standard;
 
         // --- updates ---
         public bool CheckUpdatesOnStartup { get; set; } = true;
-        public string SkippedUpdateVersion { get; set; } = ""; // e.g. "2.5.0", empty = none
+        public string SkippedUpdateVersion { get; set; } = ""; // e.g. "2.5.0"; empty = none
 
         // --- calculator ---
-        // see CalculatorSettings; (the number format is kept flat)
+        // (see CalculatorSettings)
+        // (its NumberFormat is saved flat, as NumberNotation and NumberDigits)
         public AngleMode AngleMode { get; set; } = CalculatorDefaults.AngleMode;
         public bool ExactFirst { get; set; } = CalculatorDefaults.ExactFirst;
         public bool MixedFirst { get; set; } = CalculatorDefaults.MixedFirst;
@@ -45,7 +53,7 @@ namespace FluentMath.Persistence.Models
         public DecimalMark DecimalMark { get; set; } = CalculatorDefaults.DecimalMark;
 
         // --- converter ---
-        // see ConverterSettings
+        // (see ConverterSettings)
         public int CurrencyDecimals { get; set; } = ConverterDefaults.CurrencyDecimals;
         public int UnitDecimals { get; set; } = ConverterDefaults.UnitDecimals;
     }

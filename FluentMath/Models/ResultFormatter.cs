@@ -7,55 +7,55 @@ using System.Text;
 namespace FluentMath.Models
 {
     // the result formatter:
-    // turns an evaluated value into what the display shows, rounded to the twelve digits of a Casio, so
-    // 0.1 + 0.2 has no tail of noise
-    // (InvariantCulture throughout, so a number parses back; a decimal comma is only drawn by the layout)
+    // turns a result into what the display shows, in the result form and the number format picked
+    //
+    // - ToLatex: as LaTeX, which the tests read
+    // - ToTokens: as tokens, which the display draws
+    // - Write: one number in the number format, which both of them use
+    // (a number is rounded to the twelve digits of a Casio first: 0.1+0.2 → 0.3)
+    // (InvariantCulture throughout, so the text parses back; the display draws the decimal mark of the settings)
     public static class ResultFormatter
     {
         // === constants ===
 
-        private const int SignificantDigits = 12;
+        private const int SignificantDigits = 12; // the most digits of a number, as on a Casio
 
-        // outside this window the output switches to a power of ten; (the lower bounds of Norm 2 and Norm 1)
+        // from ScientificUpperBound up and below the lower bound of the notation a number gets a power of ten
         private const double ScientificUpperBound = 1e12;
-        private const double ScientificLowerBound = 1e-9;
-        private const double Norm1LowerBound = 1e-2;
+        private const double ScientificLowerBound = 1e-9; // Norm2
+        private const double Norm1LowerBound = 1e-2; // Norm1
 
-        // enough placeholders to spell out the smallest number that still avoids scientific notation
-        private const string PlainNumberFormat = "0.####################";
+        private const string PlainNumberFormat = "0.####################"; // room for 1e-9 with twelve digits: 9 decimals + 11 more digits = 20
+        private const int MaxRoundingDecimals = 15; // Math.Round takes no more decimals than this
+        private const long MaxFractionDenominator = 10000; // of the numeric search; keeps an irrational number out
+        private const long MaxFractionNumerator = 10000000000; // of the numeric search; keeps it inside a long
 
-        // Math.Round refuses more than 15 decimals
-        private const int MaxRoundingDecimals = 15;
-
-        // the largest denominator the numeric search returns, which is what keeps an irrational out
-        private const long MaxFractionDenominator = 10000;
-
-        // the ceiling on the whole part; (also keeps the expansion inside a long)
-        private const long MaxFractionNumerator = 10000000000;
-
-        // the largest number FACT takes apart, every whole number shown without a power of ten
-        // (a Casio gives up on a prime factor above 1000; trial division up to a million costs nothing)
+        // the largest number the FACT key takes apart, twelve digits long
+        // (a deliberate difference to the Casio, which gives up on a prime factor above 1000)
         private const long MaxFactorised = 999999999999;
 
         // --- exact forms ---
-        // a fraction or π coefficient is shown when it fits this many characters as a mixed number, sign
-        // and separators included (13871 48/89 is eleven; a Casio takes ten)
+        // the most characters of a fraction or of the factor of π, as a mixed fraction with sign and separators:
+        // 13871 48/89 → 11 characters, shown as a fraction
+        // (a Casio takes 10)
         private const int FractionBudget = 12;
 
-        // a form with roots is shown with every coefficient, denominator and radicand below these, the
-        // ranges of the Casio manual (99√2 exact, 100√2 a decimal)
+        // every factor, denominator and radicand of a form with roots stays below these, as in the Casio manual:
+        // 99√2  → 99√2
+        // 100√2 → 141.421356237
         private const long MaxFormCoefficient = 100;
         private const long MaxFormRadicand = 1000;
 
-        // a recurring decimal is shown when its digits up to the end of the first period fit this, a
-        // leading 0 not counted (1÷17 fits, 1÷97 does not)
+        // the most digits up to the end of the first period, a leading 0 not counted:
+        // 1÷17 → 16 digits, shown with its bar
+        // 1÷97 → 96 digits, shown as a plain decimal
         private const int MaxRecurringDigits = 16;
 
         // --- sexagesimal ---
-        // the largest angle written in degrees, minutes and seconds, the 9999999°59′59″ a Casio converts
+        // the largest angle with a °′″ form is 9999999°59′59″, as on a Casio
         private const long MaxSexagesimalDegrees = 9999999;
-        private const long HundredthsPerDegree = 360000;
-        private const long HundredthsPerMinute = 6000;
+        private const long HundredthsPerDegree = 360000; // hundredths of a second: 60 × 60 × 100
+        private const long HundredthsPerMinute = 6000; // hundredths of a second: 60 × 100
 
 
         // === public formatting ===
@@ -75,7 +75,7 @@ namespace FluentMath.Models
             if (written.Prefix != null) return written.Digits + new PostfixToken(written.Prefix).ToLatex(null!);
             if (written.Exponent is not int exponent) return written.Digits;
 
-            // the times sign through the helper of the input line, so both are spaced alike
+            // writes the × with the helper of the input line, so both have the same space around it
             return $"{written.Digits}{LatexHelper.TaggedOperator("\\times")}10^{{{exponent}}}";
         }
 
@@ -84,8 +84,12 @@ namespace FluentMath.Models
             return ToLatex(value, form, displayFractions, NumberFormat.Default);
         }
 
-        // the value in the shape S⇔D has selected; a form it lacks falls back to the decimal
-        // (improper and mixed are the exact form; roots or π have no whole part and are the same under both)
+        // the value in a result form; a form the value does not have falls back to the decimal:
+        // 7/3, Improper  → 7/3
+        // 7/3, Mixed     → 2 1/3
+        // 7/3, Recurring → 2.3 with the bar over the 3
+        // 7/3, Decimal   → 2.33333333333
+        // (a form with roots or π has no whole part, so Improper and Mixed show the same)
         public static string ToLatex(MathValue value, AnswerForm form, bool displayFractions, NumberFormat format)
         {
             if (form == AnswerForm.Decimal) return ToLatex(value.Value, format);
@@ -120,7 +124,8 @@ namespace FluentMath.Models
             long whole = numerator / denominator;
             if (whole == 0) return FractionLatex(command, numerator, denominator);
 
-            // the sign rides on the whole part, so the remainder is always written positive
+            // the whole part carries the sign, the rest is written without it:
+            // −7/3 → −2 1/3
             long remainder = Math.Abs(numerator % denominator);
             return $"{whole.ToString(CultureInfo.InvariantCulture)}{FractionLatex(command, remainder, denominator)}";
         }
@@ -133,11 +138,12 @@ namespace FluentMath.Models
             return $"\\{command}{{{top}}}{{{bottom}}}";
         }
 
-        // the same rounding as ToLatex, always as plain digits
+        // the value rounded as ToLatex does it, in plain digits, never with a power of ten:
+        // 1e15 → 1000000000000000
         public static string ToPlainString(double value)
         {
             double rounded = RoundToSignificantDigits(value, SignificantDigits);
-            if (rounded == 0) return "0"; // catches negative zero, which would otherwise print as -0
+            if (rounded == 0) return "0"; // also −0, which would print as -0
 
             return rounded.ToString(PlainNumberFormat, CultureInfo.InvariantCulture);
         }
@@ -147,8 +153,10 @@ namespace FluentMath.Models
             return ToLatex(result, form, displayFractions, NumberFormat.Default);
         }
 
-        // a result in the form it is shown in: a single value in the answer form, a pair as both its values
-        // with their names, or the prime factors
+        // the whole result in a result form:
+        // - single value: in that form
+        // - pair: both values with their names, Q=3, R=2
+        // - PrimeFactors: 360 → 2³×3²×5
         public static string ToLatex(EvaluationResult result, AnswerForm form, bool displayFractions, NumberFormat format)
         {
             if (form == AnswerForm.PrimeFactors && TryPrimeFactors(result.Value, out List<(long Prime, int Exponent)> factors))
@@ -177,7 +185,7 @@ namespace FluentMath.Models
             return string.Join(LatexHelper.TaggedOperator("\\times"), parts);
         }
 
-        // the wording of a Casio
+        // the error as a Casio words it
         public static string ErrorToText(EvaluationError error)
         {
             if (error == EvaluationError.Syntax) return "Syntax ERROR";
@@ -193,14 +201,15 @@ namespace FluentMath.Models
         }
 
 
-        // === the same values as tokens ===
+        // === results as tokens ===
 
         public static List<MathToken> ToTokens(EvaluationResult result, AnswerForm form, bool displayFractions)
         {
             return ToTokens(result, form, displayFractions, NumberFormat.Default);
         }
 
-        // what the display draws, mirroring ToLatex arm for arm; a change to either belongs in both
+        // the whole result as the tokens the display draws
+        // (mirrors ToLatex arm for arm; a change to one belongs in both)
         public static List<MathToken> ToTokens(EvaluationResult result, AnswerForm form, bool displayFractions, NumberFormat format)
         {
             if (form == AnswerForm.PrimeFactors && TryPrimeFactors(result.Value, out List<(long Prime, int Exponent)> factors))
@@ -210,7 +219,7 @@ namespace FluentMath.Models
 
             if (result.Kind == ResultKind.Single) return ToTokens(result.FirstValue, form, displayFractions, format);
 
-            // the names are drawn as text beside the digits, like the minus of a negative result
+            // the names go in as digit tokens, so they are drawn as plain text
             (string first, string second) = PairNames(result.Kind);
 
             List<MathToken> tokens = DigitTokens(first + "=");
@@ -230,7 +239,7 @@ namespace FluentMath.Models
         {
             if (form == AnswerForm.Decimal) return ToTokens(value.Value, format);
 
-            // the digits in front of the period as they are, and the period as the token the bar is drawn over
+            // the digits before the period, then the period as the token that draws the bar
             if (form == AnswerForm.Recurring)
             {
                 if (!TryRecurring(value, out string leading, out string period)) return ToTokens(value.Value, format);
@@ -248,8 +257,9 @@ namespace FluentMath.Models
                 long whole = form == AnswerForm.Mixed ? numerator / denominator : 0;
                 if (whole == 0) return new List<MathToken> { FractionTokens(numerator, denominator) };
 
-                // the sign rides on the whole part; the structure the mixed fraction key types, so a seed
-                // puts back what is drawn
+                // the whole part carries the sign:
+                // −7/3 → −2 1/3
+                // (the structure the mixed fraction key types, so a result carried on is what was drawn)
                 MixedFractionToken mixed = new MixedFractionToken();
                 mixed.WholeTokens.AddRange(DigitTokens(whole.ToString(CultureInfo.InvariantCulture)));
                 mixed.NumeratorTokens.AddRange(DigitTokens(Math.Abs(numerator % denominator).ToString(CultureInfo.InvariantCulture)));
@@ -283,7 +293,8 @@ namespace FluentMath.Models
 
             if (written.Exponent is not int exponent) return tokens;
 
-            // spelled out the way the EXP key spells it, so a result has the shape of a typed formula
+            // writes the power of ten as the EXP key types it, so a result carried on is a typed formula:
+            // 1.5e20 → 1.5 × 10²⁰
             tokens.Add(new MathToken(TokenType.Operator, "*"));
 
             PowerToken power = new PowerToken();
@@ -303,8 +314,9 @@ namespace FluentMath.Models
             return fraction;
         }
 
-        // a leading minus is part of the number, not an operator, which would take the spacing of one
-        // (these tokens are only drawn, never evaluated)
+        // the text as one digit token per character, with the real minus:
+        // -12 → −, 1, 2
+        // (the minus is part of the number; as an operator it would get the space of one)
         private static List<MathToken> DigitTokens(string text)
         {
             List<MathToken> tokens = new List<MathToken>();
@@ -319,10 +331,12 @@ namespace FluentMath.Models
 
         // === pairs ===
 
-        // with a decimal comma the layout draws it as a semicolon, like the one between two arguments
+        // between the two values of a pair:
+        // Q=3, R=2
+        // (drawn as a semicolon while the decimal mark is a comma)
         private const string PairSeparator = ", ";
 
-        // what a Casio calls the two values
+        // the names of the two values, as on a Casio
         private static (string First, string Second) PairNames(ResultKind kind)
         {
             return kind switch
@@ -336,7 +350,10 @@ namespace FluentMath.Models
 
         // === number formats ===
 
-        // the value as the number format writes it
+        // the value in a number format:
+        // 1234.5 → 1234.5     in Norm1
+        // 1234.5 → 1234.50    in Fix 2
+        // 1234.5 → 1.23×10³   in Sci 3
         public static WrittenDecimal Write(double value, NumberFormat format)
         {
             if (!double.IsFinite(value)) return new WrittenDecimal(ToPlainString(value));
@@ -350,7 +367,7 @@ namespace FluentMath.Models
             };
         }
 
-        // the value rounded the way the number format writes it, which is what Rnd hands back
+        // the value rounded as the number format writes it
         public static double RoundToFormat(double value, NumberFormat format)
         {
             if (!double.IsFinite(value)) return value;
@@ -358,8 +375,10 @@ namespace FluentMath.Models
             return Write(value, format).Value;
         }
 
-        // every significant digit up to twelve, and a power of ten outside the window
-        // (judged on the rounded value, so a number that rounds up to 1e12 is not thirteen digits)
+        // up to twelve digits, with a power of ten outside of the bounds:
+        // 0.005 → 5×10⁻³ in Norm1
+        // 0.005 → 0.005  in Norm2
+        // (the rounded value decides, so 999999999999.9 → 1×10¹², not thirteen digits)
         private static WrittenDecimal WriteNormal(double value, double lowerBound)
         {
             double rounded = RoundToSignificantDigits(value, SignificantDigits);
@@ -374,14 +393,16 @@ namespace FluentMath.Models
             return new WrittenDecimal(ToPlainString(value));
         }
 
-        // exactly this many decimals; a number too large gets a power of ten whose mantissa keeps them
-        // (a negative number that rounds to nothing keeps its minus for the next calculation)
+        // exactly this many decimals, over a power of ten from 1e12 up:
+        // 2     → 2.00       with 2 decimals
+        // 5e20  → 5.00×10²⁰  with 2 decimals
+        // (a negative number that rounds to 0 keeps its minus)
         private static WrittenDecimal WriteFixed(double value, int decimals)
         {
             (decimal mantissa, int exponent) = Decompose(value);
             if (exponent >= 12) return WriteScientific(value, decimals + 1);
 
-            // below half the last decimal it rounds to zero; scaling it would leave the decimal range
+            // takes a number far below the last decimal as 0, since scaling it would leave the range of a decimal
             decimal plain = exponent < -decimals - 1 ? 0m : Scale(mantissa, exponent);
             decimal rounded = Math.Round(plain, decimals, MidpointRounding.AwayFromZero);
 
@@ -390,7 +411,8 @@ namespace FluentMath.Models
             return new WrittenDecimal(Signed(Math.Abs(rounded).ToString("F" + decimals, CultureInfo.InvariantCulture), value));
         }
 
-        // exactly this many significant digits, always with a power of ten
+        // exactly this many significant digits, always over a power of ten:
+        // 1234 → 1.23×10³ with 3 digits
         private static WrittenDecimal WriteScientific(double value, int significant)
         {
             (decimal mantissa, int exponent) = Decompose(value);
@@ -406,6 +428,7 @@ namespace FluentMath.Models
             return new WrittenDecimal(Signed(digits, value), exponent);
         }
 
+        // the digits of Sci; 0 stands for all twelve, as on a Casio
         private static int SciDigits(NumberFormat format)
         {
             return format.Digits == 0 ? SignificantDigits : format.Digits;
@@ -416,8 +439,9 @@ namespace FluentMath.Models
             return value < 0 ? "-" + digits : digits;
         }
 
-        // a mantissa from 1 to below 10 and its power of ten, read off the fifteen digits a Casio holds,
-        // so 2.675 rounds to 2.68
+        // the value as a mantissa from 1 to below 10 and its power of ten:
+        // 1234 → 1.234 and 3
+        // (read off the fifteen digits a Casio holds, so 2.675 is exact and rounds to 2.68)
         private static (decimal Mantissa, int Exponent) Decompose(double value)
         {
             string text = value.ToString("E14", CultureInfo.InvariantCulture);
@@ -429,6 +453,7 @@ namespace FluentMath.Models
             return (mantissa, exponent);
         }
 
+        // the value times the power of ten
         private static decimal Scale(decimal value, int exponent)
         {
             for (int step = 0; step < exponent; step++) value *= 10;
@@ -440,8 +465,10 @@ namespace FluentMath.Models
 
         // === engineering ===
 
-        // the power of ten a first press of ENG writes: the largest multiple of three that leaves at least
-        // one digit in front of the point
+        // the power of ten of a first press of the ENG key;
+        // the largest multiple of 3 that leaves a digit before the point:
+        // 12345  → 3,  written 12.345×10³
+        // 0.0123 → −3, written 12.3×10⁻³
         public static int EngineeringExponent(double value)
         {
             double rounded = RoundToSignificantDigits(value, SignificantDigits);
@@ -451,8 +478,8 @@ namespace FluentMath.Models
             return (int)Math.Floor(magnitude / 3.0) * 3;
         }
 
-        // whether ENG can write the value over this power of ten: the mantissa has to stay from 1e-9 up
-        // to below 1e12, where ENG and its shift stop stepping
+        // whether the ENG key can write the value over this power of ten;
+        // the mantissa has to stay from 1e-9 to below 1e12, where both ENG keys stop
         public static bool CanWriteEngineering(double value, int exponent)
         {
             double rounded = RoundToSignificantDigits(value, SignificantDigits);
@@ -462,9 +489,11 @@ namespace FluentMath.Models
             return magnitude >= -9 && magnitude < 12;
         }
 
-        // the value over that power of ten, the mantissa in the number format (Norm twelve significant
-        // digits, Fix n decimals, Sci n significant digits)
-        // (with prefixes 1.234k, and nothing for the power 0; without them always the power, 1234×10⁰)
+        // the value over this power of ten, with the mantissa in the number format:
+        // 1234 → 1.234×10³  over 3
+        // 1234 → 1.234k     over 3 with prefixes
+        // 1234 → 1234×10⁰   over 0
+        // 1234 → 1234       over 0 with prefixes
         public static WrittenDecimal Engineering(double value, int exponent, NumberFormat format, bool usePrefixes)
         {
             (decimal mantissa, int magnitude) = Decompose(value);
@@ -491,7 +520,8 @@ namespace FluentMath.Models
             return prefix == null ? new WrittenDecimal(digits, exponent) : new WrittenDecimal(digits, exponent, prefix);
         }
 
-        // a negative number of decimals rounds in front of the point, the way Sci 3 writes 1234 as 1230
+        // rounds to this many decimals; a negative number of them rounds before the point:
+        // 1234 → 1230 with −1
         private static decimal RoundDecimal(decimal value, int decimals)
         {
             if (decimals >= 0) return Math.Round(value, Math.Min(decimals, 28), MidpointRounding.AwayFromZero);
@@ -503,8 +533,10 @@ namespace FluentMath.Models
 
         // === prime factors ===
 
-        // the primes of a whole number from 1 to MaxFactorised with their exponents, smallest first
-        // (1 gives an empty list, anything else false)
+        // takes a whole number from 1 to MaxFactorised apart, the smallest prime first:
+        // 360 → 2³, 3², 5¹
+        // 1   → an empty list
+        // 2.5 → false
         public static bool TryPrimeFactors(double value, out List<(long Prime, int Exponent)> factors)
         {
             factors = new List<(long Prime, int Exponent)>();
@@ -527,13 +559,13 @@ namespace FluentMath.Models
                 if (exponent > 0) factors.Add((divisor, exponent));
             }
 
-            // what is left after every divisor up to its square root is itself a prime
+            // takes what is left as the last prime, since it has no divisor up to its square root
             if (remaining > 1) factors.Add((remaining, 1));
 
             return true;
         }
 
-        // real powers and times signs, so the factors carry on as the product they are
+        // the factors as powers with × between them, so a result carried on is a typed formula
         public static List<MathToken> PrimeFactorTokens(List<(long Prime, int Exponent)> factors)
         {
             if (factors.Count == 0) return DigitTokens("1");
@@ -562,8 +594,12 @@ namespace FluentMath.Models
 
         // === exact forms ===
 
-        // the fraction a value is shown as: its exact rational, else the numeric search; none for an
-        // irrational or a whole number, and none past the budget (1÷12345 is 1/12345, a longer one a decimal)
+        // the fraction a value is shown as, from its exact value or from TryToFraction without one:
+        // 0.75          → 3/4
+        // 1÷12345       → 1/12345
+        // 4             → false, a whole number
+        // √2            → false, no fraction
+        // 1÷12345678912 → false, longer than FractionBudget
         public static bool TryFraction(MathValue value, out long numerator, out long denominator)
         {
             numerator = 0;
@@ -584,19 +620,21 @@ namespace FluentMath.Models
             return MixedLength(numerator, denominator) <= FractionBudget;
         }
 
-        // a fraction, or a form with roots or π, which is what exact first opens a result in
+        // whether the value is a fraction or has a form with roots or π
         public static bool HasExactForm(MathValue value)
         {
             return HasFractionForm(value) || TryPiForm(value.Exact, out _, out _) || TryRootForm(value.Exact, out _, out _);
         }
 
-        // a whole number is already its own simplest form, so it counts as having no fraction to show
+        // whether the value is shown as a fraction; false for a whole number
         public static bool HasFractionForm(MathValue value)
         {
             return TryFraction(value, out _, out _);
         }
 
-        // a mixed number needs a whole part to split off, so it only exists above one
+        // whether the value has a mixed fraction, which takes a whole part:
+        // 7/3 → true
+        // 2/3 → false
         public static bool HasMixedForm(MathValue value)
         {
             if (!TryFraction(value, out long numerator, out long denominator)) return false;
@@ -609,7 +647,8 @@ namespace FluentMath.Models
             return TryRecurring(value, out _, out _);
         }
 
-        // how many characters the value takes written as a mixed number, sign and separators included
+        // the characters of the value as a mixed fraction, with sign and separators:
+        // −7/3 → −2 1/3, 6 characters
         private static int MixedLength(BigInteger numerator, BigInteger denominator)
         {
             BigInteger magnitude = BigInteger.Abs(numerator);
@@ -633,8 +672,11 @@ namespace FluentMath.Models
 
         // === recurring decimals ===
 
-        // the fraction by long division, split into the digits before the period and the period: 7/3 is
-        // 2. and 3, 5/12 is 0.41 and 6 (none for a fraction that ends or whose period ends too late)
+        // the recurring decimal of a fraction, split before its period:
+        // 7/3  → 2. and 3
+        // 5/12 → 0.41 and 6
+        // 1/4  → false, the decimal ends
+        // (false for a period that ends past MaxRecurringDigits)
         public static bool TryRecurring(MathValue value, out string leading, out string period)
         {
             leading = "";
@@ -650,7 +692,7 @@ namespace FluentMath.Models
             StringBuilder digits = new StringBuilder();
             Dictionary<long, int> seen = new Dictionary<long, int>();
 
-            // a remainder that comes round again repeats the digits; the period lies between its appearances
+            // divides digit by digit until a remainder comes back, from which on the digits repeat
             while (remainder != 0)
             {
                 if (seen.TryGetValue(remainder, out int start))
@@ -675,9 +717,10 @@ namespace FluentMath.Models
 
         // === sexagesimal ===
 
-        // the value as degrees, minutes and seconds, the seconds to two decimals without trailing zeros:
-        // 2.2583 is 2°15′29.88″, 2.5 is 2°30′0″
-        // (read off the fifteen digits a Casio holds; a negative value that rounds to nothing keeps its minus)
+        // the value in degrees, minutes and seconds, the seconds to two decimals:
+        // 2.5    → 2°30′0″
+        // 2.2583 → 2°15′29.88″
+        // (a negative value that rounds to 0 keeps its minus)
         public static bool TrySexagesimal(double value, out bool negative, out long degrees, out long minutes, out string seconds)
         {
             negative = value < 0;
@@ -703,8 +746,8 @@ namespace FluentMath.Models
             return TrySexagesimal(value, out _, out _, out _, out _);
         }
 
-        // the digits with the real markers of the °′″ key between them, so seeding them types the angle back
-        // in; asInput writes a leading minus as the sign
+        // the °′″ form as the tokens its keys type, so a result carried on is an angle again
+        // (asInput: a leading minus is the sign, not part of the number, see LeadingSign)
         public static List<MathToken>? SexagesimalTokens(double value, bool asInput)
         {
             if (!TrySexagesimal(value, out bool negative, out long degrees, out long minutes, out string seconds)) return null;
@@ -728,8 +771,10 @@ namespace FluentMath.Models
 
         // === roots and π ===
 
-        // an irrational exact value the way a Casio writes it: up to two terms of roots over one
-        // denominator, (√6−√2)/4 or 5+2√6, or a rational times π, 1/6π; null outside the Casio ranges
+        // the exact form with roots or π as LaTeX; null for a value outside of the Casio ranges:
+        // sin(15)   → (√6−√2)/4
+        // 5+√24     → 5+2√6
+        // sin⁻¹(0.5) → (1/6)π in radians
         private static string? ExactFormLatex(ExactValue? exact, string command)
         {
             if (TryPiForm(exact, out long piNumerator, out long piDenominator))
@@ -773,8 +818,9 @@ namespace FluentMath.Models
             return latex.ToString();
         }
 
-        // the same form as tokens, mirroring ExactFormLatex, with real roots and π so a seed evaluates
-        // back exactly; asInput writes a leading minus as the sign the evaluator reads
+        // the exact form with roots or π as tokens that evaluate back to it exactly
+        // (asInput: a leading minus is the sign, not part of the number, see LeadingSign)
+        // (mirrors ExactFormLatex; a change to one belongs in both)
         public static List<MathToken>? ExactFormTokens(MathValue value, bool asInput)
         {
             if (TryPiForm(value.Exact, out long piNumerator, out long piDenominator))
@@ -832,7 +878,9 @@ namespace FluentMath.Models
             return tokens;
         }
 
-        // a minus for the whole value: drawn as part of the number, typed as the sign
+        // the minus in front of a whole form:
+        // - drawn: part of the number
+        // - asInput: the sign, which the evaluator reads
         private static List<MathToken> LeadingSign(bool negative, bool asInput)
         {
             if (!negative) return new List<MathToken>();
@@ -841,6 +889,8 @@ namespace FluentMath.Models
             return DigitTokens("-");
         }
 
+        // the value as a factor of π; false without π or past FractionBudget:
+        // π÷6 → 1 and 6
         private static bool TryPiForm(ExactValue? exact, out long numerator, out long denominator)
         {
             numerator = 0;
@@ -856,7 +906,8 @@ namespace FluentMath.Models
             return true;
         }
 
-        // the terms over their common denominator, each coefficient a whole number
+        // the terms with roots over one denominator, every factor whole; false outside of the Casio ranges:
+        // √6/4−√2/4 → 1√6 and −1√2 over 4
         private static bool TryRootForm(ExactValue? exact, out List<(long Coefficient, long Radicand)> terms,
             out long denominator)
         {
@@ -889,8 +940,9 @@ namespace FluentMath.Models
 
         // === fractions ===
 
-        // the simplest fraction that still hits the value, by continued fraction expansion (0.333333333333
-        // is a third); only for a value without an exact one, whose caps keep an irrational out
+        // the simplest fraction with the twelve digits of the value, by continued fractions:
+        // 0.333333333333 → 1/3
+        // (only for a value without an exact one; MaxFractionDenominator keeps an irrational number out)
         public static bool TryToFraction(double value, out long numerator, out long denominator)
         {
             numerator = 0;
@@ -904,7 +956,7 @@ namespace FluentMath.Models
             long sign = rounded < 0 ? -1 : 1;
             double remaining = Math.Abs(rounded);
 
-            // the expansion only ever needs the last two convergents, so that is all that is carried
+            // keeps the last two fractions of the expansion, which are all the next one needs
             long previousNumerator = 1;
             long currentNumerator = (long)Math.Floor(remaining);
             long previousDenominator = 0;
@@ -915,11 +967,12 @@ namespace FluentMath.Models
                 if (currentNumerator > MaxFractionNumerator) break;
 
                 double fraction = remaining - Math.Floor(remaining);
-                if (fraction < 1e-15) break; // the expansion has landed on a whole number, it is exact
+                if (fraction < 1e-15) break; // a whole number is left, so the fraction is exact
 
                 remaining = 1.0 / fraction;
 
-                // a term past the cap gives a denominator past it too; (also keeps the product inside a long)
+                // stops at a term past the limit, since it gives a denominator past it
+                // (keeps the product inside a long)
                 long term = (long)Math.Floor(remaining);
                 if (term > MaxFractionDenominator) break;
 
@@ -935,7 +988,7 @@ namespace FluentMath.Models
 
             if (currentDenominator <= 0) return false;
 
-            // the fraction is the same number when it shows the same twelve digits
+            // takes the fraction only when it shows the same twelve digits as the value
             double candidate = (double)currentNumerator / currentDenominator;
             if (RoundToSignificantDigits(candidate, SignificantDigits) != Math.Abs(rounded)) return false;
 
@@ -947,13 +1000,15 @@ namespace FluentMath.Models
 
         // === helpers ===
 
-        // shared by both output shapes, so a rounding carry is handled once
+        // the value as a rounded mantissa and its power of ten:
+        // 1.5e20 → 1.5 and 20
         private static (string Mantissa, int Exponent) SplitScientific(double value)
         {
             int exponent = (int)Math.Floor(Math.Log10(Math.Abs(value)));
             double mantissa = RoundToSignificantDigits(value / Math.Pow(10, exponent), SignificantDigits);
 
-            // rounding can carry the mantissa up to exactly 10, e.g. 9.9999999999999e5
+            // a mantissa rounded up to 10 moves to the next power:
+            // 9.9999999999999e15 → 1 and 16
             if (Math.Abs(mantissa) >= 10)
             {
                 mantissa /= 10;
@@ -963,7 +1018,9 @@ namespace FluentMath.Models
             return (mantissa.ToString(PlainNumberFormat, CultureInfo.InvariantCulture), exponent);
         }
 
-        // public because the evaluator cuts a trigonometric result with it as well
+        // rounds to a number of significant digits, halves away from 0:
+        // 1234.56 → 1235   with 4 digits
+        // 123456  → 123500 with 4 digits
         public static double RoundToSignificantDigits(double value, int digits)
         {
             if (value == 0 || double.IsNaN(value) || double.IsInfinity(value)) return value;
@@ -971,7 +1028,7 @@ namespace FluentMath.Models
             int magnitude = (int)Math.Floor(Math.Log10(Math.Abs(value)));
             int decimals = digits - 1 - magnitude;
 
-            // rounding left of the point, which Math.Round cannot express, by scaling down and back up
+            // rounds before the point on the scaled down value, since Math.Round takes no negative decimals
             if (decimals < 0)
             {
                 double scale = Math.Pow(10, -decimals);
@@ -980,25 +1037,21 @@ namespace FluentMath.Models
 
             if (decimals <= MaxRoundingDecimals) return Math.Round(value, decimals, MidpointRounding.AwayFromZero);
 
-            // a small number needs more decimals than Math.Round takes, so its mantissa is rounded and
-            // scaled back
+            // rounds the mantissa of a small number, which needs more decimals than Math.Round takes
             double unit = Math.Pow(10, magnitude);
             return Math.Round(value / unit, digits - 1, MidpointRounding.AwayFromZero) * unit;
         }
     }
 
 
-    // a decimal the way the display writes it: the digits, and behind them a power of ten, a prefix or
-    // nothing; (what is drawn, carried on and returned by Rnd is built from this one shape)
+    // one number as the display writes it: its digits, then a power of ten, a decimal prefix or nothing
+    // 1.5×10³ → Digits "1.5", Exponent 3
+    // 1.5k    → Digits "1.5", Exponent 3, Prefix "kilo"
     public readonly struct WrittenDecimal
     {
-        public string Digits { get; } // a negative number starts with a plain minus
-
-        // the power of ten the digits are scaled by, null when they stand alone
-        public int? Exponent { get; }
-
-        // the prefix written for that power instead of the power itself, by its postfix name
-        public string? Prefix { get; }
+        public string Digits { get; } // a negative number begins with a plain hyphen
+        public int? Exponent { get; } // null without a power of ten
+        public string? Prefix { get; } // written for the power of ten, by its postfix name
 
         public WrittenDecimal(string digits, int? exponent = null, string? prefix = null)
         {

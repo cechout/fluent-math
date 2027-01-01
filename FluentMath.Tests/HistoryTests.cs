@@ -10,7 +10,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the history: what goes in on =, what comes back on a click, and what survives on disk
+    // the history:
+    // what goes in on =, what comes back on a click, and what survives on disk
     public class HistoryTests : IDisposable
     {
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "FluentMathTests", Guid.NewGuid().ToString("N"));
@@ -20,7 +21,7 @@ namespace FluentMath.Tests
             if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
         }
 
-        // the plain text copy writes, which tells every structure apart
+        // the tokens as the plain text a copy writes, which tells every structure apart, e.g. "√9+1"
         private static string Text(IReadOnlyList<MathToken> tokens) => FormulaText.Write(tokens, ".");
 
         private static CalculatorViewModel Typed(params string[] keys)
@@ -77,7 +78,7 @@ namespace FluentMath.Tests
             Assert.Equal(3, Typed("1", "+", "2", "=", "4", "=", "1", "+", "2", "=").History.Entries.Count);
         }
 
-        // the entry is a copy; the next calculation clears the tree it came from in place
+        // the history entry holds a copy, since the next calculation clears the tree of the formula in place
         [Fact]
         public void TheNextCalculationLeavesTheEntryAsItWas()
         {
@@ -98,7 +99,6 @@ namespace FluentMath.Tests
             Assert.Empty(viewModel.History.Entries);
             Assert.Equal(1, changes);
         }
-
 
         [Fact]
         public void DeletingOneEntryLeavesTheOthers()
@@ -130,6 +130,7 @@ namespace FluentMath.Tests
             Assert.Equal("15", Text(viewModel.InputTokens));
         }
 
+        // |+1, a click on the result 3 → 3+1
         [Fact]
         public void TheValueGoesInBetweenWhatIsTypedLeftAndRight()
         {
@@ -150,6 +151,8 @@ namespace FluentMath.Tests
             Assert.Equal("3", Text(viewModel.InputTokens));
         }
 
+        // a negative value goes in with brackets, so the square takes the minus along:
+        // 5×(−3)² = 45, not 5×−3² = −45
         [Fact]
         public void ANegativeValueBindsAsOneOperand()
         {
@@ -161,7 +164,8 @@ namespace FluentMath.Tests
             Assert.Equal("45", Text(viewModel.InputTokens));
         }
 
-        // the digits carry the full value, as continuing from a result does
+        // the value of a history entry keeps the full value behind its digits, as a result that is carried on does:
+        // 1÷3, then ×3 → 1, not 0.999999999999
         [Fact]
         public void TheValueKeepsItsFullPrecision()
         {
@@ -224,6 +228,7 @@ namespace FluentMath.Tests
             var bad = new List<TokenData> { new TokenData { Type = TokenType.LargeOperator, Value = "Nonsense" } };
             Assert.Null(TokenCodec.FromData(bad));
 
+            // a fraction with one slot instead of two
             var wrongSlots = new List<TokenData> { new TokenData { Type = TokenType.Fraction, Slots = new() { new() } } };
             Assert.Null(TokenCodec.FromData(wrongSlots));
         }

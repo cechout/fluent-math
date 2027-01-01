@@ -5,11 +5,12 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // every key a screen reader cannot name from a plain label carries its own automation name
+    // the automation names of the keys:
+    // every key a screen reader cannot name from a plain key label carries its own automation name
     public class AccessibilityTests
     {
-        // keys whose visible text already is their name: the digits, the angle unit, the unit pickers and the
-        // values of the extended list
+        // the keys whose visible text already is their name: the angle key, the two unit pickers and the unit values
+        // (the digits are skipped in the test itself)
         private static readonly HashSet<string> NamedByTheirText = new HashSet<string>
         {
             "cmd_angle_cycle", "UnitButton1_Click", "UnitButton2_Click", "{x:Bind PickCommand}"

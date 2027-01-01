@@ -5,13 +5,18 @@ using FluentMath.Persistence.Models;
 
 namespace FluentMath.Persistence.Services
 {
-    // the live settings:
-    // every change is saved through PersistenceService; LoadFromData fills them once at startup
+    // the settings service:
+    // holds the live settings of the app and saves every change through PersistenceService, debounced
+    //
+    // - LoadFromData: fills the settings once at launch, before any window exists
+    // - Calculator, Converter: the two setups the pages hold; their Changed event triggers the save
+    // - ThemeChanged: tells MainWindow to apply the new theme
     public class SettingsService
     {
         // === singleton instance ===
 
-        // the defaults every field starts from; declared above the instance, whose field initializers read it
+        // the defaults every field starts from
+        // (declared above Instance, whose field initializers read Defaults)
         private static readonly AppSettingsData Defaults = new AppSettingsData();
 
         public static SettingsService Instance { get; } = new SettingsService();
@@ -19,7 +24,8 @@ namespace FluentMath.Persistence.Services
 
         // === fields ===
 
-        // LoadFromData writes the calculator setup through its setters, which would each save
+        // LoadFromData runs; no save until it is done
+        // (it writes both setups through their setters, and each one would save)
         private bool _isLoading;
 
 
@@ -34,13 +40,10 @@ namespace FluentMath.Persistence.Services
 
         // === public api ===
 
-        // the calculator setup every page holds
-        public CalculatorSettings Calculator { get; } = new CalculatorSettings();
+        public CalculatorSettings Calculator { get; } = new CalculatorSettings(); // the calculator setup every page holds
+        public ConverterSettings Converter { get; } = new ConverterSettings(); // the converter setup every converter page holds
 
-        // the converter setup every converter page holds
-        public ConverterSettings Converter { get; } = new ConverterSettings();
-
-        // Default, Light or Dark; MainWindow applies it
+        // "Default", "Light" or "Dark"; MainWindow applies the theme
         private string _appTheme = Defaults.AppTheme;
         public string AppTheme
         {
@@ -69,7 +72,8 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // the one automatic GitHub or store request per start; UpdateService asks when it starts
+        // the app checks for an update once per start, on GitHub or in the store
+        // (see UpdateService.Start)
         private bool _checkUpdatesOnStartup = Defaults.CheckUpdatesOnStartup;
         public bool CheckUpdatesOnStartup
         {
@@ -83,7 +87,7 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // the version "Skip this version" declined, bare (2.5.0); empty = none
+        // the version declined with "Skip this version", without the v (e.g. "2.5.0"); empty = none
         private string _skippedUpdateVersion = Defaults.SkippedUpdateVersion;
         public string SkippedUpdateVersion
         {
@@ -100,8 +104,10 @@ namespace FluentMath.Persistence.Services
 
         // === persistence ===
 
-        // fills every value without events and without a save, before any window exists
-        // a value out of range, from a file edited by hand, falls back to its default
+        // fills every value, without a save and without ThemeChanged;
+        // a value no build writes, from a file edited by hand, is corrected:
+        // - an unknown theme or enum value: falls back to its default (AppTheme "Blue" → "Default")
+        // - a number out of range: is clamped to the range (NumberDigits 99 → 9)
         public void LoadFromData(AppSettingsData data)
         {
             _isLoading = true;

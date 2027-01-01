@@ -1,6 +1,7 @@
 namespace FluentMath.Models.Converters
 {
-    // the length converter; the units and the order of the Windows Calculator, in metres
+    // the length converter:
+    // the units of the Windows Calculator in its order, each with its size in metres
     public static class LengthUnits
     {
         public static LinearUnitSource Create()

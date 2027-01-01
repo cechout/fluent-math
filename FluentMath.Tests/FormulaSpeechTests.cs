@@ -5,6 +5,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
+    // the spoken formula:
+    // the words for a formula, and what is said when the caret moves into or out of a slot
     public class FormulaSpeechTests
     {
         private static CalculatorViewModel Empty()
@@ -30,8 +32,8 @@ namespace FluentMath.Tests
         [Theory]
         [InlineData("2*(3+4)", "2 times open bracket 3 plus 4 close bracket")]
         [InlineData("1.5-2/3", "1.5 minus 2 divided by 3")]
-        [InlineData("√9+1", "square root of 9, plus 1")]
-        [InlineData("√(7+9)", "square root of 7 plus 9, end root")]
+        [InlineData("√9+1", "square root of 9, plus 1")]            // one piece: spoken bare
+        [InlineData("√(7+9)", "square root of 7 plus 9, end root")] // several pieces: closed with "end root"
         [InlineData("2^10", "2 to the power of 10")]
         [InlineData("2^(3+1)", "2 to the power of 3 plus 1, end power")]
         [InlineData("5²", "5 squared")]
@@ -66,7 +68,7 @@ namespace FluentMath.Tests
         }
 
 
-        // === the cursor ===
+        // === caret ===
 
         [Fact]
         public void TheCaretIsAnnouncedOnlyWhenItChangesSlot()
@@ -75,7 +77,8 @@ namespace FluentMath.Tests
             List<string?> notices = new List<string?>();
             IReadOnlyList<MathToken>? caret = null;
 
-            // Down lands at the start of the denominator, so the first Right still stays in it
+            // Down puts the caret at the start of the denominator, so the first Right stays in it and says nothing:
+            // 1/|2 → 1/2| → behind the fraction
             foreach (string sign in new[] { "1", "cmd_frac", "2", KeyMap.Up, KeyMap.Down, KeyMap.Right, KeyMap.Right })
             {
                 viewModel.Press(sign);

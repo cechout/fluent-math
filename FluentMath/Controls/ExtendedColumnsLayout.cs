@@ -7,17 +7,19 @@ using Windows.Foundation;
 
 namespace FluentMath.Controls
 {
-    // the extended list of a converter:
-    // as many columns as the widest item of each lets fit (ColumnFit), filled row by row and set against the
-    // right edge, so the block grows to the left; every row is as high as its tallest item
+    // the layout of the unit list:
+    // as many columns as fit (see ColumnFit), filled row by row and set against the right edge
+    // (each column is as wide as its widest item, each row as high as its tallest one)
     public sealed class ExtendedColumnsLayout : NonVirtualizingLayout
     {
-        // in px, between two items; (the row buttons bring their own padding on top)
+        // in px, between two columns
         public double ColumnSpacing { get; set; }
 
-        // in px, added to the widest item of a column; the items stand right, so it shows on the left
+        // in px, added to the widest item of a column
+        // (it shows on the left, since the unit values are aligned to the right)
         public double ColumnExtra { get; set; }
 
+        // the widths of the columns and the heights of the rows, from the last measure
         private double[] _columns = Array.Empty<double>();
         private readonly List<double> _rows = new List<double>();
 
@@ -69,6 +71,7 @@ namespace FluentMath.Controls
             return finalSize;
         }
 
+        // the width of all columns with the gaps between them
         private double BlockWidth()
         {
             double width = ColumnSpacing * Math.Max(0, _columns.Length - 1);

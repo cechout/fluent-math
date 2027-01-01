@@ -8,12 +8,13 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // presses every key there is, in every state the calculator can be in
+    // the command vocabulary against the view model and the pages:
+    // presses every key there is, in each of the states of EveryKeySurvivesEveryState
     // (a key missing from ContinuesFromResult clears a shown result to a bare 0 without throwing, which
     // only pressing all of them catches)
     public class CommandVocabularyTests
     {
-        // what the input line renders when the token tree is empty
+        // the input line of an empty formula: a 0 and the caret
         private static readonly string BlankDisplay =
             new MathInputManager().GetLatexString(withCursor: true, withAddresses: true);
 
@@ -29,10 +30,10 @@ namespace FluentMath.Tests
         }
 
 
-        // === the markup and the ViewModel agree ===
+        // === the markup and the vocabulary agree ===
 
-        // a typo on either calculator page is a dead key, so both are read; only the scientific pad has to
-        // carry every command, the standard one holds a subset of them by design
+        // a sign the vocabulary does not know is a typo and types something else, so both calculator pages are read
+        // (only the Scientific page has to carry every command; the Standard page holds a subset)
         [Theory]
         [InlineData("ScientificPage")]
         [InlineData("StandardPage")]
@@ -91,8 +92,9 @@ namespace FluentMath.Tests
             Assert.NotEqual(before, viewModel.InputAndResultText);
         }
 
-        // closes the hole of the skip above: a key on the list does nothing at all, on a shown result
-        // too, where an unguarded key would leave a bare 0
+        // a key that computes nothing yet changes nothing, on a shown result too, where it would leave a bare 0
+        // if NotImplementedKeys did not catch it
+        // (EveryKeyThatIsNotAModeOrAnArrowChangesTheFormula skips these keys)
         [Theory]
         [MemberData(nameof(NotImplementedKey))]
         public void ANotImplementedKeyLeavesEverythingWhereItIs(string key)
@@ -111,8 +113,9 @@ namespace FluentMath.Tests
             Assert.Equal("2", onAResult.InputAndResultText);
         }
 
-        // a view key only changes the display, so Left afterwards walks back into the formula the result
-        // came from, whether the key was pressed on the result or instead of the =
+        // a view key leaves the formula alone, so the left arrow key after it walks back into 1+1:
+        // - pressed on a shown result
+        // - pressed instead of =, where it evaluates first
         [Theory]
         [MemberData(nameof(ViewKey))]
         public void AViewKeyLeavesTheFormulaBehindTheResultAlone(string key)
@@ -177,8 +180,8 @@ namespace FluentMath.Tests
             PressOn(key);                                    // empty input
             PressOn(key, "5");                               // a plain number
             PressOn(key, "1", "+", "1", "=");                // a shown result
-            PressOn(key, "3", "frac");                       // an empty denominator, a syntax error
-            PressOn(key, "3", "frac", "=");                  // an error on screen
+            PressOn(key, "3", "frac");                       // 3 and the letters f, r, a and c, each typed as a digit
+            PressOn(key, "3", "frac", "=");                  // the Syntax ERROR of those letters on screen
             PressOn(key, "cmd_sqrt");                        // inside an empty radicand
             PressOn(key, "2", "cmd_exp", "5");               // inside a scientific exponent
             PressOn(key, "1", "cmd_frac", "2", "cmd_nav_up"); // inside a numerator
@@ -199,8 +202,7 @@ namespace FluentMath.Tests
             CalculatorViewModelTests.Press(viewModel, before);
             CalculatorViewModelTests.Press(viewModel, key);
 
-            // the display always holds something
-            Assert.False(string.IsNullOrEmpty(viewModel.InputAndResultText));
+            Assert.False(string.IsNullOrEmpty(viewModel.InputAndResultText)); // the display always holds something
         }
     }
 }

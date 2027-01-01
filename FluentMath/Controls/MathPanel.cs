@@ -11,8 +11,11 @@ using Windows.Foundation;
 namespace FluentMath.Controls
 {
     // the formula renderer:
-    // draws the boxes of MathLayoutEngine as plain XAML elements, so they sit on the Mica like the keypad;
-    // a TextBlock per run, a Path per mark that scales, a Rectangle per bar and empty slot
+    // draws the boxes of MathLayoutEngine as plain XAML elements, so they sit on the Mica like the keypad
+    //
+    // - TextBlock: a run of text
+    // - Path: a root sign, a bracket and every other mark that scales
+    // - Rectangle: a bar, an empty slot, the caret and the caret preview
     public sealed class MathPanel : Panel
     {
         // === fields ===
@@ -23,16 +26,16 @@ namespace FluentMath.Controls
         private MathBox _root;
         private IReadOnlyList<MathToken> _tokens = new List<MathToken>();
         private CaretTarget _caret;
-        private string _text;
+        private string _text; // the error text; null while a formula is shown
 
-        // the caret in scroller space, to keep it in view; null without one
-        public Rect? CaretViewport { get; private set; }
+        public Rect? CaretViewport { get; private set; } // the caret in scroller space, to keep it in view; null without one
 
-        private Rect? _caretLocal;
-        private Rect? _previewLocal;
-        private double _caretPad;
-        private double _fitScale = 1;
-        private double _offsetX;
+        // in px of the unscaled formula
+        private Rect? _caretLocal; // null without a caret
+        private Rect? _previewLocal; // null while no caret preview shows
+        private double _caretPad; // room right of the formula for half a caret
+        private double _fitScale = 1; // the share of full size the formula is drawn at, see MathFit
+        private double _offsetX; // where the formula starts in the panel
         private double _offsetY;
 
         private readonly struct PlacedElement
@@ -52,7 +55,9 @@ namespace FluentMath.Controls
 
         public MathLayoutStyle LayoutStyle { get; set; } = new MathLayoutStyle();
 
-        // what everything is drawn in; a dependency property, so the markup can hand it a ThemeResource
+        // DependencyProperty: Ink
+        // what everything but the caret is drawn in
+        // (a dependency property, so the markup can hand it a ThemeResource)
         // (a brush read from Application.Current.Resources in code is always the light one)
         public static readonly DependencyProperty InkProperty = DependencyProperty.Register(
             nameof(Ink), typeof(Brush), typeof(MathPanel),
@@ -64,7 +69,8 @@ namespace FluentMath.Controls
             set => SetValue(InkProperty, value);
         }
 
-        // the accent, so the caret stays findable in a long formula
+        // DependencyProperty: CaretInk
+        // what the caret is drawn in; the accent, so the caret stays findable in a long formula
         public static readonly DependencyProperty CaretInkProperty = DependencyProperty.Register(
             nameof(CaretInk), typeof(Brush), typeof(MathPanel),
             new PropertyMetadata(null, (panel, e) => ((MathPanel)panel).Rebuild()));
@@ -75,7 +81,8 @@ namespace FluentMath.Controls
             set => SetValue(CaretInkProperty, value);
         }
 
-        // the caret a click would leave; one step down from the text, a promise and not the thing itself
+        // DependencyProperty: PreviewCaretInk
+        // what the caret preview is drawn in; one step fainter than the text, so it does not pass for the caret
         public static readonly DependencyProperty PreviewCaretInkProperty = DependencyProperty.Register(
             nameof(PreviewCaretInk), typeof(Brush), typeof(MathPanel),
             new PropertyMetadata(null, (panel, e) => ((MathPanel)panel).RealizePreview()));
@@ -86,7 +93,9 @@ namespace FluentMath.Controls
             set => SetValue(PreviewCaretInkProperty, value);
         }
 
-        // one step further down while the button is held; (a press fades, like on the keypad)
+        // DependencyProperty: PreviewCaretPressedInk
+        // what the caret preview is drawn in while the button is held; one step fainter again
+        // (a press fades, like on the keypad)
         public static readonly DependencyProperty PreviewCaretPressedInkProperty = DependencyProperty.Register(
             nameof(PreviewCaretPressedInk), typeof(Brush), typeof(MathPanel),
             new PropertyMetadata(null, (panel, e) => ((MathPanel)panel).RealizePreview()));
@@ -103,16 +112,19 @@ namespace FluentMath.Controls
             set => _measurer.FontFamily = value;
         }
 
-        // whether a point in this line is worth aiming at; off for the history line and for the zero of
-        // an empty line, which the input manager does not hold
+        // whether a click in this line can place the caret:
+        // - calculation line: never
+        // - input line: not in an error text, and not in the 0 of an empty formula
+        //
+        // MathInputManager does not hold that 0, so a click has no token to land at
         // (read at every rebuild, so it is set before the line is shown)
         public bool CaretIsPlaceable { get; set; }
 
 
         // === content ===
 
-        // rebuilds the display from a token list; made again rather than diffed, a formula is a handful
-        // of elements
+        // rebuilds the line from a token list
+        // (made again rather than diffed, since a formula is a handful of elements)
         public void Show(IReadOnlyList<MathToken> tokens, CaretTarget caret = default)
         {
             _text = null;
@@ -121,7 +133,7 @@ namespace FluentMath.Controls
             Rebuild();
         }
 
-        // a line of text, an error message
+        // rebuilds the line from plain text, which is the error text
         public void ShowText(string text)
         {
             _text = text;
@@ -165,10 +177,11 @@ namespace FluentMath.Controls
 
             Realize(_root);
 
-            // last, so the caret is drawn over its neighbours; it may overlap a digit, never move it
+            // adds the caret last, so it is drawn over its neighbours
+            // (it may overlap a digit, never move it)
             RealizeCaret(caret);
 
-            // the preview again for the new tree under the resting pointer
+            // places the caret preview again, since the pointer may rest over the new formula
             RealizePreview();
 
             InvalidateMeasure();
@@ -184,7 +197,7 @@ namespace FluentMath.Controls
                 placed.Element.Measure(new Size(placed.Bounds.Width, placed.Bounds.Height));
             }
 
-            // the preview is not a placed element; it moves with the pointer, without a rebuild
+            // the caret preview is not in _placed, since it moves with the pointer, without a rebuild
             if (_preview != null && _previewLocal is Rect preview)
             {
                 _preview.Measure(new Size(preview.Width, preview.Height));
@@ -210,7 +223,7 @@ namespace FluentMath.Controls
             double width = finalSize.Width / _fitScale;
             double height = finalSize.Height / _fitScale;
 
-            // right aligned and vertically centered; the caret room comes off the right
+            // puts the formula at the right edge, less the room for the caret, and centers it vertically
             double offsetX = Math.Max(0, width - _root.Width - _caretPad);
             double offsetY = Math.Max(0, (height - _root.Height) / 2);
 
@@ -247,8 +260,8 @@ namespace FluentMath.Controls
 
         // === hit testing ===
 
-        // the nearest caret address to a point in this panel, or null with nothing to aim at
-        // (a point relative to the panel is already unscaled; only the arrange offsets are undone)
+        // the address of the place of the caret nearest to a point in this panel; null with nothing to aim at
+        // (a point relative to the panel is already unscaled, so only the arrange offsets are undone)
         public string AddressAt(Point point)
         {
             if (_root == null || _text != null || !CaretIsPlaceable) return null;
@@ -258,8 +271,9 @@ namespace FluentMath.Controls
         }
 
 
-        // === realising boxes ===
+        // === box tree and caret ===
 
+        // adds the elements of a box and of every box inside it
         private void Realize(MathBox box)
         {
             switch (box)
@@ -312,7 +326,7 @@ namespace FluentMath.Controls
             }
         }
 
-        // the caret is no part of the layout; it straddles the point it marks, half either side
+        // adds the caret, which is no part of the layout and straddles the point it marks, half either side
         private void RealizeCaret(CaretPlacement? placement)
         {
             if (placement is not CaretPlacement caret) return;
@@ -342,13 +356,13 @@ namespace FluentMath.Controls
             return new Rect(caret.Box.X + caret.Offset - width / 2, bottom - height, width, height);
         }
 
+
         // === caret preview ===
 
-        // the caret a click would leave, under the pointer; the hit test and geometry of a tap, so the
-        // preview cannot drift from what the click does
-        // (the pointer is kept, not the rectangle, since a keystroke rebuilds the tree under it)
-        private Rectangle _preview;
-        private Point? _previewPoint;
+        // the caret a click would leave, shown while the pointer is over the line
+        // (it uses the hit test and the geometry of a tap, so it cannot drift from what the click does)
+        private Rectangle _preview; // created on the first hover
+        private Point? _previewPoint; // the pointer, not the place found, since a key rebuilds the formula under it
         private bool _previewPressed;
 
         public void ShowPreviewCaret(Point point, bool pressed)
@@ -368,7 +382,7 @@ namespace FluentMath.Controls
 
         private void RealizePreview()
         {
-            // nothing to aim at in an error message; a result has no caret but is still clickable
+            // an error text has nothing to aim at; a result has no caret but is still clickable
             if (_previewPoint is not Point point || _root == null || _text != null || !CaretIsPlaceable)
             {
                 CollapsePreview();
@@ -394,7 +408,8 @@ namespace FluentMath.Controls
             _preview.Height = rect.Height;
             _preview.Visibility = Visibility.Visible;
 
-            // added last, so it is drawn over the caret; a rebuild empties the panel and puts it back on top
+            // adds the caret preview last, so it is drawn over the caret
+            // (a rebuild empties the panel and puts it back on top)
             if (!Children.Contains(_preview)) Children.Add(_preview);
 
             _previewLocal = rect;
@@ -410,11 +425,12 @@ namespace FluentMath.Controls
         }
 
 
-        // === realising boxes ===
+        // === text, root signs and delimiters ===
 
         private void RealizeRun(TextRunBox run)
         {
-            // measured with BaselineOffset, so at the box top the baseline lands where the layout put it
+            // puts the text at the top of its box;
+            // its ascent was measured as BaselineOffset, so the baseline lands where the layout put it
             Add(new TextBlock
             {
                 Text = run.Text,
@@ -424,7 +440,7 @@ namespace FluentMath.Controls
             }, BoundsOf(run));
         }
 
-        // drawn rather than a glyph, so it grows with its radicand
+        // adds the root sign, drawn rather than set from a glyph, so it grows with its radicand
         private void RealizeRadical(RootBox root)
         {
             Rect bounds = BoundsOf(root);
@@ -434,8 +450,8 @@ namespace FluentMath.Controls
             double bottom = root.Ascent + root.SignDescent; // the radicand may reach lower than the sign
             double drop = bottom - ruleY;
 
-            // two strokes with their own weights, the sign and the rule; they meet at the shoulder, where
-            // the round joins close the step between the two weights
+            // two strokes with their own weights, the sign and the bar over the radicand;
+            // they meet at the shoulder, where the round caps close the step between the two weights
             Point shoulder = new Point(hookLeft + root.HookWidth, ruleY);
 
             PathFigure hook = new PathFigure
@@ -512,7 +528,7 @@ namespace FluentMath.Controls
 
         // === helpers ===
 
-        // a stem from the free end down or up to the corner, and the foot from the corner across
+        // adds a stem from the free end down or up to the corner, and a foot from the corner across
         private static void AddCorner(PathFigure figure, double stemX, double freeY, double cornerY, double footX)
         {
             figure.StartPoint = new Point(stemX, freeY);
@@ -536,7 +552,8 @@ namespace FluentMath.Controls
             };
         }
 
-        // every figure is drawn in the space of its own box; the arrange adds one offset to all
+        // where a box stands in the unscaled formula
+        // (a figure is drawn in the space of its own box; ArrangeOverride adds one offset to all)
         private static Rect BoundsOf(MathBox box)
         {
             return new Rect(box.X, box.Top, box.Width, box.Height);

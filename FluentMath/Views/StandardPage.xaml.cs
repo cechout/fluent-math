@@ -8,41 +8,46 @@ using Windows.Foundation;
 
 namespace FluentMath.Views
 {
-    // the standard calculator:
-    // the display and the ViewModel of the scientific page over the keys a pocket calculator prints;
-    // It has no panels and no shift, so there is nothing here but the way into view and
-    // the way into compact mode
+    // the standard page:
+    // the display and the keypad of a pocket calculator, on the CalculatorViewModel and the CalculatorDisplay the
+    // scientific page uses too
+    //
+    // - compact-button: asks MainWindow for compact mode
+    // - history-button: opens and closes the history pane or the history sheet (see HistoryHost)
+    // - keypad: grows in on every way onto the page; its key labels shrink while it is short (see SmallKeyLabels)
+    // - compact mode: brings its start size and its row floors (ICompactPage)
+    // - keyboard: a typed key presses its key on the keypad (IKeyboardPage)
     public sealed partial class StandardPage : Page, ICompactPage, IKeyboardPage
     {
         public CalculatorViewModel ViewModel { get; }
 
-        // the pad keys, for the pressed state of a typed key
-        private readonly PadKeys _keys;
-
-        // the history pane or sheet
-        private readonly HistoryHost _history;
+        private readonly PadKeys _keys; // the keys by their sign, so a key typed on the keyboard shows pressed on the page
+        private readonly HistoryHost _history; // the history pane or the history sheet, whichever the page width calls for
 
         // --- display ---
-        // in px; (the scientific page has its own pair)
-        private const double InputLineFontSize = 36; // the lower line; input
-        private const double HistoryLineFontSize = 16; // the upper line; output
+        // in px
+        // (the scientific page has its own pair)
+        private const double InputLineFontSize = 36;
+        private const double HistoryLineFontSize = 16; // calculation line
 
         // --- row floors ---
-        // in px; (the full window and compact mode each have their own pair)
+        // in px
+        // (the full window and compact mode each have their own pair)
         private const double DisplayFloor = 96; // the display with the caret bar under it
-        private const double PadFloor = 220; // the keypad, six rows of keys
-        private const double CompactDisplayFloor = 120;
-        private const double CompactPadFloor = 180;
+        private const double PadFloor = 220; // the keypad; 216 for its six rows + 4 for its margin (derived)
+        private const double CompactDisplayFloor = 120; // (tuned)
+        private const double CompactPadFloor = 180; // (tuned)
 
         // --- compact mode ---
-        // sizes in px; the start size is the one the Windows Calculator opens its keep on top window at
+        // in px
+        // (the start size is the size the Windows Calculator opens its keep on top window at; measured)
         private const double CompactStartWidth = 320;
         private const double CompactStartHeight = 394;
         private const double CompactMinWidth = 200;
 
-        // --- key labels ---
-        // key font drops to smaller size once the keypad is shorter than this
-        private const double SmallKeysBelowHeight = 200; // keypad height in pixels
+        // --- small key labels ---
+        // the key labels shrink by SmallKeyTextScale while the keypad is shorter than SmallKeysBelowHeight
+        private const double SmallKeysBelowHeight = 200; // in px (tuned)
         private const double SmallKeyTextScale = 0.8;
 
 
@@ -71,37 +76,17 @@ namespace FluentMath.Views
         }
 
 
-        // === navigation ===
-
-        // Loaded, not OnNavigatedTo; a cached page is only back in the tree by then
-        private void StandardPage_Loaded(object sender, RoutedEventArgs e)
-        {
-            PadEntrance.Play(Pad);
-        }
-
-        // the page is cached, so the decimal key reads its label again on every way back
-        protected override void OnNavigatedTo(NavigationEventArgs e)
-        {
-            base.OnNavigatedTo(e);
-
-            ViewModel.RefreshSettingLabels();
-            _history.Redraw();
-        }
-
-
         // === compact mode ===
-
-        // MainWindow owns compact mode; the page only asks for it and lays itself out
-        private void CompactButton_Click(object sender, RoutedEventArgs e)
-        {
-            MainWindow.Instance.EnterCompactMode();
-        }
 
         public Size CompactStartSize => new Size(CompactStartWidth, CompactStartHeight);
 
-        // both floors plus 12 of margins
+        // the sum of:
+        // - the two compact row floors
+        // - margins: the page margin 4 above + 4 below + the keypad margin 4 above the keypad = 12
         public Size CompactMinSize => new Size(CompactMinWidth, CompactDisplayFloor + CompactPadFloor + 12);
 
+        // compact mode on or off:
+        // hides or shows the page header and the history, and swaps the row floors for their compact pair
         public void SetCompactLayout(bool compact)
         {
             _history.SetCompact(compact);
@@ -111,15 +96,50 @@ namespace FluentMath.Views
         }
 
 
-        // === history ===
+        // === page header ===
 
+        // compact-button:
+        // asks MainWindow for compact mode
+        //
+        // MainWindow owns compact mode; the page only lays itself out for it (see SetCompactLayout)
+        private void CompactButton_Click(object sender, RoutedEventArgs e)
+        {
+            MainWindow.Instance.EnterCompactMode();
+        }
+
+        // history-button: opens or closes the history
         private void HistoryButton_Click(object sender, RoutedEventArgs e) => _history.Toggle();
+
+
+        // === navigation ===
+
+        // the page is back in the visual tree:
+        // the keypad grows in
+        //
+        // Loaded rather than OnNavigatedTo, since a cached page is back in the visual tree only by Loaded
+        private void StandardPage_Loaded(object sender, RoutedEventArgs e)
+        {
+            PadEntrance.Play(Pad);
+        }
+
+        // a way onto the page:
+        // the decimal key reads its key label again and the history list draws its entries again
+        //
+        // the page is cached, so a decimal mark changed on the settings page reaches it only here
+        protected override void OnNavigatedTo(NavigationEventArgs e)
+        {
+            base.OnNavigatedTo(e);
+
+            ViewModel.RefreshSettingLabels();
+            _history.Redraw();
+        }
 
 
         // === keyboard ===
 
         public PadKind KeyPad => PadKind.Standard;
 
+        // a key typed on the keyboard: types its sign and shows its key pressed until Release
         public void Press(string sign)
         {
             ViewModel.Press(sign);

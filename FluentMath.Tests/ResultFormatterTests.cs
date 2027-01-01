@@ -4,6 +4,9 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
+    // the result as the text and the LaTeX of its result form:
+    // - which result forms a value has
+    // - how each of them is written
     public class ResultFormatterTests
     {
         // === plain output ===
@@ -40,7 +43,8 @@ namespace FluentMath.Tests
             Assert.DoesNotContain("10^", ResultFormatter.ToLatex(1e-9));
         }
 
-        // a small number needs more decimals than Math.Round takes, and still gets all twelve digits
+        // a small number needs more decimals than Math.Round takes, and still gets all twelve digits:
+        // 1.2345678901234×10⁻⁸ → 0.0000000123456789012
         [Fact]
         public void KeepsTwelveDigitsOfASmallPlainNumber()
         {
@@ -59,7 +63,7 @@ namespace FluentMath.Tests
 
         // === prime factors ===
 
-        // measured on the Casio: 1440 is 2^5×3^2×5
+        // measured on the Casio: 1440 → 2⁵×3²×5
         [Fact]
         public void TakesAWholeNumberApartIntoPrimePowers()
         {
@@ -67,7 +71,8 @@ namespace FluentMath.Tests
             Assert.Equal(new (long, int)[] { (2, 5), (3, 2), (5, 1) }, factors);
         }
 
-        // the Casio gives up on 2027×2029 and shows (4112783); here every twelve digit number comes apart
+        // a deliberate difference to the Casio: here every number of up to twelve digits comes apart:
+        // 4112783 → 2027×2029, not the (4112783) of the Casio
         [Fact]
         public void FindsLargePrimeFactorsAsWell()
         {
@@ -90,7 +95,9 @@ namespace FluentMath.Tests
             Assert.False(ResultFormatter.TryPrimeFactors(1e12, out _));
         }
 
-        // judged on the twelve digits the display shows, so a result with noise behind them still counts
+        // a product of doubles that comes out whole has prime factors:
+        // 0.1×30 → 3
+        // (0.1×30 is exactly 3 as a double, so the rounding to twelve digits has nothing to do here)
         [Fact]
         public void JudgesTheNumberTheDisplayShows()
         {
@@ -188,6 +195,7 @@ namespace FluentMath.Tests
             Assert.Contains("dfrac", ResultFormatter.ToLatex(1.25, AnswerForm.Improper, true));
         }
 
+
         // === exact forms ===
 
         private static MathValue Exact(ExactValue value) => new MathValue(0, value);
@@ -199,7 +207,10 @@ namespace FluentMath.Tests
             return ExactValue.FromRational(new Rational(numerator, denominator));
         }
 
-        // twelve characters written as a mixed number, sign and separators included
+        // twelve characters written as a mixed fraction, sign and separators included:
+        // −1/123456789 → fits with twelve
+        // 12345678/89  → fits with twelve, as 138715 43/89
+        // 123456789/89 → thirteen, as 1387154 83/89
         [Fact]
         public void ShowsAFractionOnlyWithinTheBudget()
         {
@@ -214,7 +225,9 @@ namespace FluentMath.Tests
             Assert.False(ResultFormatter.HasFractionForm(Exact(Fraction(123456789, 89))));
         }
 
-        // an exact value knows it is irrational, and a value without one is still searched numerically
+        // an exact value says by itself that it is no fraction, and a value without one is searched numerically:
+        // √2   → no fraction
+        // 0.75 → 3/4
         [Fact]
         public void TakesTheFractionFromTheExactValueWhereThereIsOne()
         {
@@ -235,12 +248,16 @@ namespace FluentMath.Tests
             ExactValue half = ExactValue.Add(Fraction(1, 2), Root(3))!;
             Assert.Equal("\\dfrac{1+2\\sqrt{3}}{2}", ResultFormatter.ToLatex(Exact(half), AnswerForm.Mixed, true));
 
-            // a single term keeps its sign in front of the bar
+            // a single term keeps its sign in front of the bar: −√2/2, not (−√2)/2
             ExactValue negative = ExactValue.Multiply(Root(2), Fraction(-1, 2))!;
             Assert.Equal("-\\frac{\\sqrt{2}}{2}", ResultFormatter.ToLatex(Exact(negative), AnswerForm.Improper, false));
         }
 
-        // the ranges of the Casio manual: coefficients and denominator below 100, radicands below 1000
+        // the ranges of the Casio manual, coefficients and denominator below 100, radicands below 1000:
+        // 100√2  → no root form
+        // √1003  → no root form
+        // √2/100 → no root form
+        // √2/99  → √2/99
         [Fact]
         public void ShowsNoRootFormOutsideTheRanges()
         {
@@ -274,8 +291,10 @@ namespace FluentMath.Tests
             Assert.Equal(expectedPeriod, period);
         }
 
-        // a decimal that ends has no period, and one that takes more than sixteen digits to repeat has
-        // none shown; a whole part counts towards them
+        // a decimal that ends has no period, and one past sixteen digits is not shown:
+        // 1/4    = 0.25
+        // 1/97   → a period of 96 digits
+        // 100/17 → a period of 16 digits behind the 5 of the whole part
         [Fact]
         public void FindsNoPeriodWhereThereIsNoneToShow()
         {
@@ -315,7 +334,8 @@ namespace FluentMath.Tests
             Assert.Equal(expected, ResultFormatter.ToLatex(new MathValue(value), AnswerForm.Sexagesimal, false));
         }
 
-        // a second that rounds up to sixty carries on into the minutes and on into the degrees
+        // seconds that round up to sixty carry on into the minutes and on into the degrees:
+        // 2.9999999 → 3°0′0″, not 2°59′60″
         [Fact]
         public void CarriesARoundedSecondOn()
         {
@@ -327,13 +347,15 @@ namespace FluentMath.Tests
             Assert.Equal("0", seconds);
         }
 
-        // up to the 9999999°59′59″ the Casio converts; past it the decimal is shown
+        // up to the 9999999°59′59″ the Casio converts; past it the decimal is shown:
+        // 9999999.9 → has the form
+        // 10000000  → has none
         [Fact]
         public void WritesAnglesUpToTheLargestTheCasioConverts()
         {
             Assert.True(ResultFormatter.HasSexagesimalForm(9999999.9));
             Assert.False(ResultFormatter.HasSexagesimalForm(10000000));
-            Assert.False(ResultFormatter.HasSexagesimalForm(9999999.99999999));
+            Assert.False(ResultFormatter.HasSexagesimalForm(9999999.99999999)); // rounds up to 10000000°
             Assert.False(ResultFormatter.HasSexagesimalForm(double.NaN));
 
             Assert.Equal("100000000", ResultFormatter.ToLatex(new MathValue(1e8), AnswerForm.Sexagesimal, false));
@@ -348,7 +370,8 @@ namespace FluentMath.Tests
             return (written.Digits, written.Exponent);
         }
 
-        // measured on the Casio: 1÷200 is 5×10⁻³ in Norm 1, the setting it ships with
+        // measured on the Casio: 1÷200 → 5×10⁻³ in Norm 1, the setting it ships with
+        // (from a hundredth up it is a plain number: 0.01 → 0.01)
         [Fact]
         public void WritesNorm1WithAPowerOfTenBelowAHundredth()
         {
@@ -369,11 +392,13 @@ namespace FluentMath.Tests
             Assert.Equal(("2.68", (int?)null), Written(2.675, fix2));
             Assert.Equal(("0", (int?)null), Written(0.4, new NumberFormat(NumberNotation.Fix, 0)));
 
-            // too large for the display, and the mantissa keeps the decimals
+            // too large for the display, and the mantissa keeps the decimals:
+            // 1.234×10¹⁵ → 1.23×10¹⁵
             Assert.Equal(("1.23", (int?)15), Written(1.234e15, fix2));
         }
 
-        // the digits carry the value on into the next calculation, so they cannot drop its sign
+        // the digits carry the value on into the next calculation, so they keep its sign:
+        // −0.001 in Fix 2 → −0.00
         [Fact]
         public void KeepsTheMinusOfANegativeNumberThatFixRoundsToNothing()
         {
@@ -390,7 +415,8 @@ namespace FluentMath.Tests
             Assert.Equal(("1.00", (int?)1), Written(9.996, sci3));
             Assert.Equal(("-2.5", (int?)-4), Written(-0.00025, new NumberFormat(NumberNotation.Sci, 2)));
 
-            // Sci 0 is every digit the display has
+            // Sci 0 writes every digit the display has:
+            // 1÷3 → 3.33333333333×10⁻¹
             Assert.Equal(("3.33333333333", (int?)-1), Written(1.0 / 3, new NumberFormat(NumberNotation.Sci, 0)));
         }
 
@@ -410,8 +436,10 @@ namespace FluentMath.Tests
             return (written.Digits, written.Exponent);
         }
 
-        // measured on the Casio: 1234 with ENG is 1.234×10³, ENG again 1234×10⁰; 123 with the shift of
-        // ENG is 0.123×10³
+        // measured on the Casio:
+        // 1234, ENG      → 1.234×10³
+        // 1234, ENG, ENG → 1234×10⁰
+        // 123, SHIFT ENG → 0.123×10³
         [Fact]
         public void WritesTheValueOverAPowerOfThree()
         {
@@ -449,12 +477,12 @@ namespace FluentMath.Tests
             Assert.Equal("1.234", kilo.Digits);
             Assert.Equal("kilo", kilo.Prefix);
 
-            // the power 0 has no prefix and needs none
+            // the power 0 has no prefix and needs none: 1234 → 1234
             WrittenDecimal plain = ResultFormatter.Engineering(1234, 0, NumberFormat.Default, usePrefixes: true);
             Assert.Equal("1234", plain.Digits);
             Assert.Null(plain.Exponent);
 
-            // past exa there is none, and the power stays
+            // past exa there is no prefix, so the power stays: 10²¹ → 1×10²¹
             WrittenDecimal beyond = ResultFormatter.Engineering(1e21, 21, NumberFormat.Default, usePrefixes: true);
             Assert.Null(beyond.Prefix);
             Assert.Equal(21, beyond.Exponent);

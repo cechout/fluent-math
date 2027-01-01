@@ -12,21 +12,22 @@ using Windows.Graphics.Imaging;
 
 namespace FluentMath.Views
 {
-    // one release in the notes dialog; a Page, so the NavigationView drives it through a Frame
-    // with the platform transition
+    // the release page:
+    // one release of the release history: banner, date, release notes and changelog line
+    //
+    // a Page, so the frame of the release history shows it with the page transition of the platform
     public sealed partial class ReleaseNotesPage : Page
     {
         // === fields ===
 
-        // one banner per release under Assets/Releases, the version with dashes for dots
+        // the folder of the banners, one per release, named by its version with dashes for the dots:
+        // v2.4.0 → "v2-4-0.png"
         private static readonly string HeroFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "Releases");
 
-        // kept for the banner, which renders once the page has a width (see Page_Loaded)
-        private string _version = "";
+        private string _version = ""; // for the banner, which waits for the width of the page (see Page_Loaded)
 
-        // the pixel width the banner was last rendered at, and a count so a slower render never lands after a newer one
-        private int _heroPixelWidth;
-        private int _heroRender;
+        private int _heroPixelWidth; // the pixel width the banner was last rendered at
+        private int _heroRender; // counts the renders, so a slow one never lands after a newer one
 
 
         // === constructor ===
@@ -39,6 +40,7 @@ namespace FluentMath.Views
 
         // === navigation ===
 
+        // the page got its release: fills everything but the banner
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
@@ -58,11 +60,13 @@ namespace FluentMath.Views
                 GitHubLink.Visibility = Visibility.Collapsed;
             }
 
-            // the leading image leaves the body; ShowHero takes the shipped asset instead
+            // takes out what the release page shows elsewhere or not at all:
+            // - the first image, since the banner ships with the app
+            // - the installation section
+            // - the changelog line, which has a row of its own
             string body = MarkdownRenderer.ExtractLeadingImage(release.Notes, out _);
             body = MarkdownRenderer.DropSections(body);
 
-            // the changelog line too, it has its own row
             body = MarkdownRenderer.ExtractChangelogLink(body, out string? changelogUrl);
 
             if (string.IsNullOrWhiteSpace(body))
@@ -80,7 +84,8 @@ namespace FluentMath.Views
             _version = release.Version;
         }
 
-        // the banner renders at the page width, which exists only after layout; a scale change is a new size too
+        // the page is in the visual tree: renders the banner, since the page has a width by now;
+        // a change of the screen scale renders it again
         private void Page_Loaded(object sender, RoutedEventArgs e)
         {
             if (XamlRoot != null) XamlRoot.Changed += XamlRoot_Changed;
@@ -97,13 +102,13 @@ namespace FluentMath.Views
         private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => _ = RenderHeroAsync();
 
 
-        // === private helpers ===
+        // === release content ===
 
-        // the banner ships with the app, off the network, so it shows offline too; a missing file means no header
+        // renders the banner at the width of the page; a release without a banner file shows none
+        // (the banner ships with the app, so it shows offline too)
         //
-        // scaled in one Fant pass (an average over every source pixel) to the physical width of the page and shown
-        // 1:1 at that size; a decode width plus a stretch to the real, fractional size would filter twice, the
-        // second time bilinear, and leave the text in the banner soft
+        // scales once, straight to the physical pixels of the page width, with Fant, which averages every source pixel;
+        // a decode width and a stretch to the real size would filter twice and leave the text in the banner soft
         private async Task RenderHeroAsync()
         {
             if (string.IsNullOrWhiteSpace(_version) || XamlRoot == null || ActualWidth <= 0) return;
@@ -149,13 +154,13 @@ namespace FluentMath.Views
             }
             catch (Exception ex)
             {
-                // an unreadable banner costs the header only; the next size change tries again
+                // an unreadable banner is left out; the next size change tries again
                 Debug.WriteLine($"[ReleaseNotesPage] banner render failed: {ex.Message}");
                 if (render == _heroRender) _heroPixelWidth = 0;
             }
         }
 
-        // the label is XAML and follows the theme; the address and button text come from here
+        // shows the changelog line; it stays hidden without a valid address
         private void ShowChangelog(string? url)
         {
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
@@ -166,7 +171,8 @@ namespace FluentMath.Views
             ChangelogRow.Visibility = Visibility.Visible;
         }
 
-        // ".../compare/v2.2.0...v2.3.0" reads as the range; anything else names the host, never blank
+        // the text of the changelog link; the last part of its address, or the host without a path:
+        // https://github.com/<owner>/<repo>/compare/v2.2.0...v2.3.0 → "v2.2.0...v2.3.0"
         private static string CompareLabel(Uri uri)
         {
             string last = uri.Segments.Length > 0 ? uri.Segments[^1].Trim('/') : "";

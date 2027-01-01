@@ -7,11 +7,15 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // walking the cursor through a formula with the arrow keys, and where it is drawn while doing it
-    // every press has to move the caret somewhere visible; one formula per structured token, every step
-    // held against the one before it
+    // the walk of the caret:
+    // walks the caret through a formula with the arrow keys and compares where it is drawn before and after each press;
+    // every press has to move it to another spot on screen
     public class CursorWalkTests
     {
+        // a measurer without a font: every character as wide as the font size,
+        // three quarters of it above the baseline and one quarter below;
+        // every expected number is a short multiplication that way:
+        // "12" at 10 px → width 2 × 10 = 20, ascent 7.5, descent 2.5
         private sealed class FakeMeasurer : ITextMeasurer
         {
             public TextMetrics Measure(string text, double fontSizePx)
@@ -22,8 +26,9 @@ namespace FluentMath.Tests
 
         private const double FontSize = 10;
 
-        // where the caret is drawn for the cursor the manager holds; (rebuilt every step, since a slot
-        // only drawn while the caret is in it changes the formula around it)
+        // where the caret of the manager is drawn
+        // (lays the formula out again for every step, since an empty root index and an empty log base are drawn only
+        // while the caret is in them)
         private static (double X, double Baseline) CaretPoint(MathInputManager manager)
         {
             MathLayoutEngine engine = new MathLayoutEngine(new FakeMeasurer(),
@@ -38,12 +43,13 @@ namespace FluentMath.Tests
             return (caret.Box.X + caret.Offset, caret.Line.Baseline);
         }
 
-        // the cursor as the engine sees it: which list it is in, by identity, and where in it
+        // the caret as the input engine holds it: the token list it is in and its index there
         private static (IReadOnlyList<MathToken> Tokens, int Index) Position(MathInputManager manager)
         {
             return (manager.ActiveTokens, manager.ActiveCursorIndex);
         }
 
+        // the same list and the same index; the lists are compared by reference, which tells two empty slots apart
         private static bool Same((IReadOnlyList<MathToken> Tokens, int Index) first,
             (IReadOnlyList<MathToken> Tokens, int Index) second)
         {
@@ -71,8 +77,8 @@ namespace FluentMath.Tests
         [InlineData("2", "powe")]
         [InlineData("5", "!")]
         [InlineData("(", "1", "+", "2", ")")]
-        [InlineData("1", "frac", "2", "pow", "3")]     // a power nested in a numerator
-        [InlineData("fn:gcd", "12", "right", "18")]    // two arguments, where the comma keeps the seam visible
+        [InlineData("1", "frac", "2", "pow", "3")]     // a power nested in a denominator
+        [InlineData("fn:gcd", "12", "right", "18")]    // two arguments, where the comma keeps their two edges apart
         [InlineData("fn:ranint", "right")]             // both of them empty
         [InlineData("fn:floor", "9")]
         [InlineData("fn:arcoth", "2")]
@@ -83,7 +89,7 @@ namespace FluentMath.Tests
         [InlineData("17", "divr", "5")]
         [InlineData("fn:pol", "3", "right", "4")]
         [InlineData("sum", "1", "right", "3", "right", "x")]
-        [InlineData("prod", "right", "right")]            // every slot of it empty
+        [InlineData("prod", "right", "right")]             // every slot of it empty
         [InlineData("integral", "0", "right", "1", "right", "x")]
         [InlineData("integral")]
         [InlineData("deriv", "x", "right", "2")]
@@ -93,7 +99,7 @@ namespace FluentMath.Tests
         {
             MathInputManager manager = Keys.Press(keys);
 
-            // to the far left first, so the walk covers the whole formula
+            // moves the caret to the far left first, so the walk covers the whole formula
             for (int step = 0; step < 40; step++) manager.Move(NavDirection.Left);
 
             (double X, double Baseline) previous = CaretPoint(manager);
@@ -118,10 +124,12 @@ namespace FluentMath.Tests
         }
 
 
-        // === the press count, as it was reported ===
+        // === the press count ===
 
-        // typed as 3, times, 10, x^n, 5, which leaves 3x10^5 with the cursor in the exponent; left out of
-        // it reaches the gap between the 3 and the times sign in five presses, then two land between 1 and 0
+        // the place in front of the power and the start of its base are one spot on screen, so one press crosses both:
+        // 3×10⁵|, Left five times → 3|×10⁵
+        // 3|×10⁵, Right           → 3×|10⁵
+        // 3×|10⁵, Right           → 3×1|0⁵
         [Fact]
         public void CrossingIntoTheBaseOfAPowerCostsOnePressOfAnArrowKey()
         {
@@ -133,16 +141,18 @@ namespace FluentMath.Tests
             Assert.Same(manager.RootTokens, manager.ActiveTokens);
             Assert.Equal(1, manager.ActiveCursorIndex);
 
-            manager.Move(NavDirection.Right); // over the times sign, and straight into the base behind it
-            manager.Move(NavDirection.Right); // past the one
+            manager.Move(NavDirection.Right); // over the ×, straight into the base behind it
+            manager.Move(NavDirection.Right); // past the 1
 
             Assert.Same(power.BaseTokens, manager.ActiveTokens);
             Assert.Equal(1, manager.ActiveCursorIndex);
         }
 
-        // where the cursor comes to rest decides where the next key goes, and the two places it could
-        // rest on here are one pixel: a digit typed against the left edge of the ten has to join the ten,
-        // because nothing on screen says it could land beside it instead
+        // a digit typed at the left edge of the 10 becomes a part of it:
+        // 3×|10⁵, 7 → 3×710⁵
+        //
+        // nothing on screen tells the place in front of the power from the start of its base,
+        // so the caret always stands in the base there
         [Fact]
         public void ADigitTypedAgainstTheTenJoinsItRatherThanStandingBesideIt()
         {
@@ -151,24 +161,26 @@ namespace FluentMath.Tests
 
             for (int step = 0; step < 5; step++) manager.Move(NavDirection.Left);
 
-            manager.Move(NavDirection.Right); // over the times sign
+            manager.Move(NavDirection.Right); // over the ×, into the base
             manager.AddNumber("7");
 
             Assert.Equal("710", string.Concat(power.BaseTokens.Select(token => token.Value)));
-            Assert.Equal(3, manager.RootTokens.Count); // the 3, the times sign and the power
+            Assert.Equal(3, manager.RootTokens.Count); // the 3, the × and the power
         }
 
+        // 3×1|0⁵, Left → 3×|10⁵
+        // 3×|10⁵, Left → 3|×10⁵
         [Fact]
         public void TheSameHoldsWalkingBackOutOfThatBase()
         {
             MathInputManager manager = Keys.Press("3", "*", "10", "pow", "5");
             PowerToken power = (PowerToken)manager.RootTokens[2];
 
-            Assert.True(manager.SetCursorPosition("2.0@1")); // between the one and the zero
+            Assert.True(manager.SetCursorPosition("2.0@1")); // between the 1 and the 0
             Assert.Same(power.BaseTokens, manager.ActiveTokens);
 
-            manager.Move(NavDirection.Left); // in front of the one, which is in front of the power
-            manager.Move(NavDirection.Left); // over the times sign
+            manager.Move(NavDirection.Left); // to the start of the base, the same spot as in front of the power
+            manager.Move(NavDirection.Left); // over the ×
 
             Assert.Same(manager.RootTokens, manager.ActiveTokens);
             Assert.Equal(1, manager.ActiveCursorIndex);

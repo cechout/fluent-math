@@ -10,9 +10,13 @@
     mc:Ignorable="d">
 
     <!--
-        three rows: the title, the entries, the clear key at the foot
-        the host puts the panel flush on its edges, so the list and its scroll bar reach them; the title and
-        the clear key carry the app inset of 4 themselves
+        the history list:
+        first row: title
+        second row: history entries, or the empty text
+        third row: clear-button
+
+        (the panel has no margin, so its scroll bar sits on the edge of the history pane or the history sheet; the
+        title and the clear-button carry the inset of 4 themselves)
     -->
     <Grid>
         <Grid.RowDefinitions>
@@ -21,7 +25,8 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!--  (as high as the page header, the text in line with the text of the entries)  -->
+        <!--  title  -->
+        <!--  (38 high like the page header; its text starts at 8, on the line of the history entries)  -->
         <Grid
             Grid.Row="0"
             Height="38"
@@ -32,11 +37,14 @@
                 Text="History" />
         </Grid>
 
-        <!--  the entries, newest at the top; a click types the result in at the caret  -->
+        <!--  history entries:  -->
         <!--
-            (both lines are MathPanels, filled in ContainerContentChanging; too wide, they shrink;
-            the item draws its hover fill 4 in from its sides and 2 from top and bottom, and places the
-            content from its outer edge, so 8 and 6 leave the app inset of 4 inside the fill; no row floor)
+            newest first, each with its formula over its result; a click types the result in at the caret
+            (EntryList_ContainerContentChanging fills both lines; a line that is too wide shrinks)
+
+            item padding, counted from the outer edge of the item:
+            sides: 4 to the hover fill + 4 inside it = 8
+            top and bottom: 2 to the hover fill + 4 inside it = 6
         -->
         <ListView
             x:Name="EntryList"
@@ -74,6 +82,8 @@
             </ListView.ItemTemplate>
         </ListView>
 
+        <!--  empty text  -->
+        <!--  (in place of the history entries while there are none)  -->
         <TextBlock
             x:Name="EmptyText"
             Grid.Row="1"
@@ -82,6 +92,8 @@
             Style="{ThemeResource BodyTextBlockStyle}"
             Text="There's no history yet" />
 
+        <!--  clear-button  -->
+        <!--  (hidden while there are no history entries)  -->
         <Button
             x:Name="ClearButton"
             Grid.Row="2"

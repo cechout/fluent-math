@@ -9,7 +9,22 @@
     xmlns:vm="using:FluentMath.ViewModels"
     mc:Ignorable="d">
 
-    <!--  (row floors in the code-behind)  -->
+    <!--
+        the converter panel:
+        everything the converter pages show, the same on Currency, Volume and Length
+
+        first row: page header
+        second row: unit picker of the top line
+        third row: top line
+        fourth row: unit picker of the bottom line
+        fifth row: bottom line
+        sixth row: rate line
+        seventh row: keypad
+
+        fourth to sixth row: unit list (extended mode)
+
+        (the row floors are constants in the code-behind)
+    -->
     <Grid
         x:Name="RootGrid"
         Margin="4"
@@ -33,8 +48,12 @@
         </Grid.ColumnDefinitions>
 
 
-        <!--  page header  -->
-        <!--  (the left margin clears the navigation views hamburger button)  -->
+        <!--  === page header ===  -->
+        <!--
+            page title, compact-button and units-button, left
+
+            (the left margin clears the hamburger button of the navigation view)
+        -->
         <Grid
             x:Name="Header"
             Grid.Row="0"
@@ -53,11 +72,12 @@
                     Style="{ThemeResource SubtitleTextBlockStyle}"
                     Text="{x:Bind Title}" />
 
-                <!--  (the header buttons stand 4 apart, a toolbar, closer than the title is to them)  -->
+                <!--  compact-button and units-button  -->
+                <!--  (4 apart, closer to each other than to the page title)  -->
                 <StackPanel Orientation="Horizontal" Spacing="4">
 
-                    <!--  compact mode toggle  -->
-                    <!--  (the Windows Calculator keep on top glyph)  -->
+                    <!--  compact-button  -->
+                    <!--  (the glyph of the keep on top button of the Windows Calculator)  -->
                     <Button
                         Width="32"
                         Height="32"
@@ -69,8 +89,8 @@
                         <FontIcon FontSize="16" Glyph="&#xEE49;" />
                     </Button>
 
-                    <!--  extended mode toggle  -->
-                    <!--  (flat while off, an accent button while on; the code-behind swaps the style)  -->
+                    <!--  units-button  -->
+                    <!--  (flat while extended mode is off, an accent button while it is on, see ApplyExtended)  -->
                     <Button
                         x:Name="ExtendedButton"
                         Width="32"
@@ -85,7 +105,8 @@
                 </StackPanel>
             </StackPanel>
 
-            <!--  planned: history flyout  -->
+            <!--  revisit: history flyout  -->
+            <!--  (parked until the converters get a history)  -->
             <!--<Button
                 Width="32"
                 Height="32"
@@ -97,10 +118,12 @@
         </Grid>
 
 
-        <!--  unit 1 selection  -->
+        <!--  === amount lines ===  -->
+
+        <!--  unit picker of the top line:  -->
         <!--
-            a text button that opens the hidden combo box under it, which lays its list over the selection
-            (the grid holds the row at the height of the button; a combo box is taller)
+            the button shows the unit name; a click opens the list of the unit combo box behind it
+            (the grid holds the row at the height of the button, since a combo box is taller)
         -->
         <Grid
             Grid.Row="1"
@@ -133,12 +156,15 @@
                 SelectedItem="{x:Bind ViewModel.TopUnit, Mode=TwoWay}" />
         </Grid>
 
-        <!--  amount 1  -->
+        <!--  top line:  -->
         <!--
-            (scrolls sideways, so a long number never resizes the layout; the wheel too, with vertical off)
-            a tap makes it the line that takes the input, which is one weight heavier
-            the bottom margin reaches over the row gap and 4 into the empty top of the row below, out of
-            the way of the number, and the padding gives it back, so the number stays where it was
+            a tap makes it the active line, whose number is heavier (see WeightOf)
+            scrolls sideways, so a long number never resizes the layout
+            (vertical scrolling is off, so the mouse wheel scrolls sideways)
+
+            bottom margin: -(row gap 2.5 + 4 into the empty top of the row below) = -6.5
+            (it moves the scroll bar down, out of the way of the number; the bottom padding gives the 6.5 back, so
+            the number stays in place)
         -->
         <ScrollViewer
             x:Name="AmountScroller1"
@@ -165,8 +191,8 @@
         </ScrollViewer>
 
 
-        <!--  unit 2 selection  -->
-        <!--  (same picker as unit 1)  -->
+        <!--  unit picker of the bottom line  -->
+        <!--  (built like the unit picker of the top line; hidden in extended mode)  -->
         <Grid
             Grid.Row="3"
             Grid.Column="0"
@@ -198,8 +224,8 @@
                 SelectedItem="{x:Bind ViewModel.BottomUnit, Mode=TwoWay}" />
         </Grid>
 
-        <!--  amount 2  -->
-        <!--  (same line as amount 1)  -->
+        <!--  bottom line  -->
+        <!--  (built like the top line; hidden in extended mode)  -->
         <ScrollViewer
             x:Name="AmountScroller2"
             Grid.Row="4"
@@ -225,8 +251,11 @@
                 Text="{x:Bind ViewModel.BottomText, Mode=OneWay}" />
         </ScrollViewer>
 
-        <!--  rate line  -->
-        <!--  (e.g. "1 EUR = 1.0842 USD"; updates on every picker change)  -->
+        <!--  rate line:  -->
+        <!--
+            rate date left, rate right
+            (hidden in extended mode)
+        -->
         <Border
             Grid.Row="5"
             Grid.Column="0"
@@ -236,7 +265,8 @@
             Background="Transparent"
             Visibility="{x:Bind ShownUnless(ViewModel.IsExtended), Mode=OneWay}">
             <Grid>
-                <!--  the day the rates are for; (empty on a converter whose units never change)  -->
+                <!--  rate date  -->
+                <!--  (empty on a converter whose units never change)  -->
                 <TextBlock
                     Margin="7,0,0,0"
                     HorizontalAlignment="Left"
@@ -245,6 +275,8 @@
                     Style="{ThemeResource CaptionTextBlockStyle}"
                     Text="{x:Bind ViewModel.DateText, Mode=OneWay}" />
 
+                <!--  rate  -->
+                <!--  (e.g. "1 EUR = 1.0842 USD")  -->
                 <TextBlock
                     x:Name="TextBlock_Rate"
                     Margin="0,0,7,0"
@@ -257,13 +289,17 @@
         </Border>
 
 
-        <!--  extended list  -->
+        <!--  === unit list ===  -->
         <!--
-            every unit but the top one, in place of the bottom picker, the bottom line and the rate line;
-            a click moves its unit and value up into the top line
-            only as high as its rows, up to a share of the page; what it leaves goes to the top line and the pad
-            as many columns as the widest item of each lets fit, filled row by row, set against the right edge
-            a divider under the top line; the footer only holds the empty text while there are no rates
+            every unit but the one of the top line, in place of the bottom line, its unit picker and the rate line
+            (shown only in extended mode)
+
+            first row: list divider
+            second row: unit values
+            third row: empty text
+
+            (as high as its rows, up to a share of the page, see LimitExtendedList; the room it leaves goes to the
+            top line and the keypad)
         -->
         <Grid
             Grid.Row="3"
@@ -278,10 +314,11 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
+            <!--  list divider:  -->
             <!--
-                (the negative sides reach the window edge over the margin of the panel, as on the scientific page;
-                the top margin clears the scroll bar the top line reaches down with, the bottom one leaves the
-                rows 4 below it, the same 4 they keep from the window edge)
+                side margins: -4 reaches over the margin of the panel to the window edges
+                top margin: 4 clears the scroll bar of the top line, which reaches 4 into this row
+                bottom margin: 4 to the unit values, as much as they keep from the window edge
             -->
             <Rectangle
                 Height="1"
@@ -291,12 +328,14 @@
                 RadiusX="0.5"
                 RadiusY="0.5" />
 
+            <!--  unit values:  -->
             <!--
-                (the negative sides put the scroll bar on the window edge, and the padding gives the rows back
-                their place inside the panel margin)
-                the columns touch; each is 14 wider than its widest item, which shows on the left of its values
-                a row pads its text by 4 on the sides, as much as its height leaves above and below it, so the
-                text stands 8 from the window edge and 8 under the line
+                as many columns as fit, filled row by row and set against the right edge (see ExtendedColumnsLayout)
+                (each column is 14 wider than its widest unit value, which shows on the left of the text; the columns
+                touch)
+
+                side margins: -4 puts the scroll bar on the window edge
+                side padding: 4 keeps the unit values inside the margin of the panel
             -->
             <ScrollViewer
                 Grid.Row="1"
@@ -310,7 +349,14 @@
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:UnitValue">
-                            <!--  the value in the primary text color, the unit after it in the secondary one  -->
+                            <!--  unit value:  -->
+                            <!--
+                                the value, then the symbol of its unit in the secondary text color
+                                (a click moves both up into the top line)
+
+                                side padding: 4, as much as the height of 28 leaves above and below the text;
+                                so the text stands 4 + 4 = 8 from the window edge and 8 under the list divider
+                            -->
                             <Button
                                 Height="28"
                                 Padding="4,0,4,0"
@@ -338,6 +384,8 @@
                 </ItemsRepeater>
             </ScrollViewer>
 
+            <!--  empty text  -->
+            <!--  (shown only while there are no units to list, e.g. without any rates)  -->
             <Grid
                 Grid.Row="2"
                 Height="26"
@@ -353,11 +401,17 @@
         </Grid>
 
 
-        <!--  input buttons  -->
+        <!--  === keypad ===  -->
         <!--
-            (grows in through PadEntrance)
-            every key converts at once, so there is no equals key; its slot stays empty, and so does
-            the refresh slot of a converter without a refresh
+            first row: refresh key, clear key, delete key
+            second row: 7, 8, 9
+            third row: 4, 5, 6
+            fourth row: 1, 2, 3
+            fifth row: decimal key, 0, empty
+
+            (no equals key, since every key converts at once)
+            (the place of the refresh key stays empty on a converter without a refresh)
+            (grows in on every way onto the page, see PadEntrance)
         -->
         <Grid
             x:Name="Pad"

@@ -7,10 +7,10 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace FluentMath.Views
 {
-    // the release notes dialog:
-    // every published version from 2.0.0; XAML unlike the other dialogs, since a NavigationView driving a
-    // Frame reads far better as markup
-    // the cached history shows at once and the refresh replaces it, so it works offline too
+    // the release history:
+    // one release tab per published minor and major release from 2.0.0 on, over the release page of the chosen one
+    //
+    // the saved releases show at once and are replaced once newer ones are fetched, so the dialog works offline too
     public sealed partial class ReleaseNotesDialog : ContentDialog
     {
         // === fields ===
@@ -18,7 +18,8 @@ namespace FluentMath.Views
         private List<ReleaseEntry> _releases = new List<ReleaseEntry>();
 
         // --- dialog geometry ---
-        // in px; the window can be far narrower than the dialog, so both sides are capped to a share of it
+        // in px
+        // (both sides are capped to a share of the window, which can be far smaller than the dialog)
         private const double DialogWidth = 550;
         private const double MaxDialogHeight = 740;
         private const double MinDialogHeight = 400;
@@ -36,11 +37,13 @@ namespace FluentMath.Views
 
         // === lifecycle ===
 
+        // the dialog opened:
+        // shows the saved releases, or the loading ring without any, and fetches the missing ones
         private async void Dialog_Loaded(object sender, RoutedEventArgs e)
         {
             ResizeToWindow();
 
-            // a ContentDialog cannot be resized by hand, so it follows the window
+            // follows the size of the window, since a dialog cannot be resized by hand
             if (this.XamlRoot != null) this.XamlRoot.Changed += OnXamlRootChanged;
             this.Closed += (_, _) =>
             {
@@ -53,26 +56,26 @@ namespace FluentMath.Views
             if (cached.Count > 0) Populate(cached);
             else SetBusy(true);
 
-            // GitHub only when the cache misses a release, see EnsureCurrentAsync
+            // asks GitHub only when a release is missing (see EnsureCurrentAsync)
             var fresh = await catalog.EnsureCurrentAsync();
 
             SetBusy(false);
 
             if (fresh != null && fresh.Count > 0)
             {
-                // only on a real change, or the selection resets for nothing
+                // fills the release tabs again only for another number of releases, since that resets the selection
                 if (fresh.Count != _releases.Count) Populate(fresh);
             }
             else if (_releases.Count == 0)
             {
-                // only a fetch that did not come back gets here
+                // nothing saved and nothing fetched
                 ShowStatus("The release history could not be loaded, and nothing has been saved yet");
             }
         }
 
         private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => ResizeToWindow();
 
-        // fixed width and a height that follows the window, both capped by it
+        // sizes the dialog: a fixed width and a share of the window height, neither larger than the window
         private void ResizeToWindow()
         {
             var size = this.XamlRoot?.Size ?? default;
@@ -85,8 +88,15 @@ namespace FluentMath.Views
         }
 
 
-        // === navigation ===
+        // === dialog header ===
 
+        // close-button: closes the release history
+        private void CloseButton_Click(object sender, RoutedEventArgs e) => this.Hide();
+
+
+        // === release tabs ===
+
+        // fills the release tabs and selects the newest release
         private void Populate(IReadOnlyList<ReleaseEntry> releases)
         {
             _releases = releases.ToList();
@@ -107,22 +117,17 @@ namespace FluentMath.Views
             if (ReleaseNav.MenuItems.Count > 0) ReleaseNav.SelectedItem = ReleaseNav.MenuItems[0];
         }
 
+        // release tabs: a release was chosen
         private void ReleaseNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
             if (args.SelectedItem is not NavigationViewItem item || item.Tag is not ReleaseEntry release) return;
 
-            // the recommended transition (the vertical entrance for a left pane), so a release
-            // change reads like any page change
+            // takes the transition the NavigationView recommends, a slide toward the chosen release tab
             ReleaseFrame.Navigate(typeof(ReleaseNotesPage), release, args.RecommendedNavigationTransitionInfo);
         }
 
 
-        // === user interaction ===
-
-        private void CloseButton_Click(object sender, RoutedEventArgs e) => this.Hide();
-
-
-        // === private helpers ===
+        // === release page ===
 
         private void SetBusy(bool busy)
         {
@@ -130,6 +135,7 @@ namespace FluentMath.Views
             LoadingRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // shows the status text in place of the release page
         private void ShowStatus(string message)
         {
             StatusText.Text = message;

@@ -7,6 +7,8 @@ using Windows.Foundation;
 
 namespace FluentMath.Views
 {
+    // the currency page:
+    // the converter panel for currencies, at the daily reference rates of the European Central Bank
     public sealed partial class CurrencyPage : Page, ICompactPage, IKeyboardPage
     {
         public CurrencyPage()
@@ -16,7 +18,9 @@ namespace FluentMath.Views
                 App.Settings, SettingsService.Instance.Converter);
         }
 
-        // the live feed, kept on disk for the next time it cannot be reached; else the kept one; else none
+        // the rates, null when there are none:
+        // - feed reachable: its rates, also saved to disk
+        // - feed not reachable: the rates saved last
         private static RateTable? LoadRates()
         {
             try
@@ -31,9 +35,15 @@ namespace FluentMath.Views
             }
         }
 
+
+        // === compact mode ===
+
         public Size CompactStartSize => Panel.CompactStartSize;
         public Size CompactMinSize => Panel.CompactMinSize;
         public void SetCompactLayout(bool compact) => Panel.SetCompactLayout(compact);
+
+
+        // === keyboard ===
 
         public PadKind KeyPad => PadKind.Converter;
         public void Press(string sign) => Panel.Press(sign);

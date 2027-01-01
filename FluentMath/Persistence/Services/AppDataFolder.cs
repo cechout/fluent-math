@@ -5,25 +5,32 @@ using Windows.Storage;
 
 namespace FluentMath.Persistence.Services
 {
-    // where the json files live:
-    // %LocalAppData%\FluentMath for the installer build, the package LocalState for the store build, and a
-    // Persistence folder next to the exe for the portable build
+    // the app data folder:
+    // decides where the json files live, by the distribution channel
     //
-    // the store build asks the app model rather than building the path: msix redirects a write to
-    // %LocalAppData% into the package, so the literal path works for the app but sends "Open" to an empty
-    // folder in an Explorer outside it; LocalState is the one both agree on, and goes with an uninstall
+    // - installer: %LocalAppData%\FluentMath
+    // - store: the LocalState folder of the package
+    // - portable: a Persistence folder next to the exe
+    //
+    // the store build asks ApplicationData for the path instead of building it from %LocalAppData%:
+    // - msix redirects a write to %LocalAppData% into the package, so the app itself would work with that path;
+    //   Explorer runs outside the package, so "Open" on the "App Data Folder" card would show an empty folder
+    // - LocalState is the same folder for the app and for Explorer, and an uninstall removes it
     public static class AppDataFolder
     {
         // === fields ===
 
         private const string LocalFolderName = "FluentMath";
 
-        // next to the exe, so the whole state travels with the folder; (portable build only)
+        // next to the exe, so the whole state travels with the app folder
+        // (portable build only)
         private const string PortableFolderName = "Persistence";
 
 
         // === public api ===
 
+        // the folder for this build;
+        // %LocalAppData%\FluentMath where the folder of a store or portable build cannot be used
         public static string Resolve()
         {
             if (AppDistribution.IsPackaged)
@@ -32,7 +39,7 @@ namespace FluentMath.Persistence.Services
                 {
                     return ApplicationData.Current.LocalFolder.Path;
                 }
-                catch { /* no app data for this identity; the per user folder below still keeps the state */ }
+                catch { /* no app data for this package; %LocalAppData% below takes over */ }
             }
 
             string localAppData = Path.Combine(
@@ -45,14 +52,15 @@ namespace FluentMath.Persistence.Services
                 string? appFolder = Path.GetDirectoryName(Environment.ProcessPath);
                 if (string.IsNullOrEmpty(appFolder)) return localAppData;
 
-                // created on the spot as the write check; a zip unpacked somewhere read only would drop every save
+                // creates the Persistence folder at once, which doubles as the write check:
+                // in a zip unpacked somewhere read only it throws, where every later save would be lost silently
                 string portableFolder = Path.Combine(appFolder, PortableFolderName);
                 Directory.CreateDirectory(portableFolder);
                 return portableFolder;
             }
             catch
             {
-                // an unusable app folder; the per user folder then
+                // the app folder cannot be written; %LocalAppData% takes over
                 return localAppData;
             }
         }

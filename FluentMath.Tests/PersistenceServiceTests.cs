@@ -9,7 +9,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the disk layer, each test in a folder of its own
+    // the tests of PersistenceService:
+    // each test runs in a temp folder of its own, which is deleted after the test
     public class PersistenceServiceTests : IDisposable
     {
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "FluentMathTests", Guid.NewGuid().ToString("N"));
@@ -115,6 +116,7 @@ namespace FluentMath.Tests
             Assert.Equal(new[] { "Length" }, loaded.ExtendedConverters);
         }
 
+        // AngleMode.Radians → "Radians", not its number
         [Fact]
         public void EnumsAreWrittenByName()
         {
@@ -160,8 +162,8 @@ namespace FluentMath.Tests
 
         [Theory]
         [InlineData("{ this is not json")]
-        [InlineData("{ \"AngleMode\": \"Turns\" }")] // an enum name no build knows
-        [InlineData("{ \"NumberDigits\": \"four\" }")]
+        [InlineData("{ \"AngleMode\": \"Turns\" }")]   // an enum name no build knows
+        [InlineData("{ \"NumberDigits\": \"four\" }")] // a text for a number
         public void ABrokenFileIsMovedToTheQuarantineAndLoadsAsDefaults(string json)
         {
             WriteRaw(PersistenceService.SettingsFileName, json);
@@ -190,6 +192,7 @@ namespace FluentMath.Tests
             Assert.True(File.Exists(recent));
         }
 
+        // a file last written 90 days ago and quarantined today is still there on the next start
         [Fact]
         public void TheRetentionCountsFromTheQuarantineNotFromTheLastWrite()
         {

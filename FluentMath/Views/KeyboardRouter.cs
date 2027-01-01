@@ -11,19 +11,20 @@ using Windows.UI.Core;
 
 namespace FluentMath.Views
 {
-    // the physical keyboard and the clipboard, for whichever page the frame shows:
-    // the window root sees every key first, so Enter evaluates even with a pad button focused
+    // the keyboard router:
+    // hands the physical keyboard and the clipboard to the page the frame shows
     //
-    // it stays out of text boxes and open combo boxes; with the focus tabbed into the navigation pane, only
-    // characters, Backspace, Delete and the clipboard keys go to the page, the rest stays the panes
-    //
-    // a held key types once and shows its pad key pressed until it comes up; the repeats of the keyboard are dropped
+    // - order: the window root sees every key first, so Enter calculates even with a key of the keypad focused
+    // - a text box or an open combo box: keeps its keys
+    // - focus tabbed into the navigation pane: Enter, Escape and the arrows stay there; characters, Backspace,
+    //   Delete and the Ctrl keys still go to the page
+    // - a held key: types once and shows its key pressed until it comes up; its repeats are dropped
     public sealed class KeyboardRouter
     {
         private readonly Frame _frame;
 
-        private VirtualKey _lastDown; // the key a character that follows was typed with
-        private (IKeyboardPage Page, VirtualKey Key)? _held; // the press whose pad key is shown down
+        private VirtualKey _lastDown; // the key the next character is typed with
+        private (IKeyboardPage Page, VirtualKey Key)? _held; // the key held down, and the page that shows it pressed
 
         public KeyboardRouter(UIElement root, Frame frame)
         {
@@ -39,6 +40,7 @@ namespace FluentMath.Views
 
         // === keys ===
 
+        // a key went down: Ctrl letters and the keys without a character go to the page
         private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
             bool repeat = e.KeyStatus.WasKeyDown;
@@ -49,15 +51,15 @@ namespace FluentMath.Views
             DependencyObject? focused = FocusedElement(sender);
             bool inPage = IsForPage(focused);
 
-            // Space presses a button only where the Tab key put the focus, never the one a click left it on
-            // (a dead ^ waiting for the Space is lost with it; ^ followed by the digit still types both)
+            // Space presses a button only where the Tab key put the focus, never one a click left it on
+            // (a dead ^ that waits for the Space is lost with it: ^ Space → nothing, ^ 2 → ^2)
             if (e.Key == VirtualKey.Space && !IsKeyboardFocused(focused))
             {
                 e.Handled = true;
                 return;
             }
 
-            // Ctrl letters, unless Alt is down too; an AltGr character is Ctrl+Alt
+            // Ctrl letters, but not with Alt, since AltGr arrives as Ctrl+Alt and types a character
             if (IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Menu))
             {
                 if (e.Key == VirtualKey.C) { if (!repeat) Copy(page); }
@@ -85,17 +87,19 @@ namespace FluentMath.Views
             };
             if (sign == null) return;
 
-            // Enter of the converter has nothing to do, and still must not click a focused key
+            // Enter does nothing on a converter page, but is taken, so it never clicks a focused key
             if (page.KeyPad != PadKind.Converter || sign != KeyMap.Calculate) Press(page, sign, e.Key, repeat);
             e.Handled = true;
         }
 
+        // a key came up: its key on the keypad shows released
         private void Root_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
         {
             if (_held is { Key: VirtualKey key } && key == e.Key) ReleaseHeld();
         }
 
-        // Ctrl letters arrive here as control characters and are left out
+        // a character was typed: the page types its sign
+        // (a Ctrl letter arrives as a control character and is left out)
         private void Root_CharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs e)
         {
             if (Page is not IKeyboardPage page || IsTyping(sender) || e.Character < ' ') return;
@@ -107,7 +111,8 @@ namespace FluentMath.Views
             e.Handled = true;
         }
 
-        // a repeat is taken and dropped, so it reaches no focused button either
+        // types a sign on the page and holds its key;
+        // a repeat does nothing, but its caller marks it handled, so it reaches no focused button
         private void Press(IKeyboardPage page, string sign, VirtualKey key, bool repeat)
         {
             if (repeat) return;
@@ -117,7 +122,8 @@ namespace FluentMath.Views
             _held = (page, key);
         }
 
-        // also when the window loses the keyboard, which then never sees the key come up
+        // shows the held key released
+        // (MainWindow calls it when the window is deactivated, which then never sees the key come up)
         public void ReleaseHeld()
         {
             _held?.Page.Release();
@@ -137,6 +143,7 @@ namespace FluentMath.Views
             return sender is UIElement { XamlRoot: XamlRoot root } ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
         }
 
+        // whether the focus is in a text box or an open combo box, which keeps its keys
         private static bool IsTyping(object sender)
         {
             return FocusedElement(sender) switch
@@ -147,9 +154,11 @@ namespace FluentMath.Views
             };
         }
 
-        // whether Enter, Escape and the arrows go to the page: with the focus in the frame, with none at all
-        // (the way the window opens), or with a focus outside it that a click left rather than the Tab key
-        // (the clicked navigation item, or the menu button a closed pane hands its focus back to)
+        // whether Enter, Escape and the arrows go to the page:
+        // - no focus at all: yes (the window opens without one)
+        // - focus in the frame: yes
+        // - focus outside, left by a click: yes (a clicked navigation entry, or the hamburger button)
+        // - focus outside, put there by the Tab key: no
         private bool IsForPage(DependencyObject? element)
         {
             if (element == null || IsInFrame(element)) return true;
@@ -174,7 +183,7 @@ namespace FluentMath.Views
 
         // === clipboard ===
 
-        // the right-click menus call these too
+        // "Copy" and "Paste" of the right click menu (see ClipboardMenu)
         public void CopyFromPage()
         {
             if (Page is IKeyboardPage page) Copy(page);
@@ -192,7 +201,7 @@ namespace FluentMath.Views
             get
             {
                 try { return Clipboard.GetContent().Contains(StandardDataFormats.Text); }
-                catch (Exception) { return false; } // the clipboard is held by another app for a moment
+                catch (Exception) { return false; } // another app holds the clipboard for a moment
             }
         }
 
@@ -204,7 +213,7 @@ namespace FluentMath.Views
             package.SetText(text);
 
             try { Clipboard.SetContent(package); }
-            catch (Exception) { } // the clipboard is held by another app; the copy is lost, as in Notepad
+            catch (Exception) { } // another app holds the clipboard; the copy is lost
         }
 
         private static async void Paste(IKeyboardPage page)
@@ -217,7 +226,7 @@ namespace FluentMath.Views
                 string text = await content.GetTextAsync();
                 page.Paste(text);
             }
-            catch (Exception) { } // the clipboard is held by another app, or changed while it was read
+            catch (Exception) { } // another app holds the clipboard, or it changed while it was read
         }
     }
 }

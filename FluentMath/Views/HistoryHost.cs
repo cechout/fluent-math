@@ -8,24 +8,26 @@ using System;
 
 namespace FluentMath.Views
 {
-    // where a calculator shows its history:
-    // docked in a pane beside the calculator once the page is wide enough, with a splitter between them,
-    // else in a sheet that slides up over the pad; one HistoryPanel, moved to whichever is in use
-    // (the page owns the markup and hands its parts in, both calculator pages share this)
+    // the place of the history on a calculator page:
+    // - wide page: the history pane beside the calculator, with the history splitter between them
+    // - narrow page: the history sheet, which slides up over the keypad
+    //
+    // one history list, moved to whichever of the two is in use
+    // (both calculator pages share this class; a page owns the markup and hands its parts in)
     internal sealed class HistoryHost
     {
-        // --- docking ---
-        // in px; first cut
-        private const double DockFromWidth = 560; // the page width the pane docks from
+        // --- history pane ---
+        // in px (first cut)
+        private const double DockFromWidth = 560; // the page width the history pane shows from
         private const double PaneStartWidth = 240;
         private const double PaneMinWidth = 160;
         private const double CalculatorMinWidth = 300;
-        private const double SplitterBandWidth = 9; // the grab band, the divider in its middle
+        private const double SplitterBandWidth = 9; // the history splitter, with the history divider in its middle
 
-        // --- sheet ---
-        // the page margin the sheet reaches over to the window edges, in px
-        private const double PageMargin = 4;
-        // the slide, with the pad entrance ease; first cut
+        // --- history sheet ---
+        private const double PageMargin = 4; // in px; the history sheet reaches over it to the window edges
+
+        // the slide, on the ease of PadEntrance (first cut)
         private static readonly TimeSpan SlideInTime = TimeSpan.FromMilliseconds(367);
         private static readonly TimeSpan SlideOutTime = TimeSpan.FromMilliseconds(167);
         private const double EaseExponent = 5;
@@ -45,12 +47,12 @@ namespace FluentMath.Views
 
         private bool _isCompact;
         private bool _isWide;
-        private bool _isOpen; // closed the first time, then kept for the session, narrow or wide
+        private bool _isOpen; // the history is open, in the history pane or the history sheet; kept until the app ends
         private bool _isSheetShown;
         private double _paneWidth = PaneStartWidth;
         private Storyboard? _sheetMotion;
-        private double? _titleBarDivider; // where the divider was last reported to the title bar
-        private bool _isLoaded; // a cached page off screen still sees every layout pass
+        private double? _titleBarDivider; // the x last reported for the title bar divider
+        private bool _isLoaded; // the page is on screen; a cached page off screen still gets layout passes
 
 
         // === constructor ===
@@ -73,7 +75,7 @@ namespace FluentMath.Views
             _panel.ViewModel = viewModel;
             _panel.EntryRecalled += (s, e) => CloseSheet();
 
-            // from just under the input line, over the caret bar and the pad, to the window edges
+            // lays the history sheet over the caret bar and the keypad, out to the window edges
             double caretBar = (double)Application.Current.Resources["BarKeyHeight"];
             _sheet.Margin = new Thickness(-PageMargin, -caretBar, -PageMargin, -PageMargin);
             _sheet.RenderTransform = _slide;
@@ -81,7 +83,7 @@ namespace FluentMath.Views
             _dismiss.Tapped += (s, e) => CloseSheet();
             _page.SizeChanged += (s, e) => Update();
 
-            // the title bar continues the divider; any layout pass can move it, a drag or a resize
+            // keeps the title bar divider over the history divider, which any layout pass can move
             _page.LayoutUpdated += (s, e) => ReportTitleBarDivider();
             _page.Loaded += (s, e) =>
             {
@@ -100,9 +102,9 @@ namespace FluentMath.Views
 
         // === public api ===
 
-        // compact mode shows no history
-        public bool IsAvailable => !_isCompact;
+        public bool IsAvailable => !_isCompact; // false in compact mode, which shows no history
 
+        // opens or closes the history
         public void Toggle()
         {
             if (_isCompact) return;
@@ -111,20 +113,21 @@ namespace FluentMath.Views
             Update(animated: true);
         }
 
+        // compact mode on or off: hides the history, or shows it again as it was
         public void SetCompact(bool compact)
         {
             _isCompact = compact;
             Update();
         }
 
-        // a way back to the page; the settings may have changed the decimal mark
+        // draws the history entries again, for a changed decimal mark or digit grouping
         public void Redraw() => _panel.Redraw();
 
 
-        // === docking ===
+        // === history pane ===
 
-        // open or closed stays as it was across a change between narrow and wide, only the place changes
-        // (that change is not animated; a toggle is)
+        // shows the history where it belongs: in the history pane, in the history sheet, or nowhere
+        // (animated for a toggle only; a page that turns wide or narrow moves the open history at once)
         private void Update(bool animated = false)
         {
             _isWide = !_isCompact && _page.ActualWidth >= DockFromWidth;
@@ -134,7 +137,8 @@ namespace FluentMath.Views
             ShowPressed();
         }
 
-        // the pane keeps its width as the window changes, the calculator takes the rest
+        // shows or hides the history pane;
+        // it keeps its width as the window changes, and the calculator takes the rest
         private void ShowDock(bool show)
         {
             bool shown = _dock.Visibility == Visibility.Visible;
@@ -155,7 +159,7 @@ namespace FluentMath.Views
 
             if (shown) _paneWidth = PaneWidthNow();
 
-            // a pane dragged wide gives way before the calculator gets narrower than its floor
+            // narrows a wide history pane before the calculator gets narrower than CalculatorMinWidth
             double room = _page.ActualWidth - 2 * PageMargin - SplitterBandWidth - CalculatorMinWidth;
             _paneWidth = Math.Max(PaneMinWidth, Math.Min(_paneWidth, room));
 
@@ -170,7 +174,8 @@ namespace FluentMath.Views
         }
 
 
-        // the x of the line in the window, null while the pane is not docked or the page is not shown
+        // tells the title bar divider the x of the history divider in the window;
+        // null while the history pane is hidden or the page is off screen
         private void ReportTitleBarDivider()
         {
             double? x = null;
@@ -185,16 +190,17 @@ namespace FluentMath.Views
             MainWindow.Instance.ShowTitleBarDivider(this, x);
         }
 
-        // the width the splitter or the last show left, before the layout pass that makes it actual
+        // the width of the history pane as it is set, which a layout pass may not have made actual yet
         private double PaneWidthNow()
         {
             return _paneColumn.Width.IsAbsolute ? _paneColumn.Width.Value : _paneColumn.ActualWidth;
         }
 
 
-        // === sheet ===
+        // === history sheet ===
 
-        // a tap beside the sheet or a click on an entry closes it
+        // closes the history while it shows in the history sheet
+        // (called by a tap beside the history sheet and by a click on a history entry)
         private void CloseSheet()
         {
             if (!_isSheetShown) return;
@@ -203,6 +209,7 @@ namespace FluentMath.Views
             Update(animated: true);
         }
 
+        // shows or hides the history sheet, sliding up or down when animated
         private void ShowSheet(bool show, bool animated)
         {
             if (show == _isSheetShown) return;
@@ -222,7 +229,7 @@ namespace FluentMath.Views
                     return;
                 }
 
-                // the height is only known after a layout pass
+                // lays the history sheet out first, since the slide starts from its height
                 _sheet.UpdateLayout();
                 Slide(_sheet.ActualHeight, 0, SlideInTime, null);
                 return;
@@ -241,6 +248,7 @@ namespace FluentMath.Views
             });
         }
 
+        // slides the history sheet from one offset to another; done runs at the end
         private void Slide(double from, double to, TimeSpan time, Action? done)
         {
             _sheetMotion?.Stop();
@@ -266,6 +274,7 @@ namespace FluentMath.Views
 
         // === helpers ===
 
+        // moves the one history list into the history pane or the history sheet
         private void MoveTo(Border host)
         {
             if (_panel.Parent == host) return;
@@ -274,7 +283,7 @@ namespace FluentMath.Views
             host.Child = _panel;
         }
 
-        // a toggle that switches a mode is an accent key while on
+        // history-button: an accent button while the history is open
         private void ShowPressed()
         {
             bool on = _isOpen && !_isCompact;

@@ -9,21 +9,25 @@ using FluentMath.Persistence.Services;
 
 namespace FluentMath.Distribution
 {
-    // one published release for the history; (UpdateInfo carries the asset and knows the latest only)
+    // one published release in the release history
+    // (UpdateInfo is the counterpart of the update check: the latest release only, with its asset)
     public record ReleaseEntry(
-        string Version, // three part, no v, e.g. "2.3.0"
+        string Version, // three parts without the v, e.g. "2.3.0"
         string TagName,
         string Name,
         DateTimeOffset PublishedAt,
-        string Notes, // raw markdown body
+        string Notes, // the raw markdown body
         string ReleaseUrl
     );
 
 
     // the release catalog:
-    // every published minor and major release from 2.0.0, for the release notes dialog; apart from UpdateService,
-    // which asks "anything newer" per start, this asks "what changed, ever" when the dialog opens
-    // not gated on the startup check (opening the dialog is asking); cached on disk for offline use
+    // every published minor and major release from 2.0.0 on, for the release history
+    //
+    // - when it asks: only when the release history opens, also with the startup check switched off
+    //   (opening the release history is asking)
+    // - disk copy: the last fetched list, so the release history shows offline
+    // - UpdateService: asks GitHub for the latest release only, to find an update
     public class ReleaseCatalog
     {
         // === fields ===
@@ -31,10 +35,11 @@ namespace FluentMath.Distribution
         private const string ReleasesUrl = "https://api.github.com/repos/cechout/fluent-math/releases?per_page=100";
         private const string CacheFileName = "releases.json";
 
-        // what the network can rebuild, apart from the state files; deleting it loses no setting
+        // holds what the network can bring back, apart from the state files;
+        // deleting the folder loses no setting
         private const string CacheFolderName = "cache";
 
-        // older is the WPF build, which has no banner and no notes worth showing here
+        // the oldest release of the catalog; the ones before it are the WPF build, without a banner
         private static readonly Version MinimumVersion = new Version(2, 0, 0);
 
         private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions { WriteIndented = true };
@@ -53,12 +58,16 @@ namespace FluentMath.Distribution
 
         // === public api ===
 
-        // fetched or read this session, newest first
+        // the releases fetched or read from disk in this run, newest first; empty before either
         public IReadOnlyList<ReleaseEntry> Releases => _releases ?? Array.Empty<ReleaseEntry>();
 
-        // what the dialog calls; the disk copy holds until a release is missing, so an open costs none of the 60 hourly
-        // GitHub requests; null = nothing fetched, keep what is shown
-        // one fetch per run at most, so a local build numbered above every release does not request on every open
+        // fetches the releases when the disk copy is empty or misses one;
+        // null when nothing was fetched, so the caller keeps what it shows
+        //
+        // - a complete disk copy is not fetched again, so opening the release history costs none of the 60 requests
+        //   GitHub allows per hour
+        // - one fetch per run at most, so a local build numbered above every release does not ask at every opening
+        //   (a failed fetch counts)
         public async Task<IReadOnlyList<ReleaseEntry>?> EnsureCurrentAsync()
         {
             var cached = LoadCached();
@@ -71,7 +80,8 @@ namespace FluentMath.Distribution
             return await RefreshAsync();
         }
 
-        // the disk copy, for before the network answers and without one
+        // the releases of this run, or else the disk copy; empty without one
+        // (what the release history shows before GitHub answers, and offline)
         public IReadOnlyList<ReleaseEntry> LoadCached()
         {
             if (_releases != null) return _releases;
@@ -86,14 +96,15 @@ namespace FluentMath.Distribution
             }
             catch (Exception ex)
             {
-                // a broken cache is not worth failing over, a refresh replaces it
+                // an unreadable disk copy counts as none; the next fetch overwrites it
                 Debug.WriteLine($"[ReleaseCatalog] cache read failed: {ex.Message}");
             }
 
             return Releases;
         }
 
-        // null when GitHub is unreachable; the cache stays
+        // fetches every release from GitHub and writes the disk copy;
+        // null when GitHub is unreachable or lists no usable release, and the disk copy stays
         public async Task<IReadOnlyList<ReleaseEntry>?> RefreshAsync()
         {
             try
@@ -118,15 +129,17 @@ namespace FluentMath.Distribution
 
         // === private helpers ===
 
-        // a release the catalog ought to carry is missing: the newest one the update check found (once it ran), or the
-        // running version (always known, so this works with the check off)
-        // the catalog lists x.y.0 only, so a patch matches its minor; (or 2.3.1 would look missing forever)
+        // whether the catalog misses a release it should hold:
+        // - the latest release the update check found, once it ran
+        // - the running version, which is known even with the startup check switched off
         private bool IsMissingLatest()
         {
             return IsMissing(UpdateService.Instance.LatestRelease?.Version)
                 || IsMissing(UpdateService.CurrentVersion);
         }
 
+        // whether the catalog lacks the minor release a version belongs to:
+        // 2.4.1 → looks for 2.4.0
         private bool IsMissing(string? version)
         {
             if (string.IsNullOrWhiteSpace(version)) return false;
@@ -135,7 +148,15 @@ namespace FluentMath.Distribution
             return !Releases.Any(entry => entry.Version == $"{parsed.Major}.{parsed.Minor}.0");
         }
 
-        // skips drafts and prereleases like the updater, anything below 2.0.0, and patches (their minor says it all)
+        // reads the releases out of the GitHub response, newest first;
+        // leaves out:
+        // - drafts and prereleases
+        // - everything below MinimumVersion
+        // - patches, which belong to their minor release
+        //
+        // tag "v2.4.0" → "2.4.0"
+        // tag "v2.4.1" → left out, a patch
+        // tag "v1.3.0" → left out, below MinimumVersion
         private static List<ReleaseEntry> Parse(string json)
         {
             var entries = new List<ReleaseEntry>();
@@ -170,7 +191,7 @@ namespace FluentMath.Distribution
                     Text(element, "html_url")));
             }
 
-            // the api answers newest first; the dialog depends on it, so it is sorted anyway
+            // sorts by date, since the release history opens on the first entry (GitHub sends the newest first anyway)
             return entries.OrderByDescending(e => e.PublishedAt).ToList();
         }
 
@@ -191,12 +212,12 @@ namespace FluentMath.Distribution
             }
             catch (Exception ex)
             {
-                // a read only or full disk costs the offline copy only
+                // a read only or full disk costs the disk copy only; the releases of this run stay
                 Debug.WriteLine($"[ReleaseCatalog] cache write failed: {ex.Message}");
             }
         }
 
-        // under the app data folder, so a portable copy keeps it on its drive
+        // under the app data folder, so the portable build keeps its disk copy next to the exe
         private static string CacheFolder() =>
             Path.Combine(PersistenceService.Instance.RootFolder, CacheFolderName);
 

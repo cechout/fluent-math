@@ -4,15 +4,16 @@ using FluentMath.Models;
 
 namespace FluentMath.Tests
 {
-    // drives MathInputManager the way the keypad does, so a test can be written as the run of keys that
-    // produces the formula instead of as a hand-built token tree
+    // the keys of the engine tests:
+    // drives MathInputManager as the keypad does, so a test is written as the run of keys that types the formula:
+    // Press("1", "+", "2") → 1+2
     //
-    // anything that is not a known key name goes in character by character as digits, which is what makes
-    // "125" one argument instead of three
+    // a key without a name here is typed character by character, so "125" is one argument instead of three
     internal static class Keys
     {
-        // exactly the names Send knows, for the fuzz to draw from
-        // (not Vocabulary.Commands, whose cmd_ names would be spelled out as digits)
+        // the named keys, for the fuzz and the clone test to run through
+        // (of the decimal prefixes only kilo and micro)
+        // (not Vocabulary.Commands, whose cmd_ names would be typed character by character)
         public static readonly string[] All =
         {
             "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ".",
@@ -93,8 +94,7 @@ namespace FluentMath.Tests
                     manager.AddOperator("÷R");
                     return;
 
-                // the °′″ key, which picks the marker itself
-                case "dms":
+                case "dms": // the °′″ key; the input manager picks the marker
                     manager.AddSexagesimalMarker();
                     return;
 
@@ -182,7 +182,8 @@ namespace FluentMath.Tests
                 return;
             }
 
-            // a decimal prefix by the name of the prefix, pre:kilo
+            // a decimal prefix by its name:
+            // pre:kilo → AddPostfix("kilo")
             if (key.StartsWith("pre:", StringComparison.Ordinal))
             {
                 manager.AddPostfix(key.Substring(4));

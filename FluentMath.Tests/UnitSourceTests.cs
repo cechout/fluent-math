@@ -7,13 +7,15 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // what the converters convert with: the length and volume tables and the currency rates
+    // the unit sources of the converters:
+    // the length and volume tables and the currency rates
     public class UnitSourceTests
     {
         public static TheoryData<string> Tables => new TheoryData<string> { "Length", "Volume" };
 
         private static LinearUnitSource Table(string key) => key == "Length" ? LengthUnits.Create() : VolumeUnits.Create();
 
+        // equal up to the rounding noise of a double, 1e-12 of the expected value
         private static void Close(double expected, double? actual)
         {
             Assert.NotNull(actual);
@@ -23,6 +25,7 @@ namespace FluentMath.Tests
 
         // === tables ===
 
+        // 7 ft → 2.1336 m → 7 ft
         [Theory]
         [MemberData(nameof(Tables))]
         public void EveryUnitRoundTripsThroughEveryOther(string key)
@@ -104,8 +107,8 @@ namespace FluentMath.Tests
         {
             var source = new CurrencyUnitSource(Rates);
 
-            Close(12.5, source.Convert("EUR", "USD", 10));
-            Close(1280, source.Convert("USD", "JPY", 10));
+            Close(12.5, source.Convert("EUR", "USD", 10)); // 10 × 1.25
+            Close(1280, source.Convert("USD", "JPY", 10)); // 10 ÷ 1.25 × 160
         }
 
         [Fact]

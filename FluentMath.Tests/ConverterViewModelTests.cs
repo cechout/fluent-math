@@ -27,13 +27,16 @@ namespace FluentMath.Tests
     }
 
 
-    // the converter keypad: either line takes the input, every key converts, the pair is kept per converter
+    // the converter view model:
+    // either amount line takes the input, every key converts, and the pair of units is kept per converter
     // (PageStateService is one for the process, so every test brings a converter key of its own)
     public class ConverterViewModelTests : IClassFixture<ConverterStateFolder>
     {
         // === helpers ===
 
-        // a: 1, b: 10, c: 100 of a base unit
+        // three units, a on the top line and b on the bottom line:
+        // 1 b = 10 a
+        // 1 c = 100 a
         private static LinearUnitSource Source(string key) => new LinearUnitSource(key, "a", "b", new[]
         {
             ("a", "a", "A", 1.0),
@@ -51,7 +54,7 @@ namespace FluentMath.Tests
                 precision ?? new ConverterSettings());
         }
 
-        // one character per key, like the keypad
+        // presses one key per character; < is the delete key
         private static void Type(ConverterViewModel viewModel, string keys)
         {
             foreach (char key in keys)
@@ -137,6 +140,8 @@ namespace FluentMath.Tests
             Assert.Equal("70", viewModel.TopText);
         }
 
+        // 125 a = 12.5 b, and the delete key edits the 12.5:
+        // 12.5 → 12. → 12
         [Fact]
         public void BackspaceAfterTheSwitchEditsTheValue()
         {
@@ -276,6 +281,9 @@ namespace FluentMath.Tests
             Assert.Equal(1, redraws);
         }
 
+        // 10 EUR = 10.8427 USD:
+        // 2 decimals → 10.84
+        // 0 decimals → 11
         [Fact]
         public void MoneyRoundsToTheCurrencyDecimals()
         {
@@ -438,6 +446,7 @@ namespace FluentMath.Tests
             Assert.Equal("No rates available", ViewModel(new CurrencyUnitSource(() => null)).ExtendedEmptyText);
             Assert.Equal("", ViewModel(new CurrencyUnitSource(() => rates)).ExtendedEmptyText);
         }
+
 
         // === keyboard and clipboard ===
 

@@ -5,8 +5,12 @@ using System.Xml;
 
 namespace FluentMath.Models
 {
-    // pulls the daily reference rates published by the European Central Bank
-    // feed reference: https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html
+    // the rate feed:
+    // downloads the daily reference rates of the European Central Bank;
+    // throws when the feed cannot be reached or read
+    //
+    // references:
+    // https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html
     class GetCurrencyData
     {
         public static RateTable FetchAllRates()
@@ -25,8 +29,10 @@ namespace FluentMath.Models
                 {
                     while (reader.Read())
                     {
-                        // three levels of Cube elements; only the innermost carry the attributes of a rate
-                        // (the middle one carries the day they are for)
+                        // the feed nests three levels of Cube elements:
+                        // - outer: no attributes (<Cube>)
+                        // - second: the day the rates are for (<Cube time="yyyy-MM-dd">)
+                        // - inner: one currency and its rate (<Cube currency="USD" rate="1.0842"/>)
                         if (reader.NodeType == XmlNodeType.Element && reader.Name == "Cube" && reader.HasAttributes)
                         {
                             string time = reader.GetAttribute("time");

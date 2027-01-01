@@ -6,14 +6,15 @@ using System.Linq;
 namespace FluentMath.Models.Converters
 {
     // the currency converter:
-    // the ECB reference rates, every conversion through the euro;
-    // where the rates come from is handed in, so the models stay out of persistence
+    // the reference rates of the European Central Bank, every conversion through the euro
+    //
+    // the rates come through a function handed in, so the models stay out of persistence
     public class CurrencyUnitSource : IUnitSource
     {
         // === fields ===
 
-        private readonly Func<RateTable?> _loadRates; // null when there are no rates at all
-        private Dictionary<string, double> _rates = new Dictionary<string, double>(); // against the euro
+        private readonly Func<RateTable?> _loadRates; // returns null when there are no rates at all
+        private Dictionary<string, double> _rates = new Dictionary<string, double>(); // per euro, by currency code
 
 
         // === unit source ===
@@ -39,13 +40,16 @@ namespace FluentMath.Models.Converters
 
         // === rates ===
 
-        // a refresh goes the way the start does
+        // loads the rates again, the way the constructor does
         public void Refresh()
         {
             ApplyRates(_loadRates());
         }
 
-        // the unit list is whatever the rates contain; the date is in the region format
+        // takes over a rate table:
+        // - units: every currency in the table
+        // - rate date: in the region format
+        // (without a table both are empty)
         private void ApplyRates(RateTable? rates)
         {
             _rates = rates?.Rates ?? new Dictionary<string, double>();
@@ -53,6 +57,8 @@ namespace FluentMath.Models.Converters
             Units = _rates.Keys.Select(CurrencyHelper.GetInfo).ToList();
         }
 
+        // through the euro, with 1.25 USD and 0.9 CHF per euro:
+        // 10 USD = 10÷1.25×0.9 CHF = 7.2 CHF
         public double? Convert(string fromId, string toId, double value)
         {
             if (!_rates.TryGetValue(fromId, out double fromRate) || !_rates.TryGetValue(toId, out double toRate))

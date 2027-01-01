@@ -3,12 +3,13 @@ using FluentMath.Persistence.Models;
 
 namespace FluentMath.Persistence.Services
 {
-    // the saved window bounds in memory, keyed by window ("Main"); every change goes to disk debounced
+    // the window state service:
+    // holds the saved bounds of every window in memory and saves every change, debounced
     public class WindowStateService
     {
         // === fields ===
 
-        private readonly Dictionary<string, WindowState> _states = new Dictionary<string, WindowState>();
+        private readonly Dictionary<string, WindowState> _states = new Dictionary<string, WindowState>(); // by window key, e.g. "Main"
 
 
         // === singleton instance ===
@@ -23,7 +24,7 @@ namespace FluentMath.Persistence.Services
 
         // === public api ===
 
-        // null when this window has never been saved
+        // the saved bounds of a window; null when the window has never been saved
         public WindowState? GetState(string windowKey)
         {
             return _states.TryGetValue(windowKey, out WindowState? state) ? state : null;
@@ -35,7 +36,7 @@ namespace FluentMath.Persistence.Services
             PersistenceService.Instance.SaveWindowStatesDebounced(_states);
         }
 
-        // persistence
+        // takes over the loaded window bounds
         public void LoadFromDisk(Dictionary<string, WindowState> loaded)
         {
             _states.Clear();

@@ -6,6 +6,11 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
+    // the input engine:
+    // - what a key types into the formula and where it leaves the caret
+    // - where the arrow keys and a click put the caret
+    // - what the delete key takes away
+    // (most tests evaluate the formula, since its value shows where a key landed)
     public class MathInputManagerTests
     {
         private static double Value(MathInputManager manager)
@@ -33,7 +38,8 @@ namespace FluentMath.Tests
             Assert.Equal(3, Keys.Press("125").RootTokens.Count);
         }
 
-        // the input is a sandbox: all of these go in as typed, and the formula is judged once, on =
+        // every key goes in as typed, and the formula is judged once, on =:
+        // 1.2.3 → Syntax ERROR, and only on =
 
         [Fact]
         public void TakesASecondDecimalPointInTheSameNumber()
@@ -49,18 +55,17 @@ namespace FluentMath.Tests
             Assert.Single(Keys.Press("*").RootTokens);
             Assert.Equal(EvaluationError.Syntax, ErrorOf(Keys.Press("*", "5")));
 
-            // a leading minus still reads as a sign
-            Assert.Equal(-5, Value(Keys.Press("-", "5")));
+            Assert.Equal(-5, Value(Keys.Press("-", "5"))); // a leading minus still reads as a sign
         }
 
         [Fact]
         public void TakesAsManyOperatorsInARowAsAreTyped()
         {
-            // both stay, so a mistyped plus can be seen
+            // both operators stay, so a mistyped + can be seen
             Assert.Equal(4, Keys.Press("6", "+", "*", "3").RootTokens.Count);
             Assert.Equal(EvaluationError.Syntax, ErrorOf(Keys.Press("6", "+", "*", "3")));
 
-            // a run of signs is still a run of signs and evaluates
+            // a run of signs evaluates: −−5 = 5
             Assert.Equal(5, Value(Keys.Press("-", "-", "5")));
         }
 
@@ -74,8 +79,7 @@ namespace FluentMath.Tests
         [Fact]
         public void TakesTheExponentKeyAnywhere()
         {
-            // times and the power token; the one and the zero moved into the base
-            Assert.Equal(2, Keys.Press("exp").RootTokens.Count);
+            Assert.Equal(2, Keys.Press("exp").RootTokens.Count); // × and the power; the 1 and the 0 stand in its base
             Assert.Equal(3, Keys.Press("pi", "exp").RootTokens.Count);
             Assert.Equal(Math.PI * 1000, Value(Keys.Press("pi", "exp", "3")), 9);
         }
@@ -95,55 +99,64 @@ namespace FluentMath.Tests
         [Fact]
         public void PutsTheTimesTenBackWhenAScientificTokenDissolves()
         {
-            // the power dissolves and its ten stays, so 3x10^5 becomes 3×105 rather than 35
+            // the power dissolves and its ten stays:
+            // 3×10⁵ → 3×105, not 35
             MathInputManager manager = Keys.Press("3", "exp", "5", "left", "back");
 
             Assert.Equal(3.0 * 105.0, Value(manager));
 
-            // the caret stays where the structure boundary was, between the ten and the exponent
+            // the caret stays where the two slots met, between the 10 and the 5:
+            // 9 → 3×1095
             manager.AddNumber("9");
             Assert.Equal(3.0 * 1095.0, Value(manager));
         }
 
-        // every caret position in 3x10^5 and what Backspace does from it, as one table
+        // the delete key in 3×10⁵, from every caret position of the power, | the caret:
+        // 1. behind the 5:     3×(10)^(5|) → 3×10 with an empty exponent, a Syntax ERROR
+        // 2. before the 5:     3×(10)^(|5) → 3×105
+        // 3. behind the 10:    3×(10|)^(5) → 3×1⁵
+        // 4. inside the 10:    3×(1|0)^(5) → 3×0⁵
+        // 5. before the 10:    3×(|10)^(5) → 3×105
+        // 6. behind the power: 3×(10)^(5)| → 3×, a Syntax ERROR
         [Fact]
         public void BackspacesOutOfATimesTenPowerFromEveryCaretPosition()
         {
-            // row 0, caret right of the 5, inside the exponent: the 5 goes and the empty power stays
+            // 1. behind the 5
             MathInputManager insideAtEnd = Keys.Press("3", "exp", "5", "back");
             Assert.Equal(EvaluationError.Syntax, ErrorOf(insideAtEnd));
 
-            // row 1, caret left of the 5: the power dissolves into 3*105
+            // 2. before the 5
             Assert.Equal(315, Value(Keys.Press("3", "exp", "5", "left", "back")));
 
-            // row 2, caret right of the ten: a digit comes off it, leaving 3*1^5
+            // 3. behind the 10
             Assert.Equal(3, Value(Keys.Press("3", "exp", "5", "left", "left", "back")));
 
-            // row 3, caret between the one and the zero: the one goes, leaving 3*0^5
+            // 4. inside the 10
             Assert.Equal(0, Value(Keys.Press("3", "exp", "5", "left", "left", "left", "back")));
 
-            // row 4, caret left of the ten: the power dissolves the same way row 1 does
+            // 5. before the 10
             Assert.Equal(315, Value(Keys.Press("3", "exp", "5", "left", "left", "left", "left", "back")));
 
-            // row 5, caret behind the whole power: it goes in one press and the times is left standing
+            // 6. behind the power
             Assert.Equal(EvaluationError.Syntax, ErrorOf(Keys.Press("3", "exp", "5", "right", "back")));
         }
 
+        // the EXP key types four tokens, and one press takes back only the power:
+        // 3 EXP, delete → 3×10
         [Fact]
         public void LeavesTheTimesTenBehindWhenAnUntouchedExponentIsDeleted()
         {
-            // the EXP key is four keystrokes taken off you, so undoing it takes four too
             MathInputManager manager = Keys.Press("3", "exp", "back");
 
             Assert.Equal(4, manager.RootTokens.Count);
             Assert.Equal(30, Value(manager));
         }
 
+        // measured on the Casio: 2sin(30) with the sin deleted → 230
+        // (the 2 and the 30 end up side by side)
         [Fact]
         public void RunsTwoNumbersTogetherWhenAFunctionDissolves()
         {
-            // confirmed against the FX-991: deleting the sin out of 2sin(30) leaves 230, because the 2
-            // and the 30 end up side by side
             MathInputManager manager = Keys.Press("2", "fn:sin", "30", "left", "left", "back");
 
             Assert.Equal(230, Value(manager));
@@ -152,14 +165,14 @@ namespace FluentMath.Tests
         [Fact]
         public void LeavesTheCaretWhereTheDissolvedSlotBegan()
         {
-            // out of the argument of 2sin(30) the caret belongs in front of the 30, where the argument
-            // began, not behind everything that was salvaged
+            // out of an argument: in front of the 30, where the argument began:
+            // 2sin(|30) → 2|30
             MathInputManager function = Keys.Press("2", "fn:sin", "30", "left", "left", "back");
             function.AddNumber("9");
             Assert.Equal(2930, Value(function));
 
-            // out of an exponent it belongs behind the base, since the base is what stood in front of
-            // the caret before the structure went away
+            // out of an exponent: behind the base, which stood in front of the caret before:
+            // 5^| → 5|
             MathInputManager power = Keys.Press("5", "pow", "7", "back", "back");
             power.AddNumber("9");
             Assert.Equal(59, Value(power));
@@ -180,11 +193,11 @@ namespace FluentMath.Tests
 
         // === navigation ===
 
+        // four times left leaves the fraction, and right steps into the numerator, not over the fraction:
+        // |1/2, then 9 → 91/2
         [Fact]
         public void StepsIntoAStructureFromTheLeft()
         {
-            // four Lefts walk out of the fraction entirely, then Right walks back into the numerator
-            // instead of stepping over the fraction, so the 9 lands in front of the 1
             MathInputManager manager = Keys.Press("1", "frac", "2", "left", "left", "left", "left", "right", "9");
 
             Assert.Equal(91.0 / 2.0, Value(manager));
@@ -198,17 +211,18 @@ namespace FluentMath.Tests
             Assert.Equal(0.75, Value(manager));
         }
 
+        // left out of the radicand lands in the empty index: √8 → ³√8
         [Fact]
         public void ReachesTheIndexOfAPlainSquareRoot()
         {
-            // Left out of the radicand lands in the empty index, which is the only way to fill it
             MathInputManager manager = Keys.Press("sqrt", "8", "left", "left", "3");
 
             Assert.Equal(2, Value(manager), 10);
         }
 
-        // the two arguments of a function sit side by side, so Right walks from the first into the second
-        // and out of the second behind the whole function
+        // the two arguments of a function sit side by side:
+        // - right out of the first: into the second
+        // - right out of the second: behind the whole function
         [Fact]
         public void WalksFromOneArgumentIntoTheNext()
         {
@@ -231,7 +245,8 @@ namespace FluentMath.Tests
             Assert.Empty(gcd.Arguments[1]);
         }
 
-        // both arguments stay standing where the function stood, with the caret where the second one began
+        // both arguments stay where the function stood, the caret where the second one began:
+        // GCD(12,|18) → 12|18
         [Fact]
         public void DissolvesATwoArgumentFunctionFromItsSecondArgument()
         {
@@ -259,7 +274,7 @@ namespace FluentMath.Tests
         {
             MathInputManager manager = Keys.Press("1", "frac", "2");
 
-            Assert.True(manager.SetCursorPosition("0.0@0"));
+            Assert.True(manager.SetCursorPosition("0.0@0")); // token 0, slot 0 (the numerator), place 0
             manager.AddNumber("9");
 
             Assert.Equal(91.0 / 2.0, Value(manager));
@@ -271,8 +286,8 @@ namespace FluentMath.Tests
             MathInputManager manager = Keys.Press("1", "frac", "2");
 
             Assert.False(manager.SetCursorPosition("nonsense"));
-            Assert.False(manager.SetCursorPosition("5.0@0"));
-            Assert.False(manager.SetCursorPosition("0.7@0"));
+            Assert.False(manager.SetCursorPosition("5.0@0")); // no token 5
+            Assert.False(manager.SetCursorPosition("0.7@0")); // a fraction has no slot 7
             Assert.False(manager.SetCursorPosition(""));
 
             manager.AddNumber("9");
@@ -285,20 +300,22 @@ namespace FluentMath.Tests
         [Fact]
         public void DissolvesTheStructureFromEitherSlot()
         {
-            // out of the denominator: the two halves come to stand side by side and the caret stays
-            // where the denominator began
+            // out of the denominator: the two parts stand side by side, the caret where the denominator began:
+            // 1/|2 → 1|2
             MathInputManager denominator = Keys.Press("1", "frac", "2", "left", "back");
             Assert.Equal(12, Value(denominator));
             denominator.AddNumber("9");
             Assert.Equal(192, Value(denominator));
 
-            // out of the numerator: the caret stays in front of everything
+            // out of the numerator: the caret stays in front of both:
+            // |1/2 → |12
             MathInputManager numerator = Keys.Press("1", "frac", "2", "left", "left", "left", "back");
             Assert.Equal(12, Value(numerator));
             numerator.AddNumber("9");
             Assert.Equal(912, Value(numerator));
 
-            // out of an exponent: the base is what stood in front of the caret, so it stays there
+            // out of an exponent: the base stays in front of the caret:
+            // 3^|5 → 3|5
             MathInputManager power = Keys.Press("3", "pow", "5", "left", "back");
             Assert.Equal(35, Value(power));
         }
@@ -346,24 +363,26 @@ namespace FluentMath.Tests
             Assert.Equal(3, Value(Keys.Press("log", "8", "down", "2")), 10);
         }
 
+        // down from the exponent lands at the start of the base, so the 3 goes in front of the 5:
+        // 5² → 35² = 1225
         [Fact]
         public void CrossesDownIntoAPowerBase()
         {
-            // arriving from above lands at the start of the base, so the 3 goes in front of the 5
             Assert.Equal(1225, Value(Keys.Press("5", "pow", "2", "down", "3")));
         }
 
+        // - up: nothing, since the exponent is the upper slot
+        // - down: the start of the 10 under the exponent, so the 9 makes it 910
         [Fact]
         public void WalksBetweenTheTenAndItsExponentWithUpAndDown()
         {
-            // Down reaches the ten the exponent stands on, at its start; Up does nothing, it is the upper slot
             MathInputManager manager = Keys.Press("3", "exp", "5", "up", "down", "9");
 
             Assert.Equal(3 * Math.Pow(910, 5), Value(manager), 0);
         }
 
 
-        // === click addresses ===
+        // === click addresses in the slots ===
 
         [Fact]
         public void PlacesTheCursorInEverySlotOfAStructure()
@@ -378,7 +397,8 @@ namespace FluentMath.Tests
             root.AddNumber("3");
             Assert.Equal(2, Value(root), 10);
 
-            // three tokens: the 3, the times, and the power whose base holds the ten
+            // three tokens: the 3, the ×, and the power with the 10 in its base
+            // (2.1@0: token 2, slot 1 (the exponent), place 0)
             MathInputManager scientific = Keys.Press("3", "exp", "5");
             Assert.True(scientific.SetCursorPosition("2.1@0"));
             scientific.AddNumber("1");
@@ -396,17 +416,17 @@ namespace FluentMath.Tests
             MathInputManager manager = Keys.Press("1", "frac", "2");
             manager.Clear();
 
-            // a click on a render that has already been replaced must not move anything
-            Assert.False(manager.SetCursorPosition("0.0@0"));
+            Assert.False(manager.SetCursorPosition("0.0@0")); // an address read off a formula that is gone moves nothing
         }
 
 
         // === guards ===
 
+        // the digits in front of the caret are the mantissa, and the rest multiplies on behind the power:
+        // 12|3, EXP 5 → 12×10⁵3 = 3600000
         [Fact]
         public void TakesAnExponentInTheMiddleOfANumber()
         {
-            // the digits in front of the caret are the mantissa and the rest multiplies on afterwards
             Assert.Equal(12e5 * 3, Value(Keys.Press("123", "left", "exp", "5")));
         }
 
@@ -416,10 +436,11 @@ namespace FluentMath.Tests
             Assert.Equal(0.6, Value(Keys.Press("1.5", "frac", "2.5")), 12);
         }
 
+
         // === mixed fractions ===
 
-        // measured on the Casio: 2 followed by the key makes the 2 the whole part and leaves the cursor in
-        // the empty numerator
+        // measured on the Casio: the 2 in front of the mixed fraction key becomes the whole part,
+        // and the caret stands in the empty numerator
         [Fact]
         public void LiftsTheNumberInFrontIntoTheWholePart()
         {
@@ -439,7 +460,8 @@ namespace FluentMath.Tests
             Assert.Same(mixed.WholeTokens, manager.ActiveTokens);
         }
 
-        // the minus stays a sign in front of the token, which is what makes it negate the whole number
+        // the minus stays a sign in front of the token, so it negates the whole mixed fraction:
+        // −2 1/3 = −(2+1/3)
         [Fact]
         public void LeavesALeadingMinusInFrontOfTheMixedFraction()
         {
@@ -466,8 +488,8 @@ namespace FluentMath.Tests
             Assert.Same(((MixedFractionToken)whole.RootTokens[0]).WholeTokens, whole.ActiveTokens);
         }
 
-        // the whole part begins where the token does, so the place in front of the token is never a stop
-        // of its own and Left carries straight on past it
+        // the whole part begins where the token does, so the place in front of the token is no stop of its own
+        // and the left arrow key carries on past it
         [Fact]
         public void NeverStandsInFrontOfTheMixedFraction()
         {
@@ -485,7 +507,7 @@ namespace FluentMath.Tests
         [Fact]
         public void DissolvesTheMixedFractionIntoItsDigits()
         {
-            // straight after the key, Backspace takes it back and leaves the 2 with the caret behind it
+            // right after the mixed fraction key, the delete key takes it back: the 2 stays, the caret behind it
             MathInputManager undone = Keys.Press("2", "mixed", "back", "7");
             Assert.Equal(27, Value(undone));
 
@@ -517,7 +539,8 @@ namespace FluentMath.Tests
             Assert.IsType<MixedFractionToken>(Assert.Single(manager.RootTokens));
             Assert.Equal(-1.25, Value(manager));
 
-            // the sign is inside the token, so squaring it squares the negative number
+            // the sign is inside the token, so the square takes it along:
+            // (−1 1/4)² = 1.5625
             manager.StartPower();
             manager.AddNumber("2");
             Assert.Equal(1.5625, Value(manager));
@@ -526,7 +549,7 @@ namespace FluentMath.Tests
 
         // === calculus structures ===
 
-        // Σ opens in the lower bound and walks on to the upper one and into the body, the way it is drawn
+        // Σ opens in its lower bound; the right arrow key walks on to the upper bound, the body and out behind it
         [Fact]
         public void WalksTheBoundsAndThenTheBodyOfASum()
         {
@@ -571,7 +594,8 @@ namespace FluentMath.Tests
             Assert.Same(derivative.PointTokens, manager.ActiveTokens);
         }
 
-        // the structures read no operand on their left, so a number in front stays in front
+        // the calculus structures read no operand on their left, so a number in front stays in front:
+        // 2, Σ → 2Σ
         [Fact]
         public void LeavesTheNumberInFrontOfACalculusStructureWhereItIs()
         {
@@ -615,7 +639,8 @@ namespace FluentMath.Tests
 
         // === sexagesimal markers ===
 
-        // one key for all three markers: a number gets the marker after the one in front of it
+        // one key for all three markers: a number gets the marker after the one in front of it:
+        // 2 °′″ 30 °′″ 15 °′″ → 2°30′15″
         [Fact]
         public void TypesTheMarkerTheNumberInFrontNeeds()
         {
@@ -625,12 +650,12 @@ namespace FluentMath.Tests
                 manager.RootTokens.OfType<PostfixToken>().Select(marker => marker.Value));
         }
 
-        // where no number stands directly behind a degrees or a minutes marker, the key starts with degrees
+        // the key starts with degrees where no number stands right behind a ° or a ′ marker
         [Theory]
-        [InlineData("(", "1", ")", "dms")]
-        [InlineData("2", "dms", "+", "30", "dms")]
-        [InlineData("2", "dms", "30", "dms", "15", "dms", "5", "dms")]
-        [InlineData("2", "dms", "dms")]
+        [InlineData("(", "1", ")", "dms")] // (1)°
+        [InlineData("2", "dms", "+", "30", "dms")] // 2°+30°
+        [InlineData("2", "dms", "30", "dms", "15", "dms", "5", "dms")] // 2°30′15″5°
+        [InlineData("2", "dms", "dms")] // 2°°
         public void StartsWithDegreesWhereNoNumberFollowsAMarker(params string[] keys)
         {
             Assert.Equal("degrees", Keys.Press(keys).RootTokens.Last().Value);
@@ -645,7 +670,7 @@ namespace FluentMath.Tests
             MathInputManager manager = Keys.Press("1", "+", "2");
             manager.SeedWithValue("42");
 
-            // one token per digit, so the seeded result stays editable the same way a typed one is
+            // one token per digit, so a seeded result stays editable like a typed one
             Assert.Equal(2, manager.RootTokens.Count);
             Assert.Equal(42, Value(manager));
         }

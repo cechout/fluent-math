@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace FluentMath.Models
 {
-    // which pad a page has; a page only types what its own pad can type
+    // which keys a page has; a page only types what its own keys can type
     public enum PadKind
     {
         Standard,
@@ -10,19 +10,24 @@ namespace FluentMath.Models
         Converter
     }
 
-    // the physical keyboard and the clipboard:
-    // a typed character, a Ctrl letter or a pasted text in, the signs of the pad keys out
+    // the key map of the physical keyboard and the clipboard:
+    // turns what is typed or pasted into the signs of the keys of a page
     //
-    // the letters are those of the Windows Calculator; the signs are the CommandParameters of the pad, plus
-    // the three keys that have a command of their own
+    // - ForCharacter: a typed character
+    // - ForControlLetter: a letter with Ctrl
+    // - ForPaste: a pasted text
+    //
+    // the letters are those of the Windows Calculator;
+    // a sign is the CommandParameter of its key, or Calculate, Backspace or Clear
     public static class KeyMap
     {
-        // the keys with a command of their own rather than an InputCommand parameter
+        // the equals key, the delete key and the clear key
+        // (each has a command of its own rather than a parameter of InputCommand)
         public const string Calculate = "=";
         public const string Backspace = "cmd_backspace";
         public const string Clear = "cmd_clear";
 
-        // the arrows, as the caret bar sends them
+        // the arrow keys, as the caret bar sends them
         public const string Left = "cmd_nav_left";
         public const string Right = "cmd_nav_right";
         public const string Up = "cmd_nav_up";
@@ -31,15 +36,18 @@ namespace FluentMath.Models
 
         // === typed keys ===
 
-        // both marks type the decimal point, so the numpad works in every region
+        // the sign a typed character presses; null when the page has no key for it:
+        // "√" → "cmd_sqrt"
+        // "," → ".", so the numpad works in every region
+        // "q" → "cmd_pow_2"; null on a converter page
         public static string? ForCharacter(char c, PadKind pad)
         {
             if (char.IsAsciiDigit(c)) return c.ToString();
             if (c == '.' || c == ',') return ".";
             if (pad == PadKind.Converter) return null;
 
-            // the slash is the fraction where the pad has one in the stack, the division sign elsewhere;
-            // ÷ and : stay the division on both
+            // the slash is the fraction key on the Scientific page and the division on the Standard page;
+            // ÷ and : divide on both pages
             if (c == '/') return pad == PadKind.Scientific ? "cmd_frac" : "/";
 
             string? sign = c switch
@@ -79,7 +87,7 @@ namespace FluentMath.Models
             };
         }
 
-        // a letter pressed with Ctrl, given in upper case
+        // the sign a letter types with Ctrl, letter in upper case; null when the page has no key for it
         public static string? ForControlLetter(char letter, PadKind pad)
         {
             if (pad != PadKind.Scientific) return null;
@@ -98,8 +106,13 @@ namespace FluentMath.Models
 
         // === pasted text ===
 
-        // the signs that type the text, or null when a piece of it is not on the pad
-        // (a converter takes one plain number; a calculator reads plain notation, see PasteReader)
+        // the signs that type the text; null for an empty text, or when the page has no key for a piece of it
+        // - a converter page: takes one plain number
+        // - a calculator page: reads plain notation (see PasteReader)
+        //
+        // "1,5" on a converter page    → 1 . 5
+        // "1.5 km" on a converter page → null
+        // "1 + 2" on a calculator page → 1 + 2
         public static List<string>? ForPaste(string text, PadKind pad)
         {
             if (pad == PadKind.Converter) return ForPastedNumber(text.Trim());
@@ -129,10 +142,17 @@ namespace FluentMath.Models
             return signs.Exists(s => s != ".") ? signs : null;
         }
 
-        // plain notation: numbers, the four signs, brackets, and the few marks a text editor can write
+        // the reader of a text pasted on a calculator page:
+        // turns plain notation into signs: numbers, + - * /, brackets, and the few marks a text editor can write
         //
-        // ^ and √ take a number or a bracketed group, typed into their slot without the brackets and left with
-        // Right; 1.5E-3 is the EXP key; letters are shortcuts, never text, so sin is refused
+        // - ^ and √: take a number, π or a bracketed group into their slot, without the brackets, and leave with Right
+        // - E behind a number: the EXP key
+        // - any other letter: refuses the text, since letters are shortcuts and never text
+        //
+        // "2^3"     → 2 cmd_pow_n 3 cmd_nav_right
+        // "√(9+16)" → cmd_sqrt 9 + 1 6 cmd_nav_right
+        // "1.5E-3"  → 1 . 5 cmd_exp - 3 cmd_nav_right
+        // "sin(30)" → null
         private sealed class PasteReader
         {
             private readonly string _text;
@@ -140,7 +160,8 @@ namespace FluentMath.Models
             private readonly List<string> _signs = new List<string>();
             private int _index;
 
-            // the marks a text can carry beyond numbers and the slot builders
+            // the marks that type one sign each
+            // (a number, ^, √ and an opening bracket are read before them, see ReadItem)
             private const string PlainMarks = "+-−*×/÷:()²!%π";
 
             public PasteReader(string text, PadKind pad)
@@ -156,7 +177,8 @@ namespace FluentMath.Models
                 return _signs.Count > 0 ? _signs : null;
             }
 
-            // up to the end, or up to the closing bracket of a group, which is left for the caller
+            // reads up to the end of the text, or in a group up to its closing bracket, which is left for the caller;
+            // false when the page cannot type a piece
             private bool ReadSequence(bool inGroup)
             {
                 while (true)
@@ -184,7 +206,8 @@ namespace FluentMath.Models
                     _signs.Add("cmd_paren_open");
                     if (!ReadSequence(inGroup: true)) return false;
 
-                    // an unclosed bracket is as fine as one typed and never closed
+                    // an unclosed bracket is as fine as one typed and never closed:
+                    // "2(1+2" → 2 cmd_paren_open 1 + 2
                     if (_index < _text.Length)
                     {
                         _index++;
@@ -200,7 +223,8 @@ namespace FluentMath.Models
             {
                 if (PlainMarks.IndexOf(c) < 0) return false;
 
-                // a pasted slash divides on every pad, the text gives no fraction its slots
+                // a pasted slash divides on both calculator pages, since a text gives a fraction no slots:
+                // "1/2" → 1 / 2, not 1 cmd_frac 2
                 string? sign = c == '/' ? "/" : ForCharacter(c, _pad);
                 if (sign == null) return false;
 
@@ -209,7 +233,10 @@ namespace FluentMath.Models
                 return true;
             }
 
-            // one decimal point per number; an E with a signed integer behind it is the EXP key
+            // reads one number, with one decimal mark at most:
+            // "1,5"   → 1 . 5
+            // "1.2.3" → false
+            // (an E right behind the number is the EXP key, see ReadExponent)
             private bool ReadNumber()
             {
                 bool hasMark = false;
@@ -260,7 +287,10 @@ namespace FluentMath.Models
                 return true;
             }
 
-            // the key that opens the slot, the operand inside it, and Right out of it
+            // types the key that opens a slot, the operand inside the slot, and Right out of it;
+            // false without an operand, or for a bracket that is never closed:
+            // "√9+1"   → cmd_sqrt 9 cmd_nav_right, and +1 stays outside
+            // "√(9+16" → false
             private bool ReadSlot(string key)
             {
                 _index++;

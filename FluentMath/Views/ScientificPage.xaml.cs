@@ -14,40 +14,50 @@ using Windows.UI;
 
 namespace FluentMath.Views
 {
-    // the scientific calculator:
-    // every key binds straight to the ViewModel; what is left here is the panel bar and compact mode
+    // the scientific page:
+    // the display and the pad of a scientific calculator, on the CalculatorViewModel and the CalculatorDisplay the
+    // standard page uses too
+    //
+    // - compact-button: asks MainWindow for compact mode
+    // - history-button: opens and closes the history pane or the history sheet (see HistoryHost)
+    // - display: keeps the height the display splitter gave it, until a short window pushes it
+    // - panel bar: scrolls by its chevrons, fades out at the edges, and accents the button of an open panel
+    // - pad: grows in on every way onto the page; the key labels shrink while the keypad is short (see SmallKeyLabels)
+    // - compact mode: brings its start size and its row floors (ICompactPage)
+    // - keyboard: a typed key presses its key on the page (IKeyboardPage)
     public sealed partial class ScientificPage : Page, ICompactPage, IKeyboardPage
     {
         public CalculatorViewModel ViewModel { get; }
 
-        // the pad keys, for the pressed state of a typed key
-        private readonly PadKeys _keys;
-
-        // the history pane or sheet
-        private readonly HistoryHost _history;
+        private readonly PadKeys _keys; // the keys by their sign, so a key typed on the keyboard shows pressed on the page
+        private readonly HistoryHost _history; // the history pane or the history sheet, whichever the page width calls for
 
         // --- display ---
-        // in px; (the standard page has its own pair)
-        private const double InputLineFontSize = 30; // the lower line; input
-        private const double HistoryLineFontSize = 16; // the upper line; output
+        // in px
+        // (the standard page has its own pair)
+        private const double InputLineFontSize = 30;
+        private const double HistoryLineFontSize = 16; // calculation line
 
         // --- row floors ---
-        // in px; also how far the splitter goes; (the full window and compact mode each have their own pair)
+        // in px
+        // (the display splitter goes no further than these)
+        // (the full window and compact mode each have their own pair)
         private const double DisplayFloor = 96; // the display with the caret bar under it
-        private const double PadFloor = 252; // the panel bar over the keypad of six rows
+        private const double PadFloor = 252; // the pad; 216 for the keypad + 36 for the panel bar (derived)
         private const double CompactDisplayFloor = 96;
-        private const double CompactPadFloor = 220;
-        private const double PushBuffer = 4; // room the pad keeps over its floor when it pushes the splitter
+        private const double CompactPadFloor = 220; // (tuned)
+        private const double PushBuffer = 4; // room the pad keeps over its floor when it pushes the display divider up
 
         // --- compact mode ---
         // in px
         private const double CompactStartWidth = 340;
         private const double CompactStartHeight = 520;
-        private const double CompactMinWidth = 220; // holds the caret bar
+        private const double CompactMinWidth = 220; // the angle key and the arrow keys fit in one row
 
-        // --- key labels ---
-        // key font drops to smaller size once the keypad is shorter than this; (the panel bar keeps its size)
-        private const double SmallKeysBelowHeight = 205; // keypad height in pixels
+        // --- small key labels ---
+        // the key labels shrink by SmallKeyTextScale while the keypad is shorter than SmallKeysBelowHeight
+        // (the panel bar keeps its size)
+        private const double SmallKeysBelowHeight = 205; // in px; six rows of 32 with their gaps (derived)
         private const double SmallKeyTextScale = 0.8;
 
 
@@ -80,38 +90,19 @@ namespace FluentMath.Views
         }
 
 
-        // === navigation ===
-
-        // Loaded, not OnNavigatedTo; a cached page is only back in the tree by then
-        private void ScientificPage_Loaded(object sender, RoutedEventArgs e)
-        {
-            PadEntrance.Play(Pad);
-        }
-
-        // the page is cached, so the labels the settings can change are read again on every way back
-        protected override void OnNavigatedTo(NavigationEventArgs e)
-        {
-            base.OnNavigatedTo(e);
-
-            ViewModel.RefreshSettingLabels();
-            _history.Redraw();
-        }
-
-
         // === compact mode ===
-
-        // MainWindow owns compact mode; the page only asks for it and lays itself out
-        private void CompactButton_Click(object sender, RoutedEventArgs e)
-        {
-            MainWindow.Instance.EnterCompactMode();
-        }
 
         public Size CompactStartSize => new Size(CompactStartWidth, CompactStartHeight);
 
-        // both floors, the divider row and 8 of margins
+        // the sum of:
+        // - the two compact row floors
+        // - the row of the display divider
+        // - the page margin: 4 above + 4 below = 8
         public Size CompactMinSize => new Size(CompactMinWidth,
             CompactDisplayFloor + DividerRow.ActualHeight + CompactPadFloor + 8);
 
+        // compact mode on or off:
+        // hides or shows the page header and the history, and swaps the row floors for their compact pair
         public void SetCompactLayout(bool compact)
         {
             _history.SetCompact(compact);
@@ -123,10 +114,27 @@ namespace FluentMath.Views
         }
 
 
-        // === display height ===
+        // === page header ===
 
-        // a window too short for the pad pushes the splitter up, where it stays until dragged
-        // (in the measure; a Grid that does not fit is clipped, so its SizeChanged never reports the squeeze)
+        // compact-button:
+        // asks MainWindow for compact mode
+        //
+        // MainWindow owns compact mode; the page only lays itself out for it (see SetCompactLayout)
+        private void CompactButton_Click(object sender, RoutedEventArgs e)
+        {
+            MainWindow.Instance.EnterCompactMode();
+        }
+
+        // history-button: opens or closes the history
+        private void HistoryButton_Click(object sender, RoutedEventArgs e) => _history.Toggle();
+
+
+        // === display divider ===
+
+        // lowers the display when the window is too short for the pad;
+        // it stays that low until the display splitter is dragged
+        //
+        // done while measuring, since a Grid that does not fit is clipped and its SizeChanged never reports that
         protected override Size MeasureOverride(Size availableSize)
         {
             if (!double.IsInfinity(availableSize.Height))
@@ -145,8 +153,8 @@ namespace FluentMath.Views
             return base.MeasureOverride(availableSize);
         }
 
-        // the height the splitter was last dragged to; the measure above still lowers it for a short window
-        // (the handlers take handled events too, the splitter marks its own)
+        // gives the display the height it was last dragged to, and saves every later drag of the display splitter
+        // (the handlers take handled events too, since the display splitter marks its own as handled)
         private void RestoreDisplayHeight()
         {
             if (PageStateService.Instance.ScientificDisplayHeight is double saved)
@@ -158,7 +166,8 @@ namespace FluentMath.Views
             DisplaySplitter.AddHandler(KeyUpEvent, new KeyEventHandler((s, e) => SaveDisplayHeight()), true);
         }
 
-        // only a drag is saved, never a push; the same window size pushes the same way on the next start
+        // saves the height of the display after the display splitter moved, by the pointer or a key
+        // (a height a short window pushed it to is not saved, since the same window does that again)
         private void SaveDisplayHeight()
         {
             PageStateService.Instance.ScientificDisplayHeight = DisplayRow.Height.Value;
@@ -167,38 +176,43 @@ namespace FluentMath.Views
 
         // === panel bar ===
 
-        // the share of the viewport one chevron click scrolls
-        private const double PanelScrollRatio = 0.7;
+        private const double PanelScrollRatio = 0.7; // the share of the visible panel bar one click on a chevron scrolls
 
+        // panel bar: it is laid out for the first time
         private void PanelScroller_Loaded(object sender, RoutedEventArgs e)
         {
-            // the strip has no extent before its first pass, so both chevrons would read as not needed
+            // lays the panel bar out first; it has no scroll range before that, so no chevron would show
             PanelScroller.UpdateLayout();
 
             UpdatePanelChevrons();
         }
 
+        // panel bar: its width changed
         private void PanelScroller_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             UpdatePanelChevrons();
         }
 
+        // panel bar: it was scrolled
         private void PanelScroller_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
         {
             UpdatePanelChevrons();
         }
 
+        // left chevron: scrolls the panel bar to the left
         private void PanelScrollLeft_Click(object sender, RoutedEventArgs e)
         {
             ScrollPanelBar(-1);
         }
 
+        // right chevron: scrolls the panel bar to the right
         private void PanelScrollRight_Click(object sender, RoutedEventArgs e)
         {
             ScrollPanelBar(1);
         }
 
-        // both edges read with a pixel of slack; an offset often lands a fraction short of its end
+        // shows a chevron and the fade on each side the panel bar can scroll to
+        // (with a pixel of slack, since an offset often lands a fraction short of its end)
         private void UpdatePanelChevrons()
         {
             double offset = PanelScroller.HorizontalOffset;
@@ -219,21 +233,19 @@ namespace FluentMath.Views
             PanelScroller.ChangeView(PanelScroller.HorizontalOffset + (direction * step), null, null);
         }
 
+        // --- panel bar fade ---
 
-        // === panel bar fade ===
+        private const double PanelFadeWidth = 44; // in px; from the edge to full strength, the chevron included
 
-        // in px; how far in from the edge the strip is back at full strength, chevron included
-        private const double PanelFadeWidth = 44;
+        // (a mask reads only the alpha of its color)
+        private static readonly Color MaskKeep = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF); // the panel bar shows at full strength
+        private static readonly Color MaskDrop = Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF); // the panel bar is gone
 
-        // (a mask reads only alpha)
-        private static readonly Color MaskKeep = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
-        private static readonly Color MaskDrop = Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF);
-
-        // fades the strip out into the window edge without painting over it, so the Mica still shows through
-        //
-        // one visual surface captures the scroller, a second the gradient Rectangle, and a mask brush takes
-        // the alpha of the second for the first; a sprite over an empty host draws the result
-        // (the shape of the Toolkit Labs OpacityMaskView)
+        // fades the panel bar out toward the window edge without painting over it, so the Mica still shows through:
+        // - one visual surface captures the panel bar, a second one the gradient of PanelStripMask
+        // - a mask brush draws the first with the alpha of the second
+        // - a sprite on the empty PanelStripFade shows the result
+        // (built like the OpacityMaskView of the Toolkit Labs)
         private void ApplyPanelBarFade()
         {
             Compositor compositor = ElementCompositionPreview.GetElementVisual(PanelStripFade).Compositor;
@@ -242,7 +254,7 @@ namespace FluentMath.Views
             mask.Source = RedirectOf(PanelScroller);
             mask.Mask = RedirectOf(PanelStripMask);
 
-            // sized off the scroller, not the host, so no rounding pixel scales the copy
+            // takes its size from the panel bar itself, so no rounding pixel scales the copy
             SpriteVisual sprite = compositor.CreateSpriteVisual();
             sprite.Brush = mask;
             sprite.StartAnimation(nameof(sprite.Size), SizeOf(PanelScroller));
@@ -250,10 +262,11 @@ namespace FluentMath.Views
             ElementCompositionPreview.SetElementChildVisual(PanelStripFade, sprite);
         }
 
-        // captures the element and hides it through its visual, not UIElement.Opacity; the capture ignores
-        // the visual opacity and hit testing reads only UIElement.Opacity, so the strip stays clickable
+        // a brush that shows the element, which itself turns invisible
+        // (the size of the brush follows the element)
         //
-        // the surface size is bound to the visual, so it follows a window resize
+        // the element is hidden through the opacity of its visual, not through UIElement.Opacity:
+        // the capture ignores the first, and hit testing reads only the second, so the panel bar stays clickable
         private static CompositionBrush RedirectOf(UIElement element)
         {
             Visual visual = ElementCompositionPreview.GetElementVisual(element);
@@ -268,7 +281,7 @@ namespace FluentMath.Views
             return compositor.CreateSurfaceBrush(surface);
         }
 
-        // the live size of the element
+        // follows the size of the element while it changes
         private static ExpressionAnimation SizeOf(UIElement element)
         {
             Visual visual = ElementCompositionPreview.GetElementVisual(element);
@@ -279,11 +292,10 @@ namespace FluentMath.Views
             return size;
         }
 
-        // places the stops from the measured viewport; a side with nothing behind it keeps them on the edge
-        // at full alpha, a mask that changes nothing
-        //
-        // the strip is cut flat under the chevron, so no button shows through the control over it
-        // (the chevron Width, not ActualWidth, which is still zero on the frame it appears)
+        // places the stops of the gradient for each side:
+        // - side with a fade: nothing under the chevron, then a ramp up to full strength at PanelFadeWidth
+        // - side without a fade: every stop on the edge at full strength, which changes nothing
+        // (reads the Width of a chevron, since its ActualWidth is still zero on the frame it appears)
         private void UpdatePanelFade(bool fadeLeft, bool fadeRight)
         {
             double width = PanelScroller.ActualWidth;
@@ -303,8 +315,11 @@ namespace FluentMath.Views
             PanelFadeRightOuter.Color = fadeRight ? MaskDrop : MaskKeep;
         }
 
-        // closes the open panel after one of its keys (the key carries its own Command)
-        // one handler for every panel, since hiding a closed one costs nothing; a new panel adds its flyout here
+
+        // === panels ===
+
+        // a key of a panel: closes the panel (the key types through its own Command)
+        // (hides every panel, since hiding a closed one changes nothing; a new panel is added here)
         private void FlyoutKey_Click(object sender, RoutedEventArgs e)
         {
             TrigonometryFlyout.Hide();
@@ -316,8 +331,8 @@ namespace FluentMath.Views
             PrefixesFlyout.Hide();
         }
 
-        // accents a button while its panel is open; the look is the FlyoutStates group of SubtleBarButtonStyle
-        // (the handler closes over its button rather than reading FlyoutBase.Target, which is not ours to rely on)
+        // shows the button of a panel in the accent color while its panel is open
+        // (the look is the FlyoutStates group of SubtleBarButtonStyle)
         private void AccentPanelButtonsWhileOpen()
         {
             foreach (Button button in PanelStrip.Children.OfType<Button>())
@@ -329,22 +344,42 @@ namespace FluentMath.Views
             }
         }
 
-        // the two latches belong to the open panel, so they reset with it, after a key or a dismissal alike
+        // Trigonometry panel: it closed, after a key or a click beside it, so both latches are released
         private void TrigonometryFlyout_Closed(object sender, object e)
         {
             ViewModel.ResetTrigLatches();
         }
 
 
-        // === history ===
+        // === navigation ===
 
-        private void HistoryButton_Click(object sender, RoutedEventArgs e) => _history.Toggle();
+        // the page is back in the visual tree:
+        // the pad grows in
+        //
+        // Loaded rather than OnNavigatedTo, since a cached page is back in the visual tree only by Loaded
+        private void ScientificPage_Loaded(object sender, RoutedEventArgs e)
+        {
+            PadEntrance.Play(Pad);
+        }
+
+        // a way onto the page:
+        // the decimal key and the angle key read their key labels again and the history list draws its entries again
+        //
+        // the page is cached, so a setting changed on the settings page reaches it only here
+        protected override void OnNavigatedTo(NavigationEventArgs e)
+        {
+            base.OnNavigatedTo(e);
+
+            ViewModel.RefreshSettingLabels();
+            _history.Redraw();
+        }
 
 
         // === keyboard ===
 
         public PadKind KeyPad => PadKind.Scientific;
 
+        // a key typed on the keyboard: types its sign and shows its key pressed until Release
         public void Press(string sign)
         {
             ViewModel.Press(sign);

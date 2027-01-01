@@ -2,7 +2,11 @@ using System;
 
 namespace FluentMath.Models.Layout
 {
-    // how far a formula is scaled down to fit its box; here rather than in the panel, so the tests reach it
+    // how far a formula is scaled down to fit its box:
+    // 40 high in 60             → 1
+    // 68 high in 34             → 0.5
+    // 1000 high in 10, min 0.45 → 0.45
+    // (here rather than in MathPanel, so the tests reach it)
     public static class MathFit
     {
         public static double ScaleFor(double contentHeight, double availableHeight, double minScale)
