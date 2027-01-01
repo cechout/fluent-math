@@ -8,9 +8,12 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // random key sequences against the invariants of any input: nothing throws, the display always holds
-    // something, and every address in the output can be handed back
-    // (a fixed seed, so a failure is reproducible; the sequence is printed with it)
+    // random key sequences against what holds for any input:
+    // - nothing throws
+    // - the input line always holds something
+    // - every address written into the LaTeX can be handed back
+    // (a fixed seed, so a failure comes back on the next run)
+    // (most of the asserts print the sequence, a throw does not)
     public class KeySequenceFuzzTests
     {
         private const int Seed = 20260920;
@@ -34,7 +37,7 @@ namespace FluentMath.Tests
                 Assert.False(string.IsNullOrEmpty(latex), trail);
                 Assert.Equal(CountOf(latex, '{'), CountOf(latex, '}'));
 
-                // the history line asks for the same tree without a cursor and without addresses
+                // the same formula without a caret and without addresses
                 Assert.False(string.IsNullOrEmpty(manager.GetLatexString(withCursor: false)), trail);
 
                 EvaluationResult result = new MathEvaluator().Evaluate(manager.RootTokens);
@@ -52,11 +55,12 @@ namespace FluentMath.Tests
                 addressesChecked += AssertEveryAddressResolves(manager, latex, trail);
             }
 
-            // or the address check could pass on an empty match set
+            // without a single address the check in the loop would pass unnoticed
             Assert.True(addressesChecked > 1000, "only " + addressesChecked + " addresses were checked");
         }
 
-        // every address written has to be one SetCursorPosition accepts
+        // hands every address in the LaTeX back to SetCursorPosition, which has to accept it, and counts them:
+        // htmlData{p=0.1@0} → 0.1@0
         private static int AssertEveryAddressResolves(MathInputManager manager, string latex, string trail)
         {
             int checkedAddresses = 0;

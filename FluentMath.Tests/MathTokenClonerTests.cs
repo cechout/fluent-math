@@ -7,7 +7,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the copy the history line holds after = , which has to survive the tree being edited on
+    // the copy of a formula:
+    // the calculation line and every history entry hold one, which has to stay as it is while the formula is edited on
     public class MathTokenClonerTests
     {
         private static MathToken Digit(string value) => new MathToken(TokenType.Number, value);
@@ -21,8 +22,7 @@ namespace FluentMath.Tests
             MathInputManager manager = Keys.Press("1", "+", "2");
             List<MathToken> snapshot = MathTokenCloner.CloneList(manager.RootTokens);
 
-            // the manager clears its root list in place, so a reference to it would come back empty here
-            manager.Clear();
+            manager.Clear(); // clears the root list in place, so a reference to it would come back empty
 
             Assert.Empty(manager.RootTokens);
             Assert.Equal(3, snapshot.Count);
@@ -87,11 +87,12 @@ namespace FluentMath.Tests
             Assert.Equal("0", ((FunctionToken)copy[3]).ParameterTokens.Single().Value);
         }
 
+        // the copy of a leaf is built from its name alone, so what it works out from the name has to come back:
+        // - pi: its numeric value
+        // - abs: its shape, the two bars
         [Fact]
         public void ALeafRebuildsThePrivateStateItKeepsBesideItsValue()
         {
-            // a constant carries its numeric value and a function its bar flag in fields the copy never
-            // sees, so both have to come back out of the name
             ConstantToken pi = (ConstantToken)MathTokenCloner.Clone(new ConstantToken("pi"));
             FunctionToken abs = (FunctionToken)MathTokenCloner.Clone(new FunctionToken("abs"));
 
@@ -115,6 +116,7 @@ namespace FluentMath.Tests
         }
 
         // the seeded value is what makes a result carry on in full, so a copy keeps pointing at it
+        // (0.333333333333×3 = 1 after 1÷3)
         [Fact]
         public void ADigitKeepsTheValueItWasSeededWith()
         {
@@ -197,11 +199,11 @@ namespace FluentMath.Tests
 
         // === the whole vocabulary ===
 
+        // the cloner switches on the token type from outside the classes, so it can miss a kind added later;
+        // walking every key makes that fail here rather than on screen
         [Fact]
         public void EveryKeyTheAppAcceptsProducesATreeThatCanBeCopied()
         {
-            // the cloner switches on the token type from outside the classes, so a kind added later would
-            // be missed; walking the vocabulary is what makes that fail here rather than on screen
             foreach (string key in Keys.All)
             {
                 MathInputManager manager = Keys.Press(key);

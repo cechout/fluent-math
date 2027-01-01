@@ -5,13 +5,17 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the keypad path: what each key does to a formula being typed and to a result on screen
-    // (whether a key continues a result, edits the old formula or starts over lives only here)
+    // the calculator view model:
+    // - what each key does to a formula being typed
+    // - what it does to a shown result: carries it on, edits the formula behind it or starts over
+    // - in which result form a result is shown
     public class CalculatorViewModelTests
     {
         // === helpers ===
 
-        // a multi character argument is split, one character per key like the keypad
+        // presses the keys one after the other;
+        // a text that is no command is split into one key per character:
+        // "125" → 1, 2, 5
         internal static void Press(CalculatorViewModel viewModel, params string[] keys)
         {
             foreach (string key in keys)
@@ -48,7 +52,8 @@ namespace FluentMath.Tests
             }
         }
 
-        // every result opens as its decimal, where the tests of the S⇔D cycle and the digits start
+        // a view model that shows every result as its decimal first, where the tests of the S⇔D cycle start:
+        // 5÷4 → 1.25, not 5/4
         private static CalculatorViewModel DecimalFirst()
         {
             return new CalculatorViewModel(new CalculatorSettings { ExactFirst = false });
@@ -77,7 +82,7 @@ namespace FluentMath.Tests
             CalculatorViewModel viewModel = AfterOnePlusOne();
             Press(viewModel, "cmd_exp");
 
-            // the 2 still stands with the exponent hanging off it, rather than a bare 0
+            // the 2 stands with the power of ten behind it, not a bare 0
             Assert.Contains("2", viewModel.InputAndResultText);
             Assert.Contains("m-pow", viewModel.InputAndResultText);
         }
@@ -126,7 +131,7 @@ namespace FluentMath.Tests
             CalculatorViewModel viewModel = AfterOnePlusOne();
             Press(viewModel, "cmd_nav_left");
 
-            // the tree still holds 1+1, so the arrow key brings the formula back rather than the result
+            // the formula is still 1+1, so the left arrow key shows it again in place of the result
             Assert.Contains("1", viewModel.InputAndResultText);
             Assert.Contains("+", viewModel.InputAndResultText);
         }
@@ -183,8 +188,8 @@ namespace FluentMath.Tests
             Assert.Equal(before, viewModel.InputAndResultText);
         }
 
-        // the two latches in the trigonometry flyout pick one of four grids, and exactly one of the four
-        // has to be up at any time or the panel shows nothing or shows two layers at once
+        // the two latches of the trig panel pick one of its four grids;
+        // exactly one is up at any time, or the panel would show nothing or two grids over each other
         [Fact]
         public void PicksOneTrigonometryGridForEveryCombinationOfTheTwoLatches()
         {
@@ -205,8 +210,7 @@ namespace FluentMath.Tests
             Press(viewModel, "cmd_trig_inv");
             AssertOneTrigGrid(viewModel, hyperbolic: true);
 
-            // the panel closing is what takes the latches with it, whether a key was pressed or not
-            viewModel.ResetTrigLatches();
+            viewModel.ResetTrigLatches(); // the trig panel calls this when it closes, whether a key was pressed or not
             AssertOneTrigGrid(viewModel, plain: true);
             Assert.False(viewModel.IsTrigHyperbolicLatched);
 
@@ -242,8 +246,9 @@ namespace FluentMath.Tests
             Assert.Equal("2", viewModel.InputAndResultText);
         }
 
-        // the selector button shows one unit and offers the next, so the cycle is the only way the
-        // keypad reaches radians and gradians at all
+        // the angle key shows the angle unit and switches to the next one:
+        // DEG → RAD → GRA → DEG
+        // (the only way a key reaches radians and gradians)
         [Fact]
         public void CyclesTheAngleUnitInOneDirectionAndComesBack()
         {
@@ -276,6 +281,9 @@ namespace FluentMath.Tests
 
         // === the zero an empty display shows ===
 
+        // an empty formula is drawn as a 0, so a key that reads an operand finds a 0 typed in:
+        // xⁿ, 2 → 0² = 0
+        // n!    → 0! = 1
         [Theory]
         [InlineData("cmd_pow_n", "2", "0")]
         [InlineData("cmd_pow_2", "", "0")]
@@ -284,8 +292,6 @@ namespace FluentMath.Tests
         [InlineData("cmd_fact", "", "1")]
         public void TakesTheZeroOnAnEmptyDisplayAsATypedOne(string key, string followUp, string expected)
         {
-            // an empty formula is drawn as a 0, so a key that reads an operand has to find it; without
-            // that the 0 vanishes and the key opens on an empty box instead
             var viewModel = new CalculatorViewModel();
 
             Press(viewModel, key);
@@ -304,10 +310,11 @@ namespace FluentMath.Tests
             Assert.Contains("Math ERROR", viewModel.InputAndResultText);
         }
 
+        // an empty slot inside a structure is drawn as a box, not as a 0, so the power opens on an empty base:
+        // √, xⁿ, 2 → Syntax ERROR
         [Fact]
         public void LeavesAnEmptySlotAloneWhereNoZeroWasPromised()
         {
-            // inside a structure an empty slot draws a box, not a 0, so the power opens on an empty base
             var viewModel = new CalculatorViewModel();
             Press(viewModel, "cmd_sqrt", "cmd_pow_n", "2", "=");
 
@@ -317,7 +324,8 @@ namespace FluentMath.Tests
 
         // === the exponent key ===
 
-        // the one way to get a power of ten, spelled out as times, one, zero, power like any multiplication
+        // the EXP key types ×10ⁿ, a multiplication like any other:
+        // 1÷3 EXP 5 = (1÷3)×10⁵ = 33333.3333333
         [Fact]
         public void ReadsTheExponentKeyAsAnOrdinaryMultiplication()
         {
@@ -337,7 +345,7 @@ namespace FluentMath.Tests
         }
 
 
-        // === the history line ===
+        // === the calculation line ===
 
         [Fact]
         public void PutsTheEvaluatedFormulaOnTheHistoryLine()
@@ -348,9 +356,12 @@ namespace FluentMath.Tests
             Assert.EndsWith("=", viewModel.CalculationText);
         }
 
+
         // === panel keys ===
 
-        // a Casio writes AnsC here; the shown 5 is carried on as n the way a plus would carry it
+        // the shown 5 is carried on as n, as a plus carries it:
+        // 5 =, nCr 2 → 5C2 = 10
+        // (a Casio writes Ans in front of the C)
         [Fact]
         public void ACombinationContinuesFromAShownResult()
         {
@@ -397,8 +408,9 @@ namespace FluentMath.Tests
             Assert.Equal(8, viewModel.CalculationTokens.Count); // 1, 2, the division, and 2C2 in its brackets
         }
 
-        // the history line carries the brackets a Casio writes into the input on =, while the formula an
-        // arrow key goes back to edit is still the one that was typed
+        // the calculation line shows the brackets a Casio writes into the formula on =:
+        // 6÷2(1+2) → 6÷(2(1+2))
+        // (the left arrow key goes back into the formula as typed, without them)
         [Fact]
         public void ShowsHowAnImplicitProductWasReadWithoutRewritingTheFormula()
         {
@@ -414,10 +426,11 @@ namespace FluentMath.Tests
         }
 
 
-        // === S to D ===
+        // === S⇔D ===
 
-        // a deliberate difference to the Casio, where S to D instead of = does nothing: it evaluates and
-        // then switches, which saves the =
+        // a deliberate difference to the Casio: S⇔D during input evaluates first and then switches;
+        // there it does nothing:
+        // 7÷3, S⇔D → 7/3
         [Fact]
         public void EvaluatesFirstWhenPressedWhileAFormulaIsBeingTyped()
         {
@@ -438,7 +451,8 @@ namespace FluentMath.Tests
             Assert.Equal("x=\\frac{1}{2}, y=\\frac{\\sqrt{3}}{2}", viewModel.InputAndResultText);
         }
 
-        // a logarithm has no exact value and its decimal no fraction, so there is nothing to switch to
+        // a logarithm has no exact value and its decimal no fraction, so there is nothing to switch to:
+        // ln(2), S⇔D → 0.69314718056
         [Fact]
         public void DoesNothingOnAResultWithNoFraction()
         {
@@ -451,7 +465,8 @@ namespace FluentMath.Tests
             Assert.Equal(before, viewModel.InputAndResultText);
         }
 
-        // measured on the Casio: 1÷3 goes through 0.3 with a bar on its way to the decimal
+        // measured on the Casio: 1÷3 passes the recurring decimal on its way to the decimal:
+        // 0.333333333333 → 1/3 → 0.3 with a bar → 0.333333333333
         [Fact]
         public void CyclesThroughTheRecurringDecimal()
         {
@@ -494,8 +509,9 @@ namespace FluentMath.Tests
             Assert.Equal("0.333333333333", viewModel.InputAndResultText);
         }
 
-        // measured on the Casio: 7÷3 is 7/3, then 2.3 with a bar, then the decimal, and the mixed 2 1/3 is
-        // on the shift of S⇔D
+        // measured on the Casio:
+        // 7÷3, S⇔D again and again → 7/3, 2.3 with a bar, 2.33333333333
+        // 7÷3, SHIFT S⇔D           → 2 1/3
         [Fact]
         public void SwapsBetweenImproperAndMixedOnTheShiftOfSToD()
         {
@@ -506,19 +522,21 @@ namespace FluentMath.Tests
             Press(viewModel, "cmd_frac_swap");
             Assert.IsType<MixedFractionToken>(viewModel.InputTokens[0]);
 
-            // the cycle keeps the form that was swapped to
+            // the cycle keeps the fraction form that was swapped to
             Press(viewModel, "sd", "sd", "sd");
             Assert.IsType<MixedFractionToken>(viewModel.InputTokens[0]);
 
             Press(viewModel, "cmd_frac_swap");
             Assert.IsType<FractionToken>(viewModel.InputTokens[0]);
 
-            // from the decimal it shows the fraction in the other form
+            // from the decimal the swap shows the fraction in the other form
             Press(viewModel, "sd", "sd", "cmd_frac_swap");
             Assert.IsType<MixedFractionToken>(viewModel.InputTokens[0]);
         }
 
-        // a proper fraction has no mixed form and a root no fraction; neither changes on the shift
+        // SHIFT S⇔D changes neither of them:
+        // - 1/4: a proper fraction, which has no mixed form
+        // - 1.41421356237 from √2: a root, which has no fraction
         [Fact]
         public void LeavesAResultWithoutAMixedFormAloneOnTheShiftOfSToD()
         {
@@ -555,8 +573,9 @@ namespace FluentMath.Tests
             Assert.Equal("2.25", viewModel.InputAndResultText);
         }
 
-        // a deliberate difference to the Casio, which starts over with an empty template here: the shown
-        // number becomes the whole part, the same as a typed one would
+        // a deliberate difference to the Casio: the shown number becomes the whole part, as a typed one would;
+        // there the key starts over with an empty template:
+        // 5 =, mixed fraction, 1, 2 → 5 1/2
         [Fact]
         public void ContinuesAMixedFractionFromTheResult()
         {
@@ -566,8 +585,8 @@ namespace FluentMath.Tests
             Assert.Equal("5.5", viewModel.InputAndResultText);
         }
 
-        // the 0 an empty display shows is not lifted into the whole part, since that is the slot the
-        // template is typed from
+        // the 0 of an empty display is not taken as the whole part, since the empty template is typed from there:
+        // mixed fraction, 1, 1, 2 → 1 1/2
         [Fact]
         public void OpensAnEmptyMixedFractionOnAnEmptyDisplay()
         {
@@ -588,13 +607,15 @@ namespace FluentMath.Tests
             Press(viewModel, "1", "=");
             Assert.Equal("2.25", viewModel.InputAndResultText);
 
-            // the sign is part of the whole number, so squaring a negative one comes out positive
+            // the sign belongs to the whole mixed fraction, so the square takes it along:
+            // (−1 1/4)² = 1.5625
             var negative = DecimalFirst();
             Press(negative, "-", "5", "/", "4", "=", "cmd_frac_swap", "cmd_pow_2", "=");
             Assert.Equal("1.5625", negative.InputAndResultText);
         }
 
-        // the address is worked out against the drawn result, so the seeded tree has to be that shape
+        // the address is worked out against the drawn result, so the result is seeded as the same mixed fraction:
+        // 1 1/4, a click behind the 1, then 0 → 10 1/4
         [Fact]
         public void PlacesAClickInsideAShownMixedNumber()
         {
@@ -607,7 +628,8 @@ namespace FluentMath.Tests
             Assert.Equal("10.25", viewModel.InputAndResultText);
         }
 
-        // measured on the Casio: 1÷3, then ×3 is 1; the seeded digits carry the value behind them
+        // the seeded digits carry the value behind them;
+        // measured on the Casio: 1÷3, then ×3 → 1
         [Fact]
         public void CarriesTheFullValueBehindTheShownDigits()
         {
@@ -615,7 +637,8 @@ namespace FluentMath.Tests
             Press(seeded, "1", "/", "3", "=", "*", "3", "=");
             Assert.Equal("1", seeded.InputAndResultText);
 
-            // until a digit is edited: the last 3 taken off and typed again is a number typed by hand
+            // until a digit is edited: the last 3 deleted and typed again is a number typed by hand:
+            // 0.333333333333×3 = 0.999999999999
             var edited = DecimalFirst();
             Press(edited, "1", "/", "3", "=", "+", "back", "back", "3", "*", "3", "=");
             Assert.Equal("0.999999999999", edited.InputAndResultText);
@@ -628,7 +651,9 @@ namespace FluentMath.Tests
 
         // === division with remainder, Pol and Rec ===
 
-        // measured on the Casio: 17÷R5 shows the pair, and +1 carries on from the quotient to 4
+        // measured on the Casio:
+        // 17÷R5   → Q=3, R=2
+        // then +1 → 4, carried on from the quotient
         [Fact]
         public void ShowsTheRemainderAndCarriesOnFromTheQuotient()
         {
@@ -685,7 +710,8 @@ namespace FluentMath.Tests
             Assert.Equal("1441", viewModel.InputAndResultText);
         }
 
-        // a deliberate difference to the Casio, where FACT during input does nothing
+        // a deliberate difference to the Casio: FACT during input evaluates first, there it does nothing:
+        // 1440, FACT → 2⁵×3²×5
         [Fact]
         public void EvaluatesFirstWhenFactIsPressedDuringInput()
         {
@@ -719,8 +745,9 @@ namespace FluentMath.Tests
 
         // === clicking into the display ===
 
-        // the zero of an empty formula is drawn, not typed, so a click beside it moves nothing
-        // (the next digit proves it; the = is there because the input text is LaTeX, not the digits)
+        // the 0 of an empty formula is drawn, not typed, so a click beside it moves nothing:
+        // a click before the 0, then 5 → 5
+        // (the = is there because the input line is LaTeX, not the digits)
         [Fact]
         public void AClickBesideTheZeroOnAnEmptyDisplayIsNotAPlace()
         {
@@ -734,15 +761,14 @@ namespace FluentMath.Tests
             Assert.Equal("5", viewModel.InputAndResultText);
         }
 
-        // a click on a shown result carries it on like an operator and lands the cursor where it was aimed
+        // a click on a shown result carries it on like an operator and puts the caret where it was aimed
         // (the result is seeded first, so the address means what it looked like)
         [Fact]
         public void AClickOnAShownResultCarriesItAndTakesTheCursorWithIt()
         {
             CalculatorViewModel viewModel = AfterOnePlusOne();
 
-            // in front of the 2 the display is showing
-            viewModel.PlaceCursor("@0");
+            viewModel.PlaceCursor("@0"); // in front of the shown 2
             Press(viewModel, "3", "=");
 
             Assert.Equal("32", viewModel.InputAndResultText);
@@ -753,7 +779,7 @@ namespace FluentMath.Tests
         {
             CalculatorViewModel viewModel = AfterOnePlusOne();
 
-            viewModel.PlaceCursor("@1");
+            viewModel.PlaceCursor("@1"); // behind the shown 2
             Press(viewModel, "3", "=");
 
             Assert.Equal("23", viewModel.InputAndResultText);
@@ -762,7 +788,9 @@ namespace FluentMath.Tests
 
         // === the calculator setup ===
 
-        // measured on the Casio: a result opens as its fraction, and S to D shows the decimal
+        // measured on the Casio:
+        // 1÷4      → 1/4
+        // then S⇔D → 0.25
         [Fact]
         public void OpensAResultAsItsFractionWhenExactComesFirst()
         {
@@ -776,7 +804,9 @@ namespace FluentMath.Tests
             Press(viewModel, "sd");
             Assert.Contains("frac{1}{4}", viewModel.InputAndResultText);
 
-            // a root opens in its exact form as well, and a logarithm, which has none, as the decimal
+            // a root opens in its exact form as well, a logarithm has none and opens as the decimal:
+            // √2    → √2
+            // ln(2) → 0.69314718056
             Press(viewModel, "AC", "cmd_sqrt", "2", "=");
             Assert.Equal("\\sqrt{2}", viewModel.InputAndResultText);
 
@@ -794,7 +824,7 @@ namespace FluentMath.Tests
             Press(viewModel, "cmd_frac_swap");
             Assert.IsType<FractionToken>(viewModel.InputTokens[0]);
 
-            // a proper fraction has no mixed form and opens as the improper one
+            // a proper fraction has no mixed form and opens as it is: 1÷4 → 1/4
             Press(viewModel, "AC", "1", "/", "4", "=");
             Assert.IsType<FractionToken>(viewModel.InputTokens[0]);
         }
@@ -811,7 +841,8 @@ namespace FluentMath.Tests
             Press(viewModel, "*", "3", "=");
             Assert.Equal("1.00", viewModel.InputAndResultText);
 
-            // a power of ten is carried on as it is written, with the full mantissa behind its digits
+            // a power of ten is carried on as it is written, with the full value behind its digits:
+            // 3.33×10⁻¹, then ×3 → 1.00×10⁰, not 9.99×10⁻¹
             settings.NumberFormat = new NumberFormat(NumberNotation.Sci, 3);
             Press(viewModel, "AC", "1", "/", "3", "=");
             Assert.StartsWith("3.33", viewModel.InputAndResultText);
@@ -820,7 +851,9 @@ namespace FluentMath.Tests
             Assert.StartsWith("1.00", viewModel.InputAndResultText);
         }
 
-        // measured on the Casio: in Fix 2, Rnd(1÷3) is 33/100 and three of it 99/100
+        // measured on the Casio in Fix 2:
+        // Rnd(1÷3)   → 33/100
+        // Rnd(1÷3)×3 → 99/100
         [Fact]
         public void RoundsToTheNumberFormatWithRnd()
         {
@@ -849,7 +882,7 @@ namespace FluentMath.Tests
             Assert.Equal(".", new CalculatorViewModel(new CalculatorSettings { DecimalMark = DecimalMark.Dot }).DecimalMarkLabel);
         }
 
-        // the settings page writes the setup behind the back of a view model that lives on in a cached page
+        // the settings page writes the settings directly, and the view model of a cached page lives on behind it
         [Fact]
         public void RefreshingTheLabelsAnnouncesWhatTheSettingsPageChanged()
         {
@@ -871,7 +904,10 @@ namespace FluentMath.Tests
 
         // === ENG ===
 
-        // measured on the Casio: 1234, then ENG, ENG and the shift of ENG
+        // measured on the Casio:
+        // 1234, ENG                 → 1.234×10³
+        // 1234, ENG, ENG            → 1234×10⁰
+        // 1234, ENG, ENG, SHIFT ENG → 1.234×10³
         [Fact]
         public void StepsThroughTheEngineeringForms()
         {
@@ -888,7 +924,7 @@ namespace FluentMath.Tests
             Press(viewModel, "cmd_eng_back");
             Assert.StartsWith("1.234", viewModel.InputAndResultText);
 
-            // the shift pressed first goes one power above, 0.123×10³ for 123
+            // SHIFT ENG pressed first goes one power up: 123 → 0.123×10³
             Press(viewModel, "AC", "123", "=", "cmd_eng_back");
             Assert.StartsWith("0.123", viewModel.InputAndResultText);
             Assert.EndsWith("10^{3}", viewModel.InputAndResultText);
@@ -926,7 +962,9 @@ namespace FluentMath.Tests
             return viewModel.InputAndResultText;
         }
 
-        // measured on the Casio: 2°30′ shows 2°30′0″, and 2.2583 followed by °′″ shows 2°15′29.88″
+        // measured on the Casio:
+        // 2°30′       → 2°30′0″
+        // 2.2583, °′″ → 2°15′29.88″
         [Fact]
         public void ShowsAnAngleInDegreesMinutesAndSeconds()
         {
@@ -937,8 +975,11 @@ namespace FluentMath.Tests
             Assert.Equal("2{}^{\\circ}15{}'29.88{}''", viewModel.InputAndResultText);
         }
 
-        // measured on the Casio: °′″ plus °′″ stays one, and so does one times a plain number or with a
-        // minus in front; two of them multiplied are a plain 25/4
+        // an angle stays one where it does on the Casio (measured):
+        // 1°30′+1°30′ → 3°0′0″
+        // 2°30′×2     → 5°0′0″
+        // −2°30′      → −2°30′0″
+        // 2°30′×2°30′ → 25/4, not an angle
         [Fact]
         public void KeepsAnAngleWhereTheCasioDoes()
         {
@@ -948,7 +989,9 @@ namespace FluentMath.Tests
             Assert.Equal("\\frac{25}{4}", ResultOf("2", "cmd_dms", "30", "cmd_dms", "*", "2", "cmd_dms", "30", "cmd_dms"));
         }
 
-        // the key switches a result between the angle and the decimal, deg and S⇔D go to the decimal
+        // the three keys on a shown angle:
+        // - °′″: switches between the angle and the decimal
+        // - deg and S⇔D: go to the decimal
         [Fact]
         public void SwitchesBetweenTheAngleAndTheDecimal()
         {
@@ -966,8 +1009,8 @@ namespace FluentMath.Tests
             Assert.Equal("2.5", viewModel.InputAndResultText);
         }
 
-        // during input the key types a marker and deg evaluates first; on an empty display the marker
-        // stands behind the 0, which is how minutes alone are typed
+        // during input the °′″ key types a marker, and the deg key evaluates first
+        // (on an empty display the marker stands behind the 0, so minutes alone can be typed: 0°39′)
         [Fact]
         public void TypesAMarkerDuringInputAndEvaluatesOnDeg()
         {
@@ -978,8 +1021,8 @@ namespace FluentMath.Tests
             Assert.Equal("0{}^{\\circ}39{}'0{}''", ResultOf("cmd_dms", "39", "cmd_dms"));
         }
 
-        // the angle carries on as real markers with the full value behind the rounded seconds, so a
-        // seventh of a degree times seven is one degree again
+        // the angle carries on as real markers, with the full value behind the rounded seconds:
+        // 1÷7 → 0°8′34.29″, then ×7 → 1°0′0″
         [Fact]
         public void CarriesAnAngleOnAtItsFullValue()
         {
@@ -994,8 +1037,8 @@ namespace FluentMath.Tests
             Assert.Equal("1{}^{\\circ}0{}'0{}''", viewModel.InputAndResultText);
         }
 
-        // a negative angle goes in brackets for a key that takes the operand on its left, like any
-        // negative result
+        // a negative angle goes in brackets for a key that takes the operand on its left, as any negative result:
+        // −2°30′, then x² → (−2°30′)² = 25/4
         [Fact]
         public void SquaresANegativeAngleAsAWhole()
         {
@@ -1005,7 +1048,8 @@ namespace FluentMath.Tests
             Assert.Equal("\\frac{25}{4}", viewModel.InputAndResultText);
         }
 
-        // a click lands where it was aimed, since the angle is seeded as the tokens it is drawn as
+        // the angle is seeded as the tokens it is drawn as, so a click lands where it was aimed:
+        // @3 → 2°3|0′0″
         [Fact]
         public void PlacesTheCaretInAShownAngle()
         {
@@ -1017,8 +1061,9 @@ namespace FluentMath.Tests
             Assert.Equal(3, viewModel.CaretIndex);
         }
 
-        // a pair is shown by its first value, and a value past the largest angle the form writes stays
-        // as it is
+        // a pair shows its first value as the angle, a value past the largest angle stays as it is:
+        // Pol(1,1)  → 1°24′51.17″, from r=√2
+        // 100000000 → 100000000
         [Fact]
         public void ShowsAPairByItsFirstValueAndLeavesAValueTooLargeAlone()
         {
@@ -1034,7 +1079,7 @@ namespace FluentMath.Tests
 
         // === calculus ===
 
-        // measured on the Casio: Σ of 1/x from 1 to 3 is an exact 11/6
+        // measured on the Casio: Σ of 1÷x from 1 to 3 → 11/6, an exact value
         [Fact]
         public void ShowsASumAsTheFractionItIs()
         {
@@ -1042,8 +1087,8 @@ namespace FluentMath.Tests
             Assert.Equal("120", ResultOf("cmd_product", "1", "cmd_nav_right", "5", "cmd_nav_right", "cmd_x"));
         }
 
-        // the integral and the derivative are doubles, and a fraction is found for them the way it is for
-        // a logarithm
+        // the integral and the derivative are plain doubles, so their fraction comes from the numeric search:
+        // ∫ of x² from 0 to 1 → 1/3
         [Fact]
         public void ShowsAnIntegralAndADerivativeTheWayItShowsAnyOtherDouble()
         {
@@ -1066,7 +1111,7 @@ namespace FluentMath.Tests
             Assert.Equal("1", ResultOf("cmd_x", "+", "1"));
         }
 
-        // none of the calculus keys reads an operand, so on a result they start over
+        // no calculus key reads an operand, so on a shown result it starts over
         [Fact]
         public void StartsOverWhenACalculusKeyIsPressedOnAResult()
         {
@@ -1079,8 +1124,9 @@ namespace FluentMath.Tests
 
         // === a result taken as the operand of the next key ===
 
-        // a Casio squares Ans, so a negative result squares to a positive number; −5² typed by hand is
-        // still −25
+        // a shown result is squared as a whole, as a Casio squares Ans:
+        // −5 =, then x² → (−5)² = 25
+        // −5² typed     = −25
         [Fact]
         public void SquaresANegativeResultAsAWhole()
         {
@@ -1109,7 +1155,9 @@ namespace FluentMath.Tests
             Assert.EndsWith("10^{40}", viewModel.InputAndResultText);
         }
 
-        // a single operand needs no brackets, and an operator key needs none either
+        // no brackets where they change nothing:
+        // 5, then x² → 5²
+        // −5, then + → −5+
         [Fact]
         public void LeavesTheBracketsOutWhereTheyChangeNothing()
         {

@@ -8,6 +8,11 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
+    // the evaluator:
+    // - the grammar: what binds tighter than what
+    // - the value or the error of every structure, function and postfix key
+    // - the exact value behind a result
+    // (the formulas are typed through Keys, so the input engine builds them)
     public class MathEvaluatorTests
     {
         // === helpers ===
@@ -33,7 +38,6 @@ namespace FluentMath.Tests
             return result.Error;
         }
 
-
         private static double ValueWithAnswer(double lastAnswer, params string[] keys)
         {
             var evaluator = new MathEvaluator { LastAnswer = lastAnswer };
@@ -51,6 +55,7 @@ namespace FluentMath.Tests
             return result.Error;
         }
 
+
         // === associativity ===
 
         [Fact]
@@ -59,10 +64,11 @@ namespace FluentMath.Tests
             Assert.Equal(5, Value("100", "/", "10", "/", "2"));
         }
 
+        // the second power key takes the 3 into a base of its own:
+        // 2^3^2 = 2^(3^2) = 512, not (2^3)^2 = 64
         [Fact]
         public void ChainsPowersRightToLeft()
         {
-            // two to the ninth, not eight squared; the second power key lifts the 3 into its own base
             Assert.Equal(512, Value("2", "pow", "3", "pow", "2"));
         }
 
@@ -75,7 +81,9 @@ namespace FluentMath.Tests
             Assert.Equal(2 * Math.PI, Value("2", "pi"), 12);
         }
 
-        // what a Casio answers: a product written without a sign is divided by as a whole
+        // a product written without a sign is divided by as a whole, as on a Casio:
+        // 6÷2(1+2) = 6÷(2(1+2)) = 1
+        // 1÷2π     = 1÷(2π), not (1÷2)×π
         [Fact]
         public void BindsAnImplicitProductTighterThanADivision()
         {
@@ -119,8 +127,8 @@ namespace FluentMath.Tests
             Assert.Equal("6/-2", Read("6", "/", "-", "2"));
         }
 
-        // the closing bracket the user never typed goes in first, so the new one pairs off with the new
-        // opening one
+        // the closing bracket that was never typed goes in first, so the new one pairs off with the new opening one:
+        // 6÷2(1+2 → 6÷(2(1+2))
         [Fact]
         public void ClosesABracketLeftOpenInsideTheProduct()
         {
@@ -184,6 +192,8 @@ namespace FluentMath.Tests
             Assert.Equal(EvaluationError.Domain, Error("fn:ln", "0"));
             Assert.Equal(0, Value("fn:ln", "1"));
         }
+
+
         // === precedence ===
 
         [Fact]
@@ -302,14 +312,15 @@ namespace FluentMath.Tests
             Assert.Equal(1.5, Value("mixed", "1", "right", "1", "right", "2"));
         }
 
-        // measured on the Casio: minus, 1 1/2, plus 1 is −1/2
+        // measured on the Casio: −1 1/2+1 → −1/2
         [Fact]
         public void TakesALeadingMinusAsTheSignOfTheWholeMixedNumber()
         {
             Assert.Equal(-0.5, Value("-", "1", "mixed", "1", "right", "2", "right", "+", "1"));
         }
 
-        // measured on the Casio: a whole part of 1 with −1 over 2 is −3/2, not 1/2
+        // measured on the Casio: 1 −1/2 → −3/2, not 1/2
+        // (a whole part of 1 over a numerator of −1)
         [Fact]
         public void MakesTheWholeNumberNegativeWhenOnePartIs()
         {
@@ -332,7 +343,9 @@ namespace FluentMath.Tests
             Assert.Equal(EvaluationError.Syntax, Error("1", "mixed", "1", "right", "2.5"));
         }
 
-        // a part is an expression like any slot, judged whole at the precision a Casio computes with
+        // a part is a formula like any slot, and a calculated whole number is fine:
+        // 0.1×30 as the whole part, 1/2 → 3 1/2
+        // (0.1×30 has the exact value 3, so the rounding to fifteen digits has nothing to do here)
         [Fact]
         public void JudgesAComputedPartAtCasioPrecision()
         {
@@ -353,7 +366,7 @@ namespace FluentMath.Tests
             Assert.Equal(2.25, Value("1", "mixed", "1", "right", "2", "right", "pow", "2"));
             Assert.Equal(3, Value("1", "mixed", "1", "right", "2", "right", "(", "2", ")"));
 
-            // the token has no text of its own, so what is left is the bracket pair around it and the (2)
+            // the mixed fraction has no text of its own, so what is left is the bracket pair around it and the (2)
             Assert.Equal("6/((2))", Read("6", "/", "1", "mixed", "1", "right", "2", "right", "(", "2", ")"));
         }
 
@@ -384,11 +397,12 @@ namespace FluentMath.Tests
             Assert.Equal(0.5, Value("50", "%"));
         }
 
+        // a postfix key behind an implicit factor belongs to that factor:
+        // 2(3)! = 2×(3!) = 12
+        // (without the postfix level in ParseProduct the ! would be left over, a Syntax ERROR)
         [Fact]
         public void CarriesAPostfixThroughAnImplicitMultiplication()
         {
-            // the implicit branch has to go through the postfix level too, otherwise the factorial is
-            // left lying in the token list and the whole formula comes back as a syntax error
             Assert.Equal(12, Value("2", "(", "3", ")", "!"));
             Assert.Equal(6, Value("(", "1", "+", "2", ")", "(", "2", ")", "!"));
             Assert.Equal(1, Value("2", "(", "2", ")", "inv"));
@@ -409,11 +423,11 @@ namespace FluentMath.Tests
             Assert.Equal(300000, Value("3", "exp", "5"));
         }
 
+        // the EXP key types ×10ⁿ, which binds like any other multiplication:
+        // 1÷3 EXP 5 = (1÷3)×10⁵ = 33333.3333333
         [Fact]
         public void ReadsAScientificExponentAsTheMultiplicationItIs()
         {
-            // the EXP key spells out times ten to the n and binds like any other multiplication, so this
-            // reads left to right as a third of a hundred thousand
             Assert.Equal(100000.0 / 3.0, Value("1", "/", "3", "exp", "5"), 9);
         }
 
@@ -510,7 +524,9 @@ namespace FluentMath.Tests
             Assert.Equal(EvaluationError.Domain, Error("fn:arccsc", "-", "0.5"));
         }
 
-        // between 0° and 180°, so it runs on through zero rather than jumping from 90° to −90°
+        // between 0° and 180°, so the angle runs on through 90° at zero instead of jumping to −90°:
+        // cot⁻¹(0)  = 90
+        // cot⁻¹(−1) = 135, not −45
         [Fact]
         public void AnswersTheInverseCotangentFromAHalfTurnAboveZero()
         {
@@ -555,7 +571,11 @@ namespace FluentMath.Tests
             Assert.Equal(3, Value("fn:ceil", "2.1"));
         }
 
-        // 10(1−0.9) is 0.9999999999999998 as a double and a plain 1 at the fifteen digits a Casio holds
+        // an argument that is calculated to a whole number counts as one:
+        // Int(10(1−0.9)) = Int(1) = 1
+        // GCD(0.1×30,6)  = 3
+        // (10(1−0.9) is 0.9999999999999998 as a double)
+        // (both arguments have an exact value, so the rounding to fifteen digits has nothing to do here)
         [Fact]
         public void JudgesAWholeNumberAtTheDigitsACasioComputesWith()
         {
@@ -581,7 +601,10 @@ namespace FluentMath.Tests
             Assert.Equal(118264581564861424, Value("60", "ncr", "30"), 0);
         }
 
-        // what a Casio answers for each of them: C binds tighter than divided by and looser than a sign
+        // nCr binds tighter than × and ÷ and looser than a sign or a postfix key, as on a Casio:
+        // 12÷2C2 = 12÷(2C2) = 12
+        // 5C2!   = 5C(2!) = 10
+        // −5C2   = (−5)C2 → Math ERROR
         [Fact]
         public void RanksACombinationTheWayACasioDoes()
         {
@@ -630,7 +653,10 @@ namespace FluentMath.Tests
             Assert.Equal(2, result.Second);
         }
 
-        // measured on the Casio: 10+17÷R6 and 17÷R6+10 are both 12
+        // inside a calculation ÷R hands on its quotient alone;
+        // measured on the Casio:
+        // 10+17÷R6 → 12
+        // 17÷R6+10 → 12
         [Fact]
         public void HandsOnOnlyTheQuotientInsideACalculation()
         {
@@ -641,7 +667,8 @@ namespace FluentMath.Tests
             Assert.Equal(ResultKind.Single, Result("(", "17", "divr", "5", ")").Kind);
         }
 
-        // the division is the last operation, so the remainder is the one of 34÷R5
+        // the division is the last operation, so the remainder is that of 34÷R5:
+        // 2×17÷R5 → Q=6, R=4
         [Fact]
         public void KeepsTheRemainderOfTheLastOperation()
         {
@@ -651,7 +678,7 @@ namespace FluentMath.Tests
             Assert.Equal(4, result.Second);
         }
 
-        // measured on the Casio: −17÷R5 is −17/5
+        // measured on the Casio: −17÷R5 → −17/5
         [Fact]
         public void TurnsIntoAPlainDivisionForANegativeOrBrokenOperand()
         {
@@ -674,7 +701,7 @@ namespace FluentMath.Tests
 
         // === coordinates ===
 
-        // measured on the Casio in Rad: r=5; θ=0.927295218
+        // measured on the Casio in Rad: Pol(3,4) → r=5; θ=0.927295218
         [Fact]
         public void ConvertsToPolarInTheAngleUnitSelected()
         {
@@ -686,7 +713,9 @@ namespace FluentMath.Tests
             Assert.Equal(53.13010235415598, Result("fn:pol", "3", "right", "4").Second, 12);
         }
 
-        // measured on the Casio: Pol(−1,0) is π, and the origin is a Math ERROR
+        // measured on the Casio:
+        // Pol(−1,0) → θ=π
+        // Pol(0,0)  → Math ERROR
         [Fact]
         public void TakesTheHalfTurnItselfAndRefusesTheOrigin()
         {
@@ -695,7 +724,7 @@ namespace FluentMath.Tests
             Assert.Equal(EvaluationError.Domain, Error("fn:pol", "0", "right", "0"));
         }
 
-        // measured on the Casio in Rad: x=0.3085028998; y=−1.976063248
+        // measured on the Casio in Rad: Rec(2,30) → x=0.3085028998; y=−1.976063248
         [Fact]
         public void ConvertsToRectangularThroughTheCleanedSineAndCosine()
         {
@@ -709,7 +738,9 @@ namespace FluentMath.Tests
             Assert.Equal(1, degrees.Second);
         }
 
-        // measured on the Casio: 1+Pol(3,4) and Pol(3,4)+1 are both 6
+        // measured on the Casio:
+        // 1+Pol(3,4) → 6
+        // Pol(3,4)+1 → 6
         [Fact]
         public void HandsOnTheFirstValueInsideACalculation()
         {
@@ -721,6 +752,8 @@ namespace FluentMath.Tests
 
         // === a result carried on ===
 
+        // a seeded result is its full value, not its digits:
+        // 0.333333333333×3 = 1 after 1÷3
         [Fact]
         public void ReadsSeededDigitsAsTheFullValueUntilOneOfThemIsEdited()
         {
@@ -731,7 +764,7 @@ namespace FluentMath.Tests
 
             Assert.Equal(1, new MathEvaluator().Evaluate(manager.RootTokens).Value);
 
-            // one digit more is a different number, typed by hand
+            // one digit more is a different number, typed by hand: 0.3333333333333
             MathInputManager edited = new MathInputManager();
             edited.SeedWithValue("0.333333333333", 1.0 / 3.0);
             edited.AddNumber("3");
@@ -758,7 +791,7 @@ namespace FluentMath.Tests
             return new MathEvaluator { RandomSource = new Random(7) };
         }
 
-        // three decimals from 0.000 to 0.999, the way a Casio draws Ran#
+        // three decimals from 0.000 to 0.999, as a Casio draws Ran#
         [Fact]
         public void DrawsRanAsThreeDecimalsBelowOne()
         {
@@ -788,7 +821,8 @@ namespace FluentMath.Tests
             Assert.Equal(new double[] { 1, 2, 3, 4, 5, 6 }, seen.OrderBy(value => value));
         }
 
-        // RanInt#(6,1) is the Argument ERROR a Casio gives
+        // bounds the wrong way round, as on a Casio:
+        // RanInt#(6,1) → Argument ERROR
         [Fact]
         public void RefusesBoundsThatAreTheWrongWayRoundOrNotWhole()
         {
@@ -800,7 +834,9 @@ namespace FluentMath.Tests
 
         // === rounding to decimals ===
 
-        // 2.675 is a hair below itself as a double, and still rounds up the way it reads
+        // 2.675 is a hair below itself as a double, and still rounds up as it reads:
+        // RndFix(2.675,2) = 2.68
+        // RndFix(−2.5,0)  = −3
         [Fact]
         public void RoundsToAWholeNumberOfDecimalsTheWayTheNumberReads()
         {
@@ -825,7 +861,9 @@ namespace FluentMath.Tests
             return result.Value;
         }
 
-        // measured on the Casio: in Fix 2, Rnd(1÷3) is 0.33 and three of it 0.99
+        // measured on the Casio in Fix 2:
+        // Rnd(1÷3)   → 0.33
+        // Rnd(1÷3)×3 → 0.99
         [Fact]
         public void RoundsToWhatTheNumberFormatWrites()
         {
@@ -852,7 +890,8 @@ namespace FluentMath.Tests
             Assert.Equal(500000, Value("2", "pre:kilo", "/", "4", "pre:milli"));
         }
 
-        // a prefix is part of its operand, so the square key lifts 2k whole into the base
+        // a prefix is part of its operand, so the power key takes 2k whole into the base:
+        // 2k^2 = (2k)² = 4000000
         [Fact]
         public void BindsAPrefixAsTightlyAsAFactorial()
         {
@@ -895,8 +934,8 @@ namespace FluentMath.Tests
             Assert.Equal(EvaluationError.Domain, Error(AngleMode.Gradians, "fn:tan", "300"));
         }
 
-        // no double lands exactly on pi over two, but the cosine there is nothing but rounding noise, and a
-        // Casio answers tan(pi/2) with a Math ERROR
+        // the exact value of the angle finds the pole, since no double lands exactly on π÷2:
+        // tan(π÷2) → Math ERROR, as on a Casio
         [Fact]
         public void FindsTheTangentPoleInRadiansToo()
         {
@@ -917,8 +956,8 @@ namespace FluentMath.Tests
             Assert.Equal(0, Value(AngleMode.Radians, "fn:cos", "pi", "/", "2"));
         }
 
-        // the noise that is snapped to zero is the size of the angle times the precision of a double, and
-        // a result of a very small angle is far above that however small it is
+        // only a result below 10⁻¹⁴ per radian of the angle is snapped to zero, and a very small angle stays far above:
+        // sin(0.0000001) → 1.74532925199×10⁻⁹
         [Fact]
         public void KeepsEveryDigitOfAVerySmallTrigResult()
         {
@@ -929,7 +968,8 @@ namespace FluentMath.Tests
             Assert.Equal(1, tangent * 1e12, 13);
         }
 
-        // twelve digits of pi are not pi, and the difference is a real result rather than noise
+        // twelve digits of π are not π, and the difference is a real result, not noise:
+        // sin(3.14159265359) → −2.06823107×10⁻¹³
         [Fact]
         public void KeepsASmallResultBesideAZeroThatWasNotQuiteHit()
         {
@@ -938,7 +978,8 @@ namespace FluentMath.Tests
             Assert.Equal(-2.06823107, sine * 1e13, 8);
         }
 
-        // cut to fifteen digits, sin 30 is exactly one half and the difference is a real zero
+        // sin(30) has the exact value 1/2, so the difference is a real zero:
+        // 1÷(sin(30)−0.5) → Math ERROR
         [Fact]
         public void LetsAnExactTrigValueCompareEqual()
         {
@@ -1003,11 +1044,11 @@ namespace FluentMath.Tests
             Assert.Equal(3 * Math.Sqrt(10), Value("3", "exp", "1", "frac", "2"), 10);
         }
 
+        // right leaves the exponent first, since down inside it would move into the 10 below:
+        // (2×10³)/4 = 500
         [Fact]
         public void TakesAScientificExponentInsideASlot()
         {
-            // Right steps out of the exponent first, since Down does nothing in a slot that has no
-            // neighbour above or below it
             Assert.Equal(500, Value("frac", "2", "exp", "3", "right", "down", "4"));
         }
 
@@ -1020,10 +1061,11 @@ namespace FluentMath.Tests
 
         // === states the keys can reach but the grammar cannot read ===
 
+        // two steps left is the end of the 10, so the delete key takes its 0 off:
+        // 3×10⁵ → 3×1⁵ = 3
         [Fact]
         public void ReportsSyntaxForAScientificTokenLeftWithoutItsMantissa()
         {
-            // two steps left is the end of the ten, so backspace takes its 0 off: 3×1^5 is 3
             Assert.Equal(3, Value("3", "exp", "5", "left", "left", "back"));
         }
 
@@ -1049,10 +1091,11 @@ namespace FluentMath.Tests
             Assert.Equal(3, Value("log", "10", "pow", "3"), 12);
             Assert.Equal(4, Value("2", "pow", "sqrt", "4"), 12);
 
-            // Right leaves the function argument first, so the reciprocal lands on the whole cosine
-            // rather than on the 60 inside it
+            // the right arrow key leaves the argument first, so the x⁻¹ stands behind the cosine, not behind the 60:
+            // 1/(cos(60)⁻¹) = 0.5
             Assert.Equal(0.5, Value("1", "frac", "fn:cos", "60", "right", "inv"), 12);
         }
+
 
         // === failures ===
 
@@ -1088,7 +1131,9 @@ namespace FluentMath.Tests
         [Fact]
         public void ReportsDomainForAZeroBaseThatCannotBeRaised()
         {
-            // the FX-991 answers Math ERROR to both; Math.Pow would hand back 1 and an infinity
+            // as on a Casio, where Math.Pow would give 1 and an infinity:
+            // 0⁰  → Math ERROR
+            // 0⁻¹ → Math ERROR
             Assert.Equal(EvaluationError.Domain, Error("0", "pow", "0"));
             Assert.Equal(EvaluationError.Domain, Error("0", "pow", "-", "1"));
             Assert.Equal(0, Value("0", "pow", "0.5"));
@@ -1141,7 +1186,9 @@ namespace FluentMath.Tests
 
         private static ExactValue Root(long radicand) => ExactValue.SquareRoot(Whole(radicand))!;
 
-        // the double is read off the exact value, so the two cannot disagree about a whole number
+        // the double is read off the exact value, so the two cannot disagree about a whole number:
+        // 0.1+0.2 = 0.3, not 0.30000000000000004
+        // √2×√2   = 2, not 2.0000000000000004
         [Fact]
         public void ReadsTheDoubleOffTheExactValue()
         {
@@ -1169,7 +1216,8 @@ namespace FluentMath.Tests
             Assert.Equal(Fraction(1, 4), Exact("fn:abs", "-", "0.25"));
         }
 
-        // Rnd hands back the number the display writes, as the fraction it is
+        // the number Rnd rounds to is the one the display writes, with its exact value:
+        // Rnd(1÷3) in Fix 2 = 33/100
         [Fact]
         public void RoundsToAnExactDecimalWithRnd()
         {
@@ -1202,7 +1250,8 @@ namespace FluentMath.Tests
             Assert.Null(Exact("fn:sin", "18"));
         }
 
-        // the angle counts in steps of 15°, round the whole turn, in every unit
+        // the sine is known for every step of 15°, round the whole turn and in every angle unit:
+        // sin(390) = sin(30) = 1/2
         [Fact]
         public void KnowsTheSineOfEveryMultipleOfFifteenDegrees()
         {
@@ -1218,7 +1267,8 @@ namespace FluentMath.Tests
             Assert.Equal(Whole(1), Exact(AngleMode.Gradians, "fn:sin", "100"));
         }
 
-        // at an angle this large the double only sees noise; the exact value still knows where it stands
+        // at an angle this large the double only sees noise; the exact value still knows where it stands:
+        // sin(36000000000000000000030) = sin(30) = 0.5
         [Fact]
         public void KnowsTheExactValueWhereTheDoubleCannotTell()
         {
@@ -1285,8 +1335,8 @@ namespace FluentMath.Tests
             return result.FirstValue;
         }
 
-        // the minutes and the seconds belong to the degrees in front of them rather than being multiplied
-        // with them
+        // the minutes and the seconds belong to the degrees in front of them, and no product stands between them:
+        // 2°30′36″ = 2+30/60+36/3600 = 2.51
         [Fact]
         public void ReadsDegreesMinutesAndSeconds()
         {
@@ -1299,7 +1349,9 @@ namespace FluentMath.Tests
             Assert.Equal(ExactValue.FromRational(new Rational(251, 100)), Angle("2", "dms", "30", "dms", "36", "dms").Exact);
         }
 
-        // a marker stands behind a bracket as well, and minutes left without their degrees are a sixtieth
+        // a marker stands behind a bracket as well, and minutes without their degrees are sixtieths:
+        // (1+1)°30′ = 2.5
+        // 30′       = 0.5
         [Fact]
         public void ReadsAMarkerBehindABracketAndOnItsOwn()
         {
@@ -1313,8 +1365,10 @@ namespace FluentMath.Tests
             Assert.Equal(0.5, new MathEvaluator().Evaluate(minutes).Value);
         }
 
-        // the operations the Casio manual names keep an angle one: plus and minus between two of them,
-        // times and divided by a plain number, and a sign
+        // the operations the Casio manual names keep an angle one:
+        // - + and − between two angles
+        // - × and ÷ with a plain number
+        // - a sign in front
         [Fact]
         public void KeepsAnAngleThroughTheOperationsThatKeepItOne()
         {
@@ -1342,8 +1396,9 @@ namespace FluentMath.Tests
             Assert.False(Angle("2", "dms", "30", "dms", "%").IsSexagesimal);
         }
 
-        // the history line reads an angle as the one operand it is, and only a real product behind a
-        // division gets its brackets
+        // the calculation line reads an angle as one operand, and only a real product behind a ÷ gets its brackets:
+        // 1÷2°30′ → 1÷2°30′
+        // 1÷2°3   → 1÷(2°3)
         [Fact]
         public void ReadsAnAngleAsOneOperandBehindADivision()
         {
@@ -1353,8 +1408,8 @@ namespace FluentMath.Tests
             Assert.Equal(0.4, Value("1", "/", "2", "dms", "30", "dms"));
         }
 
-        // an angle carried on from a result is its full value behind the rounded seconds, until the group
-        // is edited
+        // an angle carried on from a result is its full value behind the rounded seconds, until a digit is edited:
+        // 0°8′34.29″ stands for 1/7
         [Fact]
         public void CarriesTheFullValueOfASeededAngle()
         {
@@ -1368,8 +1423,7 @@ namespace FluentMath.Tests
             Assert.Equal(seventh, carried.Exact);
             Assert.True(carried.IsSexagesimal);
 
-            // a digit typed into the seconds
-            manager.SetCursorPosition("@4");
+            manager.SetCursorPosition("@4"); // a digit typed into the seconds
             manager.AddNumber("5");
 
             Assert.NotEqual(seventh, new MathEvaluator().Evaluate(manager.RootTokens).FirstValue.Exact);
@@ -1378,8 +1432,9 @@ namespace FluentMath.Tests
 
         // === calculus ===
 
-        // measured on the Casio: the sum of 1/x from 1 to 3 is exactly 11/6, and the product of x from 1
-        // to 5 is 120
+        // measured on the Casio:
+        // Σ of 1÷x from 1 to 3 → 11/6
+        // Π of x from 1 to 5   → 120
         [Fact]
         public void AddsUpAndMultipliesOutEveryWholeNumberBetweenTheBounds()
         {
@@ -1398,12 +1453,11 @@ namespace FluentMath.Tests
             Assert.Equal(28, Value("2", "sum", "1", "right", "3", "right", "x", "pow", "2"));
         }
 
-        // the Argument ERROR is the one the Casio names for bounds of Σ and Π that are not whole or the
-        // wrong way round
+        // bounds of Σ and Π that are not whole or the wrong way round, an Argument ERROR as on a Casio
         [Theory]
-        [InlineData("sum", "3", "right", "1", "right", "x")]
-        [InlineData("sum", "1.5", "right", "3", "right", "x")]
-        [InlineData("prod", "1", "right", "2.5", "right", "x")]
+        [InlineData("sum", "3", "right", "1", "right", "x")] // from 3 to 1
+        [InlineData("sum", "1.5", "right", "3", "right", "x")] // from 1.5
+        [InlineData("prod", "1", "right", "2.5", "right", "x")] // to 2.5
         public void RefusesBoundsThatAreNotWholeOrNotInOrder(params string[] keys)
         {
             Assert.Equal(EvaluationError.Argument, Error(keys));
@@ -1416,7 +1470,8 @@ namespace FluentMath.Tests
             Assert.Equal(100000, Value("sum", "1", "right", "100000", "right", "1"));
         }
 
-        // x on its own is an empty variable, the way it is on a Casio before anything is stored in it
+        // x outside a calculus structure is an empty variable, as on a Casio before anything is stored in it:
+        // x+1 = 1
         [Fact]
         public void ReadsXAsZeroOutsideACalculusStructure()
         {
@@ -1426,20 +1481,20 @@ namespace FluentMath.Tests
         }
 
         [Theory]
-        [InlineData("sum", "1", "right", "2", "right", "sum", "1", "right", "2", "right", "x")]
-        [InlineData("sum", "integral", "0", "right", "1", "right", "x", "right", "right", "2", "right", "x")]
-        [InlineData("integral", "0", "right", "1", "right", "deriv", "x", "right", "x")]
-        [InlineData("deriv", "prod", "1", "right", "2", "right", "x", "right", "right", "1")]
+        [InlineData("sum", "1", "right", "2", "right", "sum", "1", "right", "2", "right", "x")] // a Σ in the body of a Σ
+        [InlineData("sum", "integral", "0", "right", "1", "right", "x", "right", "right", "2", "right", "x")] // an ∫ in the lower bound of a Σ
+        [InlineData("integral", "0", "right", "1", "right", "deriv", "x", "right", "x")] // a derivative in the body of an ∫
+        [InlineData("deriv", "prod", "1", "right", "2", "right", "x", "right", "right", "1")] // a Π in the function of a derivative
         public void RefusesACalculusStructureInsideAnother(params string[] keys)
         {
             Assert.Equal(EvaluationError.Syntax, Error(keys));
         }
 
         [Theory]
-        [InlineData("sum", "1", "right", "3")]
-        [InlineData("integral", "0", "right", "1")]
-        [InlineData("deriv", "right", "1")]
-        [InlineData("deriv", "x")]
+        [InlineData("sum", "1", "right", "3")] // no body
+        [InlineData("integral", "0", "right", "1")] // no body
+        [InlineData("deriv", "right", "1")] // no function
+        [InlineData("deriv", "x")] // no point
         public void RefusesAnEmptySlot(params string[] keys)
         {
             Assert.Equal(EvaluationError.Syntax, Error(keys));
@@ -1460,7 +1515,8 @@ namespace FluentMath.Tests
             Assert.Equal(180 / Math.PI * 2, Value("integral", "0", "right", "180", "right", "fn:sin", "x"), 9);
         }
 
-        // what cancels itself out is 0 rather than the rounding left over from the cancellation
+        // a body that cancels itself out gives 0, not the rounding left over from it:
+        // ∫ of x³ from −1 to 1 = 0
         [Fact]
         public void LeavesNoNoiseWhereTheBodyCancelsItselfOut()
         {
@@ -1487,7 +1543,7 @@ namespace FluentMath.Tests
             Assert.Equal(EvaluationError.TimeOut, Error("integral", "0", "right", "1", "right", "1", "/", "x"));
         }
 
-        // the integral and the derivative are double only, like a logarithm
+        // the integral and the derivative are plain doubles, like a logarithm
         [Fact]
         public void CarriesNoExactValueOutOfTheIntegralOrTheDerivative()
         {
@@ -1520,7 +1576,8 @@ namespace FluentMath.Tests
             Assert.Equal(0, Value("deriv", "x", "pow", "3", "right", "right", "0"));
         }
 
-        // a step that reaches past the edge of the domain gives way to a smaller one
+        // a step past the edge of the domain gives way to a smaller one:
+        // √x at 0.05 → the first step of 0.1 reaches −0.05, the next one of 0.001 stays inside
         [Fact]
         public void DifferentiatesCloseToTheEdgeOfTheDomain()
         {

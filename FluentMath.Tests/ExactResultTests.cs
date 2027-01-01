@@ -4,10 +4,10 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the exact results a Casio shows, keyed in the way they were measured on the fx-87DE X and read off
-    // the display the way a user reads them
+    // the exact results of a Casio:
+    // keyed in the way they were measured on the fx-87DE X and read off the input line as a user reads them
     //
-    // every case names what the Casio showed; the few where the app deliberately differs say so
+    // (every test names what the Casio showed; the few where the app deliberately differs say so)
     public class ExactResultTests
     {
         // === helpers ===
@@ -44,7 +44,8 @@ namespace FluentMath.Tests
             Assert.Equal("2-\\sqrt{3}", Shown("cmd_tan", "15"));
         }
 
-        // (√5−1)/4 would fit the forms, and the Casio still shows a decimal
+        // sin(18) = (√5−1)/4 would fit the forms, and the Casio still shows a decimal:
+        // sin(18) → 0.309016994375
         [Fact]
         public void KnowsNothingInBetween()
         {
@@ -58,7 +59,8 @@ namespace FluentMath.Tests
             Assert.Equal("\\frac{1}{2}", ShownInRadians("cmd_sin", "cmd_pi", "/", "6"));
             Assert.Equal("\\frac{\\sqrt{2}}{2}", Shown(new CalculatorSettings { AngleMode = AngleMode.Gradians }, "cmd_cos", "50"));
 
-            // a whole number of radians is no multiple of π, and has no exact value
+            // a whole number of radians is no multiple of π and has no exact value:
+            // sin(1) → 0.841470984808
             Assert.StartsWith("0.841470984808", ShownInRadians("cmd_sin", "1"));
         }
 
@@ -104,7 +106,11 @@ namespace FluentMath.Tests
                 "cmd_sqrt", "3", "cmd_nav_right", "cmd_paren_close"));
         }
 
-        // radicands below 1000 and coefficients below 100
+        // as on the Casio, a radicand stays below 1000 and a coefficient below 100:
+        // √997  → √997
+        // √1003 → 31.67...
+        // 99√2  → 99√2
+        // 100√2 → 141.42...
         [Fact]
         public void ShowsAFormOnlyWithinTheRangesOfTheCasio()
         {
@@ -115,7 +121,9 @@ namespace FluentMath.Tests
             Assert.StartsWith("141.42", Shown("100", "cmd_sqrt", "2"));
         }
 
-        // the rational term first, then the roots by descending radicand, each with its own sign
+        // the rational term first, then the roots by descending radicand, each with its own sign:
+        // √3−2  → −2+√3
+        // √2−√3 → −√3+√2
         [Fact]
         public void OrdersTheTermsTheWayTheCasioDoes()
         {
@@ -144,8 +152,9 @@ namespace FluentMath.Tests
             Assert.StartsWith("4.44288293816", Shown("cmd_pi", "cmd_sqrt", "2"));
         }
 
-        // a deliberate difference: the Casio shows π÷1234 as a decimal for a reason nobody found, here the
-        // coefficient follows the budget a fraction has
+        // a deliberate difference to the Casio: π÷1234 is a decimal there;
+        // here the coefficient follows the budget of a fraction:
+        // π÷1234 → 1/1234 π
         [Fact]
         public void KeepsASmallCoefficientOfPiWithinTheFractionBudget()
         {
@@ -155,8 +164,9 @@ namespace FluentMath.Tests
 
         // === fractions ===
 
-        // the Casio takes ten characters written as a mixed number, and here twelve: 12345÷67891 and
-        // 1234567÷89 are a fraction here and a decimal there
+        // a deliberate difference to the Casio: a fraction may take twelve characters as a mixed fraction, there ten:
+        // 12345÷67891 → 12345/67891, 11 characters
+        // 1234567÷89  → 1234567/89, 11 characters as 13871 48/89
         [Fact]
         public void ShowsAFractionOnlyWithinTwelveCharacters()
         {
@@ -164,8 +174,7 @@ namespace FluentMath.Tests
             Assert.Equal("\\frac{12345}{67891}", Shown("12345", "/", "67891"));
             Assert.Equal("\\frac{1234567}{89}", Shown("1234567", "/", "89"));
 
-            // 1387154 83/89 is thirteen
-            Assert.StartsWith("1387154.93", Shown("123456789", "/", "89"));
+            Assert.StartsWith("1387154.93", Shown("123456789", "/", "89")); // 1387154 83/89 has thirteen characters
         }
 
         [Fact]
@@ -178,7 +187,9 @@ namespace FluentMath.Tests
 
         // === carrying on ===
 
-        // the exactness is carried through the calculation and never guessed from the digits
+        // the exactness comes from the calculation, never from the digits:
+        // √2, then Ans+√2     → 2√2
+        // 1.41421356237309+√2 → 2.82842712475
         [Fact]
         public void CarriesTheExactValueThroughAns()
         {
@@ -200,7 +211,8 @@ namespace FluentMath.Tests
             CalculatorViewModelTests.Press(root, "cmd_sqrt", "2", "=", "*");
             Assert.IsType<RootToken>(root.InputTokens[0]);
 
-            // a sum of two terms is squared as a whole
+            // a sum of two terms is squared as a whole:
+            // (−2+√3)² = 7−4√3
             var sum = new CalculatorViewModel();
             CalculatorViewModelTests.Press(sum, "cmd_sqrt", "3", "cmd_nav_right", "-", "2", "=", "cmd_pow_2", "=");
             Assert.Equal("7-4\\sqrt{3}", sum.InputAndResultText);
@@ -210,7 +222,8 @@ namespace FluentMath.Tests
             Assert.Equal("\\pi", pi.InputAndResultText);
         }
 
-        // measured on the Casio: 1÷3, S⇔D to the decimal, then ×3 is 1
+        // the decimal on screen carries the exact value on;
+        // measured on the Casio: 1÷3, S⇔D to the decimal, ×3 → 1
         [Fact]
         public void CarriesTheExactValueBehindTheShownDecimal()
         {
@@ -223,7 +236,8 @@ namespace FluentMath.Tests
             Assert.Equal("2", root.InputAndResultText);
         }
 
-        // a recurring decimal cannot be typed, so it carries on as its fraction
+        // a recurring decimal cannot be typed, so it carries on as its fraction:
+        // 0.3 with the bar over the 3, then + → 1/3+
         [Fact]
         public void ContinuesFromARecurringDecimalAsItsFraction()
         {
@@ -233,7 +247,8 @@ namespace FluentMath.Tests
             Assert.IsType<FractionToken>(viewModel.InputTokens[0]);
         }
 
-        // a result exactly zero is one, so dividing by it is the Math ERROR it is on a Casio
+        // a difference that is exactly zero is a zero divisor, as on a Casio:
+        // 1÷(√2×√2−2) → Math ERROR
         [Fact]
         public void TreatsAnExactZeroAsZero()
         {
@@ -256,7 +271,8 @@ namespace FluentMath.Tests
             Assert.Equal("0.41\\overline{6}", RecurringOf("5", "/", "12"));
         }
 
-        // a period of 96 digits has no bar, and S⇔D goes straight to the decimal
+        // a period of 96 digits is too long for a bar, so S⇔D goes straight to the decimal:
+        // 1÷97 → 0.0103092783505
         [Fact]
         public void LeavesTheBarOutWhereThePeriodIsTooLong()
         {

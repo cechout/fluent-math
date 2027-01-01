@@ -3,7 +3,8 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the shape of the LaTeX the tokens write, command by command
+    // the LaTeX the tokens write, command by command
+    // (only the tests read it; the display draws the tokens)
     public class LatexOutputTests
     {
         private static string Latex(params string[] keys)
@@ -57,18 +58,20 @@ namespace FluentMath.Tests
             Assert.Contains("\\right|", latex);
         }
 
+        // LaTeX has no command for it, so it is written as on a Casio:
+        // arsinh(1) → sinh⁻¹(1)
         [Fact]
         public void WritesAnInverseHyperbolicAsARaisedMinusOne()
         {
-            // LaTeX has no arsinh command, so the Casio spelling is written
             Assert.Contains("\\sinh^{-1}(", Latex("fn:arsinh", "1"));
             Assert.DoesNotContain("\\arsinh", Latex("fn:arsinh", "1"));
         }
 
+        // the EXP key types a times sign and a power on a 10, so there is no command of its own:
+        // 3 EXP 5 → 3×10⁵
         [Fact]
         public void WritesAScientificExponentAsAPlainMultiplicationAndPower()
         {
-            // the EXP key spells out times, one, zero, power, so there is no command of its own left
             string latex = Latex("3", "exp", "5");
 
             Assert.Contains("\\htmlClass{m-op}{\\cdot}", latex);
@@ -81,7 +84,9 @@ namespace FluentMath.Tests
             Assert.Contains("\\text{Ans}", Latex("ans"));
         }
 
-        // LaTeX has a command for sec but none for sech or GCD, which go through operatorname
+        // a function LaTeX has no command for goes through operatorname:
+        // sec(1)  → \sec(
+        // sech(1) → \operatorname{sech}(
         [Fact]
         public void WritesAPanelFunctionThroughOperatornameWhereKaTeXHasNoCommand()
         {
@@ -116,10 +121,11 @@ namespace FluentMath.Tests
             Assert.Contains("\\htmlClass{m-op}{C}", Latex("5", "ncr", "2"));
         }
 
+        // the braces make the whole base carry the exponent, not only its last digit:
+        // 10³ → {10}^{3}
         [Fact]
         public void BracesThePowerBaseSoTheExponentCannotSlipOff()
         {
-            // an unbraced base would hand the exponent only its last atom
             Assert.Contains("{\\mathord{1}\\mathord{0}}^{", Latex("10", "pow", "3"));
         }
 
@@ -139,7 +145,7 @@ namespace FluentMath.Tests
             Assert.Contains("\\frac{", latex);
 
             string template = Keys.Press("mixed").GetLatexString(withCursor: false);
-            Assert.Equal(3, template.Split("\\square").Length - 1);
+            Assert.Equal(3, template.Split("\\square").Length - 1); // one box per empty slot
         }
 
         [Fact]
