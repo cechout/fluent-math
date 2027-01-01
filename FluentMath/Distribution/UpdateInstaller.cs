@@ -85,17 +85,17 @@ namespace FluentMath.Distribution
         }
 
         // starts the script that installs the downloaded file and starts the app again;
-        // the caller exits the app right after, since the script waits for that
-        public static void ApplyAndRestart(string downloadedPath)
+        // true once it runs, and the caller exits the app right after, since the script waits for that
+        public static bool ApplyAndRestart(string downloadedPath)
         {
             string? exePath = Environment.ProcessPath;
             string? appFolder = Path.GetDirectoryName(exePath);
-            if (string.IsNullOrEmpty(exePath) || string.IsNullOrEmpty(appFolder)) return;
+            if (string.IsNullOrEmpty(exePath) || string.IsNullOrEmpty(appFolder)) return false;
 
             bool portable = AppDistribution.IsPortableBuild;
             string script = portable
-                ? BuildPortableScript(downloadedPath, appFolder, exePath)
-                : BuildInstallerScript(downloadedPath, exePath);
+                ? UpdateScripts.Portable(downloadedPath, DownloadFolder, appFolder, exePath)
+                : UpdateScripts.Installer(downloadedPath, DownloadFolder, exePath);
 
             var psi = new ProcessStartInfo
             {
@@ -104,7 +104,7 @@ namespace FluentMath.Distribution
 
                 // without a console window:
                 // - installer build: the setup shows its own progress
-                // - portable build: nothing shows, so BuildPortableScript unpacks the zip the fast way
+                // - portable build: nothing shows, so UpdateScripts.Portable unpacks the zip the fast way
                 CreateNoWindow = true,
                 WorkingDirectory = DownloadFolder
             };
@@ -115,7 +115,7 @@ namespace FluentMath.Distribution
             psi.ArgumentList.Add("-Command");
             psi.ArgumentList.Add(script);
 
-            Process.Start(psi);
+            return Process.Start(psi) != null;
         }
 
 
@@ -129,59 +129,6 @@ namespace FluentMath.Distribution
             return client;
         }
 
-        // the script of the portable build:
-        // 1. waits until the app has exited
-        // 2. unpacks the zip into an extract folder
-        // 3. copies the files over the app folder
-        // 4. deletes the extract folder and the zip
-        // 5. starts the app again
-        //
-        // - a failure opens the download folder in Explorer; the app starts either way, since the start sits in finally
-        // - the zip holds one top level folder, so the files are copied out of that folder
-        // - ExtractToDirectory unpacks the more than five hundred files much faster than Expand-Archive
-        // - every path stands in single quotes (see Quote)
-        private static string BuildPortableScript(string zipPath, string appFolder, string exePath)
-        {
-            string extractPath = Path.Combine(DownloadFolder, "extract");
-
-            return "$ErrorActionPreference='Stop'; " +
-                   "try { " +
-                   "Wait-Process -Name 'FluentMath' -ErrorAction SilentlyContinue; " +
-                   $"if (Test-Path -LiteralPath {Quote(extractPath)}) {{ Remove-Item -LiteralPath {Quote(extractPath)} -Recurse -Force }}; " +
-                   "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
-                   $"[System.IO.Compression.ZipFile]::ExtractToDirectory({Quote(zipPath)}, {Quote(extractPath)}); " +
-                   $"$inner = Get-ChildItem -LiteralPath {Quote(extractPath)} -Directory | Select-Object -First 1; " +
-                   $"$source = if ($inner) {{ $inner.FullName }} else {{ {Quote(extractPath)} }}; " +
-                   $"Copy-Item -Path (Join-Path $source '*') -Destination {Quote(appFolder)} -Recurse -Force; " +
-                   $"Remove-Item -LiteralPath {Quote(extractPath)} -Recurse -Force; " +
-                   $"Remove-Item -LiteralPath {Quote(zipPath)} -Force " +
-                   "} " +
-                   $"catch {{ Start-Process explorer.exe {Quote(DownloadFolder)} }} " +
-                   $"finally {{ Start-Process -FilePath {Quote(exePath)} }}";
-        }
-
-        // the script of the installer build:
-        // 1. waits until the app has exited
-        // 2. runs the setup and waits for it
-        // 3. deletes the setup
-        // 4. starts the app again
-        //
-        // - /SILENT shows the progress of the setup; with /VERYSILENT a minute without a window would look like a crash
-        // - the script starts the app, since a silent setup skips its own launch entry (skipifsilent)
-        // - the app runs unelevated, so the setup asks for elevation itself (it writes into Program Files);
-        //   a declined prompt opens the download folder and starts the installed build again
-        private static string BuildInstallerScript(string installerPath, string exePath)
-        {
-            return "$ErrorActionPreference='Stop'; " +
-                   "try { " +
-                   "Wait-Process -Name 'FluentMath' -ErrorAction SilentlyContinue; " +
-                   $"Start-Process -FilePath {Quote(installerPath)} -ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' -Wait; " +
-                   $"Remove-Item -LiteralPath {Quote(installerPath)} -Force -ErrorAction SilentlyContinue " +
-                   "} " +
-                   $"catch {{ Start-Process explorer.exe {Quote(DownloadFolder)} }} " +
-                   $"finally {{ Start-Process -FilePath {Quote(exePath)} }}";
-        }
-
         private static void TryDeletePartial(string path)
         {
             try
@@ -190,7 +137,5 @@ namespace FluentMath.Distribution
             }
             catch { /* still locked or already gone; the next attempt truncates it anyway */ }
         }
-
-        private static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
     }
 }

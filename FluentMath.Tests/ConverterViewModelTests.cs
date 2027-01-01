@@ -11,12 +11,18 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the folder the page state of these tests is saved to, instead of the one of the installed app
-    public sealed class ConverterStateFolder : IDisposable
+    // the folder the tests of this collection save to, instead of the one of the installed app
+    // (one PersistenceService for the process, so its tests share one folder and never run at the same time)
+    [CollectionDefinition(AppDataTestFolder.Collection)]
+    public sealed class AppDataCollection : ICollectionFixture<AppDataTestFolder> { }
+
+    public sealed class AppDataTestFolder : IDisposable
     {
+        public const string Collection = "app data folder";
+
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "FluentMathTests", Guid.NewGuid().ToString("N"));
 
-        public ConverterStateFolder()
+        public AppDataTestFolder()
         {
             PersistenceService.Initialize(_folder);
         }
@@ -32,7 +38,8 @@ namespace FluentMath.Tests
     // the converter view model:
     // either amount line takes the input, every key converts, and the pair of units is kept per converter
     // (PageStateService is one for the process, so every test brings a converter key of its own)
-    public class ConverterViewModelTests : IClassFixture<ConverterStateFolder>
+    [Collection(AppDataTestFolder.Collection)]
+    public class ConverterViewModelTests
     {
         // === helpers ===
 

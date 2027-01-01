@@ -228,8 +228,12 @@ namespace FluentMath.Views
                 statusText.Text = "Installing, the app will restart on its own";
                 progress.IsIndeterminate = true;
 
-                UpdateInstaller.ApplyAndRestart(downloadedPath);
-                return true;
+                if (UpdateInstaller.ApplyAndRestart(downloadedPath)) return true;
+
+                statusText.Text = "The installation could not start, you can grab the release manually instead";
+                ResetProgress(progress);
+                OpenReleasePage(info.ReleaseUrl);
+                return false;
             }
             catch (OperationCanceledException)
             {
