@@ -30,9 +30,9 @@ namespace FluentMath.Models
                     while (reader.Read())
                     {
                         // the feed nests three levels of Cube elements:
-                        // - outer: no attributes
-                        // - second: the day the rates are for
-                        // - inner: one currency and its rate
+                        // - outer: no attributes (<Cube>)
+                        // - second: the day the rates are for (<Cube time="yyyy-MM-dd">)
+                        // - inner: one currency and its rate (<Cube currency="USD" rate="1.0842"/>)
                         if (reader.NodeType == XmlNodeType.Element && reader.Name == "Cube" && reader.HasAttributes)
                         {
                             string time = reader.GetAttribute("time");

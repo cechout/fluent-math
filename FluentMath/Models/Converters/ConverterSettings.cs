@@ -16,14 +16,16 @@ namespace FluentMath.Models.Converters
         public const int MinUnitDecimals = 0;
         public const int MaxUnitDecimals = 10;
 
-        // raised once per value that actually changed
-        public event Action? Changed;
+        public event Action? Changed; // raised once per value that actually changed
 
-        // the decimals of a money amount; trailing zeros are dropped
+        // the decimals of a money amount; trailing zeros are dropped:
+        // 2 decimals: 1.499 → 1.5
         private int _currencyDecimals = 2;
         public int CurrencyDecimals { get => _currencyDecimals; set => Set(ref _currencyDecimals, value); }
 
-        // the decimals of a measure; trailing zeros are dropped
+        // the decimals of a measure; trailing zeros are dropped:
+        // 4 decimals: 1÷12 → 0.0833
+        // 4 decimals: 2.5  → 2.5
         private int _unitDecimals = 4;
         public int UnitDecimals { get => _unitDecimals; set => Set(ref _unitDecimals, value); }
 

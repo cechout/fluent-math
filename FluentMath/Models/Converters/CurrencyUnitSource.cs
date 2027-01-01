@@ -57,6 +57,8 @@ namespace FluentMath.Models.Converters
             Units = _rates.Keys.Select(CurrencyHelper.GetInfo).ToList();
         }
 
+        // through the euro, with 1.25 USD and 0.9 CHF per euro:
+        // 10 USD = 10÷1.25×0.9 CHF = 7.2 CHF
         public double? Convert(string fromId, string toId, double value)
         {
             if (!_rates.TryGetValue(fromId, out double fromRate) || !_rates.TryGetValue(toId, out double toRate))

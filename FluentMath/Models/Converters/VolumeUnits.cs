@@ -2,8 +2,10 @@ namespace FluentMath.Models.Converters
 {
     // the volume converter:
     // the units of the Windows Calculator in its order, each with its size in litres
-    // (the US and the imperial measures are exact by definition: the US gallon is 231 cubic inches,
-    // the imperial gallon 4.54609 litres)
+    //
+    // the US and the imperial measures are exact by definition:
+    // 1 gal (US) = 231 in³ = 3.785411784 L
+    // 1 gal (UK) = 4.54609 L
     // (only the imperial teaspoon has endless decimals and is cut to 15 digits)
     public static class VolumeUnits
     {

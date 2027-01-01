@@ -29,7 +29,7 @@ namespace FluentMath.ViewModels
         private readonly CalculatorSettings _numbers; // the decimal mark and the grouping
         private readonly ConverterSettings _precision; // the decimal places
 
-        // both with a dot, never a comma
+        // both with a dot, never a comma (1234.5, also where the line shows 1 234,5)
         private string _input = "0"; // the active line, as typed
         private string _result = "0"; // the other line, rounded
         private bool _replaceOnNextKey; // the next digit replaces the number of the active line
@@ -161,8 +161,7 @@ namespace FluentMath.ViewModels
         // the text under the unit list while there are no units, e.g. without any rates
         public string ExtendedEmptyText => Units.Count == 0 ? _source.EmptyText : "";
 
-        // the key label of the decimal key
-        public string DecimalMarkLabel => _numbers.DecimalMarkText;
+        public string DecimalMarkLabel => _numbers.DecimalMarkText; // the key label of the decimal key
 
 
         // === commands ===
@@ -249,6 +248,10 @@ namespace FluentMath.ViewModels
         // - after ActivateLine or a pick from the unit list: the number starts over
         // - on "0": a digit replaces the zero, the decimal mark keeps it
         // - a second decimal mark: does nothing
+        //
+        // "0", then 5   → "5"
+        // "0", then .   → "0."
+        // "1.5", then . → "1.5"
         private void AddInput(string sign)
         {
             if (_replaceOnNextKey)
@@ -323,7 +326,9 @@ namespace FluentMath.ViewModels
             }
         }
 
-        // pastes a number over the active line; false for a text that is no number, which changes nothing
+        // pastes a number over the active line; false for a text that is no number, which changes nothing:
+        // "1,5"    → 1.5
+        // "1.5 km" → false
         public bool Paste(string text)
         {
             List<string>? signs = KeyMap.ForPaste(text, PadKind.Converter);
@@ -336,7 +341,8 @@ namespace FluentMath.ViewModels
         }
 
         // the text for the clipboard, with the decimal mark and without grouping:
-        // the converted number, in extended mode the number of the top line
+        // 1 542,5 → 1542,5
+        // (the converted number, in extended mode the number of the top line)
         public string CopyText()
         {
             string plain = IsExtended ? _input : _result;
@@ -358,8 +364,9 @@ namespace FluentMath.ViewModels
             Convert();
         }
 
-        // a click on a unit value: its unit and its number move into the top line, whose unit joins the unit list
-        // (a pick of the unit of the bottom line swaps the pair, so both amount lines never show one unit)
+        // a click on a unit value: its unit and its number move into the top line, whose unit joins the unit list;
+        // a pick of the unit of the bottom line swaps the pair, so both amount lines never show one unit:
+        // EUR over USD, a pick of USD → USD over EUR
         public void PickExtended(UnitValue picked)
         {
             if (!IsExtended || TopUnit == null || picked.Unit == TopUnit) return;

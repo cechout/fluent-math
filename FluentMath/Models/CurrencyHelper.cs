@@ -17,7 +17,8 @@ namespace FluentMath.Models
                 BuildCurrencyMap();
             }
 
-            // a code without a region: the raw code on both halves of the name
+            // a code without a region: the raw code on both halves of the name:
+            // XYZ → "XYZ - XYZ"
             string displayName = _currencyNames.ContainsKey(code) ? _currencyNames[code] : $"{code} - {code}";
             return new UnitInfo { Id = code, Symbol = code, DisplayName = displayName };
         }
@@ -40,7 +41,8 @@ namespace FluentMath.Models
                     // the first region that claims a code wins
                     if (!_currencyNames.ContainsKey(isoCode))
                     {
-                        // e.g. "United States - US Dollar" or "Japan - Japanese Yen"
+                        // USD → "United States - US Dollar"
+                        // JPY → "Japan - Japanese Yen"
                         _currencyNames[isoCode] = $"{region.EnglishName} - {region.CurrencyEnglishName}";
                     }
                 }

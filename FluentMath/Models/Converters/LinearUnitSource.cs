@@ -46,6 +46,8 @@ namespace FluentMath.Models.Converters
 
         public void Refresh() { }
 
+        // through the base unit:
+        // 5 ft = 5×0.3048÷1 m = 1.524 m
         public double? Convert(string fromId, string toId, double value)
         {
             if (!_factors.TryGetValue(fromId, out double from) || !_factors.TryGetValue(toId, out double to))
