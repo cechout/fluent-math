@@ -2,7 +2,7 @@
 
 namespace FluentMath.Models
 {
-    // which slot of a structured token a scope belongs to; decides how the cursor leaves it
+    // which slot of a structure a scope belongs to; decides how the caret leaves it
     // (Down out of a numerator lands in the denominator, out of an exponent in its base)
     public enum ScopeRole
     {
@@ -32,8 +32,8 @@ namespace FluentMath.Models
     }
 
 
-    // one slot of a structured token before it becomes a scope; MathInputManager lists these in reading
-    // order to answer what sits before or after the slot the cursor is in
+    // one slot of a structure before it becomes a scope
+    // (MathInputManager lists these in reading order, which tells the slot before and after the one the caret is in)
     public class TokenSlot
     {
         public List<MathToken> Tokens { get; }
@@ -47,7 +47,7 @@ namespace FluentMath.Models
     }
 
 
-    // one editable slot: the token list, the token that owns it, and the cursor in it
+    // one editable slot: the token list, the token that owns it, and the caret in it
     // (MathInputManager keeps these on a stack; entering a slot is a push, leaving it a pop)
     public class ScopeContext
     {
@@ -55,7 +55,8 @@ namespace FluentMath.Models
         public MathToken ParentToken { get; }
         public ScopeRole Role { get; }
 
-        // 0 to Tokens.Count; i stands before Tokens[i], Count at the very end
+        // the place of the caret, from 0 to Tokens.Count, where i stands in front of Tokens[i]:
+        // 12 → 0 in front of the 1, 1 between the digits, 2 at the very end
         public int CursorIndex { get; set; }
 
         public ScopeContext(List<MathToken> tokens, MathToken parentToken, ScopeRole role, int cursorIndex = 0)

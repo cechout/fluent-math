@@ -5,7 +5,8 @@ using System.Numerics;
 
 namespace FluentMath.Models
 {
-    // a fraction of two whole numbers of any size, always in lowest terms with the sign on the numerator
+    // a fraction of two whole numbers of any size, always in lowest terms with the sign on the numerator:
+    // 6/−8 → −3/4
     public readonly struct Rational : IEquatable<Rational>
     {
         public BigInteger Numerator { get; }
@@ -61,7 +62,8 @@ namespace FluentMath.Models
             return new Rational(left.Numerator * right.Denominator, left.Denominator * right.Numerator);
         }
 
-        // each side cut to its leading 64 bits and the power of two put back after, so neither overflows
+        // cuts each side to its leading 64 bits and puts the power of two back after, so neither overflows:
+        // 3×10⁴⁰⁰ ÷ (10⁴⁰⁰+1) → 3, although a double ends near 1.8×10³⁰⁸
         public double ToDouble()
         {
             int numeratorShift = Math.Max(0, (int)BigInteger.Abs(Numerator).GetBitLength() - 64);
@@ -82,8 +84,9 @@ namespace FluentMath.Models
     }
 
 
-    // one term of an exact value: a rational coefficient times the square root of a square free whole
-    // number, which is 1 for the rational term
+    // one term of an exact value: a rational coefficient times the square root of a square free whole number:
+    // 2√3 → 2 and 3
+    // 3/4 → 3/4 and 1, the rational term
     public readonly struct SurdTerm
     {
         public Rational Coefficient { get; }
@@ -97,30 +100,35 @@ namespace FluentMath.Models
     }
 
 
-    // a real number known exactly: a sum of rational multiples of square roots, or a rational multiple of π
+    // a real number known exactly: a sum of rational multiples of square roots, or a rational multiple of π:
+    // 1+2√3
+    // (1/2)π
     //
-    // carried beside every double, so √2×√2 is 2; a step with no exact answer (a logarithm, e) gives null,
-    // which every operation takes and returns
-    // (square free roots and rational coefficients, so equal numbers have equal terms; π+1 and π√2 have no
-    // exact value, a Casio shows both as a decimal)
+    // carried beside every double, so √2×√2 = 2;
+    // a step with no exact result (a logarithm, e) gives null, which every operation takes and returns
+    //
+    // every root is square free and every coefficient rational, so equal numbers have equal terms:
+    // √8    = 2√2
+    // √2+√8 = 3√2
+    // (π+1 and π√2 have no exact value; a Casio shows both as a decimal)
     public sealed class ExactValue : IEquatable<ExactValue>
     {
         // === limits ===
 
         // past these a value keeps only the double; they bound the work a key can cost
-        private const int MaxTerms = 2;                 // the forms a Casio shows have two terms at most
-        private const int MaxBits = 1024;               // of a numerator or a denominator; 170! still fits
-        private const long MaxRadicand = 1000000000000; // what a square factor is still searched for in
-        private const int MaxExponent = 4096;           // a whole power, before its size is even looked at
+        private const int MaxTerms = 2;                 // the forms a Casio shows have two terms at most (√2+√3+√5 → null)
+        private const int MaxBits = 1024;               // of a numerator or a denominator; 170! still fits, 171! does not
+        private const long MaxRadicand = 1000000000000; // of a radicand, and of a number searched for square factors
+        private const int MaxExponent = 4096;           // of a whole power; a larger exponent is not tried at all
 
 
         // === value ===
 
-        // the rational term first, then the roots by descending radicand, none of them zero; empty for 0
+        // the rational term first, then the roots by descending radicand, none of them zero; empty for 0:
+        // √3−2  → −2, √3
+        // √2+√3 → √3, √2
         public IReadOnlyList<SurdTerm> Terms { get; }
-
-        // the value is its one rational term times π
-        public bool TimesPi { get; }
+        public bool TimesPi { get; } // the value is its one rational term times π
 
         private ExactValue(List<SurdTerm> terms, bool timesPi)
         {
@@ -147,8 +155,12 @@ namespace FluentMath.Models
             return FromRational(new Rational(value, 1));
         }
 
-        // a number written in decimal digits, with an optional minus and point, times a power of ten; null
-        // for anything that is not one, or one too large to keep
+        // a number written in decimal digits, with an optional minus and point, times 10 to the exponent:
+        // "0.1"              → 1/10
+        // "-1.25"            → −5/4
+        // "1.23", exponent 3 → 1230
+        // "1.2.3"            → null, not a number
+        // (null as well for a number too large to keep)
         public static ExactValue? FromDecimal(string text, int exponent = 0)
         {
             bool negative = text.StartsWith('-');
@@ -176,7 +188,10 @@ namespace FluentMath.Models
             return Create(new[] { new SurdTerm(value, 1) }, false);
         }
 
-        // the value when it is a rational, which is also every whole number
+        // the value when it is a rational, which is also every whole number:
+        // 3/4 → 3/4
+        // 2   → 2
+        // √2  → false
         public bool TryGetRational(out Rational value)
         {
             value = new Rational(0, 1);
@@ -201,8 +216,11 @@ namespace FluentMath.Models
             return TimesPi ? sum * Math.PI : sum;
         }
 
-        // one term decides its own sign; two are compared as doubles (only a value within rounding of
-        // zero could fool that)
+        // −1, 0 or 1;
+        // one term decides its own sign, two are added up as doubles:
+        // 2−√3  → 1
+        // √2−√3 → −1
+        // (only a value within rounding of zero could fool that)
         public int Sign
         {
             get
@@ -243,7 +261,7 @@ namespace FluentMath.Models
         }
 
         // two roots multiply under one sign, and the square their radicands share comes out in front:
-        // √6×√10 is √60, which is 2√15
+        // √6×√10 = √60 = 2√15
         public static ExactValue? Multiply(ExactValue? left, ExactValue? right)
         {
             if (left == null || right == null) return null;
@@ -268,8 +286,14 @@ namespace FluentMath.Models
             return Create(terms, left.TimesPi || right.TimesPi);
         }
 
-        // a single root is divided by as its reciprocal, √s over c·s; a sum of two terms is multiplied by
-        // its conjugate on both sides, which leaves a rational under the bar, so 1÷(√2+√3) is √3−√2
+        // divides by the kind of the divisor:
+        // - one term: times its reciprocal
+        // - two terms: both sides times the conjugate of the divisor, which leaves a rational under the bar
+        // - a multiple of π: only into another one, where π cancels
+        //
+        // 1÷√2      = √2÷2
+        // 1÷(√2+√3) = (√3−√2)÷1 = √3−√2
+        // 2π÷3π     = 2/3
         //
         // null for a zero divisor, which the double path reports as the error it is
         public static ExactValue? Divide(ExactValue? left, ExactValue? right)
@@ -277,7 +301,9 @@ namespace FluentMath.Models
             if (left == null || right == null || right.IsZero) return null;
             if (left.IsZero) return Zero;
 
-            // π over π leaves the two rationals, and π under a bar with nothing to cancel it has no exact value
+            // π over π leaves the two rationals;
+            // π under a bar with nothing to cancel it has no exact value:
+            // 1÷π → null
             if (right.TimesPi)
             {
                 if (!left.TimesPi) return null;
@@ -286,6 +312,8 @@ namespace FluentMath.Models
 
             if (right.Terms.Count == 1)
             {
+                // the reciprocal of c√s is √s÷(c×s):
+                // 1÷(2√3) = √3÷6
                 SurdTerm term = right.Terms[0];
                 Rational factor = new Rational(1, 1) / (term.Coefficient * new Rational(term.Radicand, 1));
 
@@ -299,7 +327,12 @@ namespace FluentMath.Models
             ExactValue conjugate = new ExactValue(
                 new List<SurdTerm> { x, new SurdTerm(-y.Coefficient, y.Radicand) }, false);
 
-            // x² − y², never zero: two different square free radicands cannot square to the same rational
+            // the divisor times its conjugate, (x+y)(x−y) = x²−y²:
+            // (√3+√2)(√3−√2) = 3−2 = 1
+            //
+            // never zero:
+            // x² = y² would make the quotient of the two radicands a square,
+            // and the quotient of two different square free numbers never is one
             Rational under = x.Coefficient * x.Coefficient * new Rational(x.Radicand, 1)
                 - y.Coefficient * y.Coefficient * new Rational(y.Radicand, 1);
 
@@ -307,9 +340,14 @@ namespace FluentMath.Models
             return product == null ? null : Scale(product, new Rational(1, 1) / under);
         }
 
-        // a whole power, by squaring and multiplying, so every step goes through the limits
+        // a whole power, by squaring and multiplying, so every step goes through the limits:
+        // (√2)³ = 2√2
+        // 2⁻³   = 1/8
+        // 2¹¹⁰⁰ → null, past MaxBits
+        // 4^0.5 → null, no whole power
         //
-        // zero to a power that is not positive has no value, which the double path reports
+        // zero to a power that is not positive has no value, which the double path reports:
+        // 0⁰ → null
         public static ExactValue? Power(ExactValue? value, ExactValue? exponent)
         {
             if (value == null || exponent == null) return null;
@@ -336,17 +374,24 @@ namespace FluentMath.Models
             }
         }
 
-        // the root of a rational with its squares pulled out, √8 as 2√2 and √(1/2) as √2/2
+        // the root of a rational with its squares pulled out:
+        // √8     = 2√2
+        // √(1/2) = √2÷2
         //
-        // a root of anything else, a sum of roots or π, has no form here; a negative radicand has no real
-        // root, which the double path reports
+        // null for a root of anything else, which has no form here:
+        // √√2 → null
+        // √π  → null
+        //
+        // null for a negative radicand, which has no real root; the double path reports it
         public static ExactValue? SquareRoot(ExactValue? value)
         {
             if (value == null || !value.TryGetRational(out Rational radicand)) return null;
             if (radicand.IsZero) return Zero;
             if (radicand.Sign < 0) return null;
 
-            // p/q is √(pq)/q; p and q share no factor, so neither do their square free parts
+            // with p = a²m and q = b²n, √(p/q) = a√(mn)÷(bn):
+            // √(8/9) = √(2²×2 ÷ 3²) = 2√2÷3
+            // (p and q share no factor, so neither do m and n, and mn is square free too)
             if (!TrySplitSquare(radicand.Numerator, out BigInteger numeratorOutside, out long numeratorInside)) return null;
             if (!TrySplitSquare(radicand.Denominator, out BigInteger denominatorOutside, out long denominatorInside)) return null;
             if (numeratorInside > MaxRadicand / denominatorInside) return null;
@@ -355,8 +400,13 @@ namespace FluentMath.Models
             return Create(new[] { new SurdTerm(coefficient, numeratorInside * denominatorInside) }, false);
         }
 
-        // an nth root only where it comes out rational, ∛8 as 2 and ∛(8/27) as 2/3; an odd root of a
-        // negative number is the negative root of its magnitude
+        // an nth root only where it comes out rational:
+        // ∛8      = 2
+        // ∛(8/27) = 2/3
+        // ∛2      → null
+        //
+        // an odd root of a negative number is the negative root of its magnitude:
+        // ∛−8 = −∛8 = −2
         public static ExactValue? Root(ExactValue? value, ExactValue? index)
         {
             if (value == null || index == null) return null;
@@ -411,8 +461,12 @@ namespace FluentMath.Models
 
         // === building ===
 
-        // merges the terms under one radicand, drops the ones that cancelled and sorts the rest into the
-        // order a Casio writes them in; null past a limit, or for π with anything but a rational beside it
+        // merges the terms under one radicand, drops the ones that cancelled and sorts the rest into the order
+        // a Casio writes them in:
+        // √2+2√2  → 3√2
+        // √2+1−√2 → 1
+        // √3−2    → −2+√3
+        // (null past MaxTerms, MaxBits or MaxRadicand, or for π with anything but a rational beside it)
         private static ExactValue? Create(IEnumerable<SurdTerm> terms, bool timesPi)
         {
             Dictionary<long, Rational> merged = new Dictionary<long, Rational>();
@@ -452,11 +506,14 @@ namespace FluentMath.Models
             return BigInteger.Abs(value.Numerator).GetBitLength() > MaxBits || value.Denominator.GetBitLength() > MaxBits;
         }
 
-        // n as a square times a square free number, √n being the root of the first times the root of the
-        // second; false for a number too large to search that is not a square as a whole
+        // n as a square times a square free number, so √n = outside×√inside:
+        // 12   = 2²×3    → outside 2, inside 3
+        // 10²⁰ = (10¹⁰)² → outside 10¹⁰, inside 1
+        // (false for a number past MaxRadicand that is not a square as a whole)
         //
-        // the trial division only has to reach the cube root of what is left: past it, what is left has at
-        // most two prime factors, and is then either their square or square free
+        // the trial division only has to reach the cube root of what is left:
+        // three prime factors above its cube root would multiply to more than it, so it has at most two;
+        // two equal ones make it a square, anything else is square free
         private static bool TrySplitSquare(BigInteger n, out BigInteger outside, out long inside)
         {
             BigInteger root = IntegerRoot(n, 2);
@@ -497,7 +554,9 @@ namespace FluentMath.Models
             return true;
         }
 
-        // the whole kth root of n, rounded down, by Newton steps from a start above it
+        // the whole kth root of n, rounded down, by Newton steps from a start above it:
+        // n = 30, k = 3 → 3
+        // (the steps only fall until they reach it, so the first one that does not fall ends the loop)
         private static BigInteger IntegerRoot(BigInteger n, int k)
         {
             if (n.IsZero) return BigInteger.Zero;

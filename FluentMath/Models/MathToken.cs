@@ -26,13 +26,18 @@ namespace FluentMath.Models
     }
 
 
-    // what a ToLatex call needs besides the token: the list the cursor is in, and the address of the list
-    // being rendered, built as the walk descends
+    // what a ToLatex call needs besides the token:
+    // the list the caret is in, and the address of the list being rendered, built as the walk descends
+    //
+    // an address names one place of the caret, in 1+2/x³:
+    // @2        → in the formula itself, in front of its third token, the fraction
+    // 2.1@0     → in the denominator of that fraction, at its start
+    // 2.1/0.1@0 → in the exponent inside that denominator, at its start
     // (a step is tokenIndex.slotIndex; the slot index has to match the order of MathInputManager.GetSlots)
     public class LatexRenderContext
     {
-        public ScopeContext? ActiveScope { get; }
-        public bool EmitAddresses { get; } // off for the history line, nothing there is clickable
+        public ScopeContext? ActiveScope { get; } // the list the caret is in; null draws no caret
+        public bool EmitAddresses { get; } // off for the calculation line, where no caret can be placed
         public bool DisplayFractions { get; } // MathLayoutStyle.UseDisplayFractions, passed through
 
         private readonly string _path; // address of the list being rendered, empty at the root
@@ -57,7 +62,9 @@ namespace FluentMath.Models
             return new LatexRenderContext(ActiveScope, EmitAddresses, DisplayFractions, _path, tokenIndex);
         }
 
-        // descends into one slot of that token
+        // descends into one slot of that token:
+        // the formula, token 2, slot 1 → 2.1
+        // list 2.1, token 0, slot 1    → 2.1/0.1
         public LatexRenderContext Slot(int slotIndex)
         {
             string step = $"{_tokenIndex}.{slotIndex}";
@@ -66,7 +73,8 @@ namespace FluentMath.Models
             return new LatexRenderContext(ActiveScope, EmitAddresses, DisplayFractions, path, 0);
         }
 
-        // the address of one cursor position in the list being rendered
+        // the address of one place of the caret in the list being rendered:
+        // list 2.1, place 0 → 2.1@0
         public string Address(int cursorIndex)
         {
             return $"{_path}@{cursorIndex}";
@@ -74,17 +82,18 @@ namespace FluentMath.Models
     }
 
 
-    // one node of the input tree:
-    // a plain MathToken is a leaf with its own text (a number or an operator); the subclasses below add
-    // child token lists and become the branches
-    // (ToLatex writes the LaTeX the tests read; an empty slot is a box, a cursor in it stands beside it)
+    // one node of the formula, which is a tree:
+    // - a plain MathToken: a leaf with its own text (a digit, an operator or a bracket)
+    // - a structure (FractionToken, PowerToken, ...): a branch with a token list per slot
+    // - any other subclass (ConstantToken, AnsToken, ...): a leaf that knows more than its text
+    //
+    // ToLatex writes the LaTeX the tests read; the display draws the tokens themselves
+    // (the LaTeX in the comments below leaves out the \htmlClass and the \mathord around every token)
     public class MathToken
     {
         public TokenType Type { get; set; }
         public string Value { get; set; }
-
-        // set on the digits a result was seeded as, see SeededValue
-        public SeededValue? Seed { get; set; }
+        public SeededValue? Seed { get; set; } // set on the digits a shown result is carried on as
 
         public MathToken(TokenType type, string value = "")
         {
@@ -95,11 +104,14 @@ namespace FluentMath.Models
         public virtual string ToLatex(LatexRenderContext context) { return Value; }
     }
 
-    // the full value behind the digits a shown result is carried on as, so 1÷3 = ×3 is 1, not 0.999999999999
+    // the full value behind the digits a shown result is carried on as:
+    // 1÷3 → 0.333333333333, and ×3 after it → 1, not 0.999999999999
     //
-    // every digit of the run shares one; the evaluator reads it while the run is exactly those digits,
+    // every digit of the run shares one;
+    // the evaluator reads it while the run is exactly those digits;
     // an edit makes the run read as typed
-    // (the magnitude only, a minus is a token of its own; the exact value rides along, so √2 stays √2)
+    // (the magnitude only, since a minus is a token of its own)
+    // (the exact value rides along, so √2 stays √2)
     public sealed class SeededValue
     {
         public MathValue Magnitude { get; }
@@ -117,9 +129,7 @@ namespace FluentMath.Models
     public class ConstantToken : MathToken
     {
         public double NumericValue { get; }
-
-        // π has an exact value and e does not, which is what keeps e out of every exact form
-        public ExactValue? Exact { get; }
+        public ExactValue? Exact { get; } // π has one and e has none, which keeps e out of every exact form
 
         private readonly string _latex;
 
@@ -148,7 +158,8 @@ namespace FluentMath.Models
         public override string ToLatex(LatexRenderContext context) { return _latex; }
     }
 
-    // the previous result as a token, so the whole double survives, not only the twelve digits shown
+    // the previous result as a token, so its full value survives, not only the twelve digits shown:
+    // 1÷3, then Ans×3 → 1, not 0.999999999999
     public class AnsToken : MathToken
     {
         public AnsToken() : base(TokenType.Answer, "Ans") { }
@@ -164,7 +175,9 @@ namespace FluentMath.Models
         public override string ToLatex(LatexRenderContext context) { return "\\text{Ran\\#}"; }
     }
 
-    // x, the variable a calculus structure runs over; 0 anywhere else, as an empty variable on a Casio
+    // x, the variable a calculus structure runs over; 0 anywhere else, as an empty variable on a Casio:
+    // Σ(x) from 1 to 3 = 6
+    // 2x               = 0
     public class VariableToken : MathToken
     {
         public VariableToken() : base(TokenType.Variable, "x") { }
@@ -172,7 +185,8 @@ namespace FluentMath.Models
         public override string ToLatex(LatexRenderContext context) { return "x"; }
     }
 
-    // the period of a recurring decimal, drawn under a bar (0.3 with a bar for 1÷3); only in a result
+    // the period of a recurring decimal, drawn under a bar; only in a result:
+    // 1÷3 → 0.3 with the bar over the 3
     public class RecurringToken : MathToken
     {
         public RecurringToken(string digits) : base(TokenType.Recurring, digits) { }
@@ -180,11 +194,17 @@ namespace FluentMath.Models
         public override string ToLatex(LatexRenderContext context) { return $"\\overline{{{Value}}}"; }
     }
 
-    // x!, the reciprocal, percent, the decimal prefixes and the °′″ markers, all behind their operand
-    // (the reciprocal is a bare raised minus one, the way a Casio prints it)
+    // a sign behind its operand: x!, the reciprocal, percent, a decimal prefix or a °′″ marker:
+    // 5!    = 120
+    // 5⁻¹   = 1/5
+    // 50%   = 1/2
+    // 5k    = 5000
+    // 2°30′ = 2.5
+    // (the reciprocal is a bare raised −1, as a Casio prints it)
     public class PostfixToken : MathToken
     {
-        // the three angle markers, with the divisor of the number in front and the sign; in writing order
+        // the three °′″ markers, with the divisor of the number in front and the sign; in writing order:
+        // 2°30′ = 2÷1 + 30÷60 = 2.5
         private static readonly Dictionary<string, (int Divisor, string Symbol, string Latex)> SexagesimalMarkers =
             new Dictionary<string, (int Divisor, string Symbol, string Latex)>
             {
@@ -193,7 +213,10 @@ namespace FluentMath.Models
                 ["seconds"] = (3600, "″", "{}''")
             };
 
-        // the decimal prefixes by name, with their power of ten and symbol; 5k binds as tightly as 5!
+        // the decimal prefixes by name, with their power of ten and symbol;
+        // a prefix binds as tightly as the ! of 5!:
+        // 5k    = 5×10³ = 5000
+        // 6k÷2k = 6000÷2000 = 3
         // (exa stays in, since an E never stands for the exponent here)
         private static readonly Dictionary<string, (int Exponent, string Symbol)> Prefixes =
             new Dictionary<string, (int Exponent, string Symbol)>
@@ -213,8 +236,7 @@ namespace FluentMath.Models
 
         private readonly string _latex;
 
-        // what the display writes behind the operand; (not read for the reciprocal)
-        public string Symbol { get; }
+        public string Symbol { get; } // what the display draws behind the operand (k for kilo); not read for the reciprocal
 
         public PostfixToken(string kind) : base(TokenType.Postfix, kind)
         {
@@ -252,19 +274,25 @@ namespace FluentMath.Models
             }
         }
 
-        // what a number in front of a sexagesimal marker is divided by, or null for a postfix that is not one
+        // what the number in front of a °′″ marker is divided by; null for any other postfix:
+        // minutes → 60
+        // %       → null
         public static int? SexagesimalDivisor(string kind)
         {
             return SexagesimalMarkers.TryGetValue(kind, out (int Divisor, string Symbol, string Latex) marker) ? marker.Divisor : null;
         }
 
-        // the power of ten a prefix multiplies by, or null for a postfix that is not a prefix
+        // the power of ten a prefix multiplies by; null for any other postfix:
+        // kilo → 3
+        // %    → null
         public static int? PrefixExponent(string kind)
         {
             return Prefixes.TryGetValue(kind, out (int Exponent, string Symbol) prefix) ? prefix.Exponent : null;
         }
 
-        // the other way round, the prefix that stands for a power of ten, or null where there is none
+        // the prefix that stands for a power of ten; null where there is none:
+        // 3 → kilo
+        // 4 → null
         public static string? PrefixFor(int exponent)
         {
             foreach (KeyValuePair<string, (int Exponent, string Symbol)> prefix in Prefixes)
@@ -278,34 +306,39 @@ namespace FluentMath.Models
         public override string ToLatex(LatexRenderContext context) { return _latex; }
     }
 
-    // how a function is drawn: a name in front of a bracket pair, or a pair of delimiters of its own
+    // how a function is drawn:
+    // - Named: a name in front of a pair of brackets, sin(x)
+    // - Bars: the absolute value, |x|
+    // - Floor: ⌊x⌋
+    // - Ceiling: ⌈x⌉
     public enum FunctionShape
     {
         Named,
-        Bars,     // the absolute value
+        Bars,
         Floor,
         Ceiling
     }
 
-    // sin, cos, tan, ln, the hyperbolic family and the named functions of the panels, as sin(x)
-    // Value is the name the evaluator switches on, DisplayName the one drawn
-    // (one argument or two, fixed by the name; the separator is drawn, so no comma key is needed)
+    // a function with its arguments in brackets, sin(x) or GCD(12, 18):
+    // the trigonometric and hyperbolic functions, ln and the named functions of the panels
+    //
+    // - Value: the name the evaluator switches on (arcsin)
+    // - DisplayName and IsInverse: the name as drawn (sin⁻¹)
+    // (one argument or two, fixed by the name)
+    // (the separator is drawn, so no comma key is needed)
     public class FunctionToken : MathToken
     {
         public IReadOnlyList<List<MathToken>> Arguments { get; }
+        public List<MathToken> ParameterTokens => Arguments[0]; // the first argument, for most functions the only one
 
-        // the first argument, for most functions the only one
-        public List<MathToken> ParameterTokens => Arguments[0];
+        // ToLatex and the layout both read these, so they agree on how a function is drawn
+        public string DisplayName { get; } // the name in front of the bracket
+        public bool IsInverse { get; } // a raised −1 stands behind the name
+        public FunctionShape Shape { get; } // the name with brackets, or a pair of delimiters in its place
 
-        // the name in front of the bracket, and whether it carries a raised minus one
-        // (ToLatex and the layout both read it here)
-        public string DisplayName { get; }
-        public bool IsInverse { get; }
-
-        // a pair of delimiters instead of a named call
-        public FunctionShape Shape { get; }
-
-        // the names LaTeX has a command for; everything else goes through \operatorname
+        // the names LaTeX has a command for; everything else goes through \operatorname:
+        // sec  → \sec
+        // sech → \operatorname{sech}
         private static readonly HashSet<string> LatexCommands = new HashSet<string>
         {
             "sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh", "coth", "ln"
@@ -322,8 +355,11 @@ namespace FluentMath.Models
             Arguments = arguments;
         }
 
-        // every inverse prints as the plain function with a raised minus one, the panel functions the way
-        // a Casio spells them
+        // the name as drawn, and whether a raised −1 stands behind it;
+        // every function is spelled as on a Casio:
+        // arcsin → sin, true
+        // ranint → RanInt#, false
+        // ln     → ln, false
         private static (string Name, bool Inverse) NameOf(string functionName)
         {
             return functionName switch
@@ -353,8 +389,10 @@ namespace FluentMath.Models
             };
         }
 
-        // abs, floor and ceiling are pairs of delimiters; (still FunctionTokens, so slots, navigation and
-        // Backspace need nothing new)
+        // abs, floor and ceil are pairs of delimiters, every other function has a name:
+        // abs → |x|
+        // sin → sin(x)
+        // (the pairs are FunctionTokens too, so the arrow keys and the delete key treat |x| like sin(x))
         private static FunctionShape ShapeOf(string functionName)
         {
             return functionName switch
@@ -407,8 +445,8 @@ namespace FluentMath.Models
         }
     }
 
-    // base^{exponent}
-    // BaseTokens is settable because StartPower moves an already-typed number into it after the fact
+    // a power:
+    // 10³ → {10}^{3}
     public class PowerToken : MathToken
     {
         public List<MathToken> BaseTokens { get; set; } = new List<MathToken>();
@@ -421,12 +459,15 @@ namespace FluentMath.Models
             string baseStr = LatexHelper.GetSlotLatex(BaseTokens, context, 0);
             string expStr = LatexHelper.GetSlotLatex(ExponentTokens, context, 1);
 
-            // braced, since ^ raises only the single atom in front of it
+            // puts the base in braces, since ^ raises only the single atom in front of it:
+            // 10³ → {10}^{3}, not 10^{3}
             return LatexHelper.Tagged("m-pow", $"{{{baseStr}}}^{{{expStr}}}");
         }
     }
 
-    // \sqrt[index]{radicand}, where an empty index means a plain square root rather than an empty slot
+    // a root; an empty index means a plain square root, not a slot still to be filled:
+    // √9 → \sqrt{9}
+    // ∛8 → \sqrt[3]{8}
     public class RootToken : MathToken
     {
         public List<MathToken> IndexTokens { get; } = new List<MathToken>();
@@ -438,7 +479,7 @@ namespace FluentMath.Models
         {
             string radStr = LatexHelper.GetSlotLatex(RadicandTokens, context, 1);
 
-            // an empty index gets no box; a cursor in it still renders
+            // an empty index gets no box; a caret in it is still drawn
             string indexStr = LatexHelper.GetListLatex(IndexTokens, context.Slot(0));
             if (indexStr.Length > 0) return LatexHelper.Tagged("m-root", $"\\sqrt[{indexStr}]{{{radStr}}}");
 
@@ -446,7 +487,9 @@ namespace FluentMath.Models
         }
     }
 
-    // \log_{base}(x)
+    // a logarithm:
+    // log₂(8)  → \log_{2}(8)
+    // log(100) → \log(100)
     public class LogarithmToken : MathToken
     {
         public List<MathToken> BaseTokens { get; } = new List<MathToken>();
@@ -458,7 +501,8 @@ namespace FluentMath.Models
         {
             string paramStr = LatexHelper.GetSlotLatex(ParameterTokens, context, 1);
 
-            // no base is the common logarithm, so an untouched base slot shows no box
+            // an empty base stands for 10, so its slot shows no box:
+            // log(100) = 2
             string baseStr = LatexHelper.GetListLatex(BaseTokens, context.Slot(0));
             if (baseStr.Length > 0) return LatexHelper.Tagged("m-log", $"\\log_{{{baseStr}}}({paramStr})");
 
@@ -466,7 +510,8 @@ namespace FluentMath.Models
         }
     }
 
-    // \frac{numerator}{denominator}
+    // a fraction:
+    // 1/2 → \frac{1}{2}
     public class FractionToken : MathToken
     {
         public List<MathToken> NumeratorTokens { get; } = new List<MathToken>();
@@ -486,8 +531,12 @@ namespace FluentMath.Models
         }
     }
 
-    // the mixed number of the Casio key: whole part, numerator and denominator in one token
-    // (a number before a plain fraction reads as their product, hence the whole part slot)
+    // a mixed fraction: whole part, numerator and denominator in one token:
+    // 2 1/3 = 2+1/3 = 7/3
+    // 2 1/3 → {2}\frac{1}{3}
+    //
+    // the whole part has a slot of its own, since a number before a plain fraction reads as their product:
+    // 2(1/3) = 2×1/3 = 2/3
     public class MixedFractionToken : MathToken
     {
         public List<MathToken> WholeTokens { get; } = new List<MathToken>();
@@ -517,8 +566,13 @@ namespace FluentMath.Models
         Integral
     }
 
-    // Σ, Π and the integral: a lower bound, an upper bound, and the body x runs through
-    // (walked lower, upper, body, as drawn; a Casio walks Σ body first)
+    // Σ, Π and the integral: a lower bound, an upper bound, and the body x runs through:
+    // Σ(x) from 1 to 3   = 1+2+3 = 6
+    // Π(x) from 1 to 5   = 1×2×3×4×5 = 120
+    // ∫ x dx from 0 to 1 = 1/2
+    //
+    // the caret walks them lower bound, upper bound, body, as drawn
+    // (a deliberate difference to the Casio, which starts with the body of a Σ)
     public class LargeOperatorToken : MathToken
     {
         public LargeOperatorKind Kind { get; }
@@ -549,8 +603,9 @@ namespace FluentMath.Models
         }
     }
 
-    // the derivative of a function of x at one point, written d/dx of the function with the point under a
-    // bar behind it
+    // the derivative of a function of x at one point:
+    // d/dx(x²) at x=3 = 6
+    // (drawn as d/dx, the function in brackets, a bar and the point at its bottom right)
     public class DerivativeToken : MathToken
     {
         public List<MathToken> FunctionTokens { get; } = new List<MathToken>();
@@ -569,28 +624,31 @@ namespace FluentMath.Models
 
 
     // walks a token list and concatenates the LaTeX of every node, recursing through the ToLatex overrides
-    // (the cursor is drawn here, in the one list activeScope names)
+    // (the caret is drawn here, in the one list ActiveScope names)
     public static class LatexHelper
     {
-        // the cursor, an anchor of no size; (an empty slot keeps its height from its box, see GetSlotLatex)
+        // the caret, an anchor of no size
+        // (an empty slot has its height from its box, see GetSlotLatex)
         public const string CursorLatex = "\\htmlClass{cursor}{\\rule{0em}{0em}}";
 
-        // the box a Casio shows for a slot that still has to be filled
-        private const string EmptySlotLatex = "\\square";
+        private const string EmptySlotLatex = "\\square"; // the box a Casio shows for a slot that still has to be filled
 
-        // wraps a whole structured token in a class, never one of its slots
+        // wraps a whole structure or an operator in a class, never a slot:
+        // + → \htmlClass{m-op}{+}
         public static string Tagged(string cssClass, string latex)
         {
             return $"\\htmlClass{{{cssClass}}}{{{latex}}}";
         }
 
-        // every token as an ordinary atom, so no class pair adds spacing between tokens
+        // makes a token an ordinary atom, so LaTeX adds no spacing of its own between two tokens:
+        // 7 → \mathord{7}
         public static string Atomic(string latex)
         {
             return $"\\mathord{{{latex}}}";
         }
 
-        // an operator, tagged as one
+        // an operator, tagged as one:
+        // \times → \mathord{\htmlClass{m-op}{\times}}
         public static string TaggedOperator(string symbol)
         {
             return Atomic(Tagged("m-op", symbol));
@@ -609,7 +667,10 @@ namespace FluentMath.Models
                 MathToken currentToken = tokens[i];
                 string tokenLatex;
 
-                // operators do not render as their own value; * and / get proper math symbols
+                // writes an operator as its math symbol; one without a symbol of its own stays as it is:
+                // *  → \cdot
+                // ÷R → \div\mathrm{R}
+                // +  → +
                 if (currentToken.Type == TokenType.Operator)
                 {
                     string symbol = currentToken.Value switch
@@ -634,8 +695,8 @@ namespace FluentMath.Models
             return latex;
         }
 
-        // tags a token with the cursor position it begins at; one per token is enough, the side hit picks
-        // before or after
+        // tags a token with the address of the place in front of it, while EmitAddresses is on:
+        // 7 → \htmlData{p=@0}{7}
         private static string Addressed(string latex, LatexRenderContext context, int cursorIndex)
         {
             if (!context.EmitAddresses) return latex;
@@ -643,7 +704,9 @@ namespace FluentMath.Models
             return $"\\htmlData{{p={context.Address(cursorIndex)}}}{{{latex}}}";
         }
 
-        // a slot of a structured token; an empty one shows a box, a cursor in it stands beside the box
+        // a slot of a structure;
+        // an empty one shows a box, and a caret in it stands beside the box:
+        // √ without a radicand → \sqrt{\square}
         public static string GetSlotLatex(List<MathToken> tokens, LatexRenderContext context, int slotIndex)
         {
             LatexRenderContext slotContext = context.Slot(slotIndex);
@@ -651,14 +714,17 @@ namespace FluentMath.Models
             string latex = GetListLatex(tokens, slotContext);
             if (tokens.Count > 0) return latex;
 
-            // the box carries the address of the one position inside, so an empty slot can be clicked into
+            // gives the box the address of the one place inside the slot
             return latex + Addressed(EmptySlotLatex, slotContext, 0);
         }
     }
 
 
-    // a detached deep copy of a token list, for the history line, since the tree is edited on after =
-    // (one switch rather than a virtual per token, so a new token type fails loudly here)
+    // a deep copy of a token list, for what has to outlive an edit of the formula:
+    // the calculation line, a history entry, and a history entry put back into the formula
+    // (the copied digits share the SeededValue of the original)
+    //
+    // one switch rather than a virtual per token, so a new subclass without a case throws here
     public static class MathTokenCloner
     {
         public static List<MathToken> CloneList(IReadOnlyList<MathToken> tokens)
