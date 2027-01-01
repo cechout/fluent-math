@@ -785,6 +785,10 @@ namespace FluentMath.Engines
             if (ctx.CursorIndex == 0 && ctx.Role != ScopeRole.Root && ctx.ParentToken != null)
             {
                 DissolveStructure(ctx.ParentToken, ctx.Tokens);
+
+                // the contents can begin with a power or a mixed fraction, whose first slot takes the caret:
+                // √(2³) without its root, then 1 → 12³
+                EnterTokensThatBeginWithTheirFirstSlot();
                 return;
             }
 
@@ -854,7 +858,8 @@ namespace FluentMath.Engines
             if (!TryParseIndex(address.Substring(separator + 1), out int cursorIndex)) return false;
 
             // collects the scopes beside the live stack, which is replaced only once every step resolved
-            // (_rootContext is the live one, so its caret has already moved when a later step fails)
+            // (_rootContext is the live one, so its caret is kept aside until then)
+            int rootCursorIndex = _rootContext.CursorIndex;
             var scopes = new List<ScopeContext> { _rootContext };
             List<MathToken> tokens = _rootTokens;
 
@@ -875,7 +880,8 @@ namespace FluentMath.Engines
                     if (slotIndex >= slots.Count) return false;
 
                     // the caret of the list being left stays in front of the structure, as when Right enters it
-                    scopes[scopes.Count - 1].CursorIndex = tokenIndex;
+                    if (scopes.Count == 1) rootCursorIndex = tokenIndex;
+                    else scopes[scopes.Count - 1].CursorIndex = tokenIndex;
 
                     TokenSlot slot = slots[slotIndex];
                     scopes.Add(new ScopeContext(slot.Tokens, owner, slot.Role));
@@ -884,6 +890,8 @@ namespace FluentMath.Engines
             }
 
             if (cursorIndex > tokens.Count) cursorIndex = tokens.Count;
+
+            _rootContext.CursorIndex = rootCursorIndex;
 
             _scopeStack.Clear();
             foreach (ScopeContext scope in scopes)

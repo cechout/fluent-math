@@ -262,7 +262,7 @@ namespace FluentMath.ViewModels
 
             if (sign == "." && _input.Contains('.')) return;
 
-            if (_input == "0" && sign != ".") _input = "";
+            if (_input == "0" && char.IsAsciiDigit(sign[0])) _input = "";
             _input += sign;
             Convert();
         }
@@ -278,7 +278,9 @@ namespace FluentMath.ViewModels
         {
             _replaceOnNextKey = false;
 
-            if (_input.Length <= 1) _input = "0";
+            // a number over a power of ten goes as a whole, since its digits alone would be another value:
+            // 6.2137e-7 → 0
+            if (_input.Length <= 1 || _input.Contains('e')) _input = "0";
             else _input = _input.Remove(_input.Length - 1);
             Convert();
         }
@@ -337,6 +339,10 @@ namespace FluentMath.ViewModels
             _input = "0";
             _replaceOnNextKey = false;
             foreach (string sign in signs) AddInput(sign);
+
+            // the next digit starts over behind an exponent, which it would otherwise lengthen:
+            // 1e5, then 7 → 7, not 1e57
+            _replaceOnNextKey = _input.Contains('e');
             return true;
         }
 

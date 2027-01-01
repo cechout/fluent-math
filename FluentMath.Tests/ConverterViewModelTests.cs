@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using FluentMath.Models;
@@ -494,6 +496,166 @@ namespace FluentMath.Tests
             viewModel.Press("2");
 
             Assert.Equal("2", viewModel.TopText);
+        }
+
+
+        // === numbers over a power of ten ===
+
+        // a top line and a bottom line far apart, so a small amount needs a power of ten:
+        // 1 a = 1e-9 b
+        private static ConverterViewModel FarApart() => ViewModel(new LinearUnitSource(NewKey(), "a", "b", new[]
+        {
+            ("a", "a", "A", 1.0),
+            ("b", "b", "B", 1e9)
+        }));
+
+        // a number over a power of ten goes as a whole, since its digits alone would be another value:
+        // 3e-9, delete → 0, not 3
+        [Theory]
+        [InlineData("3", false)]             // 3 a = 3e-9 b
+        [InlineData("12345", false)]         // 1.2345e-5 b
+        [InlineData("9000000000", true)]     // 9e18 a on the top line
+        public void BackspaceTakesANumberOverAPowerOfTenAsAWhole(string typed, bool top)
+        {
+            ConverterViewModel viewModel = FarApart();
+            viewModel.ActivateLine(!top);
+            Type(viewModel, typed);
+            viewModel.ActivateLine(top);
+            Assert.Contains("e", top ? viewModel.TopText : viewModel.BottomText);
+
+            Type(viewModel, "<");
+            Assert.Equal("0", viewModel.TopText);
+            Assert.Equal("0", viewModel.BottomText);
+
+            Type(viewModel, "<");
+            Assert.Equal("0", top ? viewModel.TopText : viewModel.BottomText);
+
+            Type(viewModel, "12");
+            Assert.Equal("12", top ? viewModel.TopText : viewModel.BottomText);
+        }
+
+        // 3e-9 copied from a converter goes back into a converter and into the Scientific page
+        [Fact]
+        public void ACopyOverAPowerOfTenPastesBack()
+        {
+            ConverterViewModel viewModel = FarApart();
+            Type(viewModel, "3");
+            Assert.Equal("3e-9", viewModel.CopyText());
+
+            ConverterViewModel target = FarApart();
+            target.ActivateLine(top: false);
+            Assert.True(target.Paste(viewModel.CopyText()));
+            Assert.Equal("3e-9", target.BottomText);
+            Assert.Equal("3", target.TopText);
+
+            List<string>? signs = KeyMap.ForPaste(viewModel.CopyText(), PadKind.Scientific);
+            Assert.Equal(new[] { "3", "cmd_exp", "-", "9", "cmd_nav_right" }, signs);
+        }
+
+        // every size of number, in both decimal marks and with every number of decimals
+        [Fact]
+        public void EveryCopyPastesBackUnchanged()
+        {
+            foreach (DecimalMark mark in new[] { DecimalMark.Dot, DecimalMark.Comma })
+            {
+                for (int decimals = 0; decimals <= 10; decimals++)
+                {
+                    for (int power = -12; power <= 20; power++)
+                    {
+                        double amount = 1.23456789 * Math.Pow(10, power);
+                        var numbers = new CalculatorSettings { DecimalMark = mark };
+                        var precision = new ConverterSettings { UnitDecimals = decimals };
+                        var source = new LinearUnitSource(NewKey(), "a", "b", new[] { ("a", "a", "A", amount), ("b", "b", "B", 1.0) });
+
+                        ConverterViewModel viewModel = ViewModel(source, numbers, precision);
+                        Type(viewModel, "1");
+                        string copy = viewModel.CopyText();
+
+                        ConverterViewModel target = ViewModel(source, numbers, precision);
+                        target.ActivateLine(top: false);
+                        Assert.True(target.Paste(copy), copy);
+                        Assert.Equal(viewModel.BottomText, target.BottomText);
+                    }
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData("1,5e3", "1.5e3", "0.0000015")]
+        [InlineData("1.5E+3", "1.5e3", "0.0000015")]
+        [InlineData("2e\u22123", "2e-3", "2e-12")] // the real minus
+        public void AnExponentIsPasted(string text, string top, string bottom)
+        {
+            ConverterViewModel viewModel = ViewModel(new LinearUnitSource(NewKey(), "a", "b", new[]
+            {
+                ("a", "a", "A", 1.0),
+                ("b", "b", "B", 1e9)
+            }), precision: new ConverterSettings { UnitDecimals = 10 });
+
+            Assert.True(viewModel.Paste(text));
+            Assert.Equal(top, viewModel.TopText);
+            Assert.Equal(bottom, viewModel.BottomText);
+
+            Type(viewModel, "7"); // the next digit starts over, as after a switch of the line
+            Assert.Equal("7", viewModel.TopText);
+        }
+
+        [Theory]
+        [InlineData("e5")]
+        [InlineData(".e5")]
+        [InlineData("1e")]
+        [InlineData("1e-")]
+        [InlineData("1e5e5")]
+        [InlineData("1e5.5")]
+        [InlineData("1e5 km")]
+        [InlineData("1e999")] // past the range of a double
+        public void ABrokenExponentIsRefusedAndChangesNothing(string text)
+        {
+            ConverterViewModel viewModel = ViewModel();
+            Type(viewModel, "42");
+
+            Assert.False(viewModel.Paste(text));
+            Assert.Equal("42", viewModel.TopText);
+        }
+
+        // random keys against what holds for any input:
+        // the active line is a number, and the other line is its conversion
+        // (a fixed seed, so a failure comes back on the next run)
+        [Fact]
+        public void TheOtherLineAlwaysFollowsTheActiveOne()
+        {
+            var random = new Random(20270101);
+            var source = new LinearUnitSource(NewKey(), "a", "b", new[] { ("a", "a", "A", 1.0), ("b", "b", "B", 1e9) });
+            var precision = new ConverterSettings();
+            const string keys = "0123456789.<<<udp";
+
+            for (int run = 0; run < 2000; run++)
+            {
+                ConverterViewModel viewModel = ViewModel(source, precision: precision);
+                string trail = "";
+
+                for (int step = 0; step < 20; step++)
+                {
+                    char key = keys[random.Next(keys.Length)];
+                    trail += key;
+
+                    if (key == 'u') viewModel.ActivateLine(top: true);
+                    else if (key == 'd') viewModel.ActivateLine(top: false);
+                    else if (key == 'p') Assert.True(viewModel.Paste(viewModel.CopyText()), trail);
+                    else Type(viewModel, key.ToString());
+
+                    string active = viewModel.IsTopActive ? viewModel.TopText : viewModel.BottomText;
+                    string other = viewModel.IsTopActive ? viewModel.BottomText : viewModel.TopText;
+
+                    Assert.True(double.TryParse(active, NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out double amount), trail + ": " + active);
+
+                    double converted = viewModel.IsTopActive
+                        ? source.Convert("a", "b", amount)!.Value
+                        : source.Convert("b", "a", amount)!.Value;
+                    Assert.True(UnitFormat.Amount(converted, false, precision) == other, trail + ": " + active + " and " + other);
+                }
+            }
         }
     }
 }
