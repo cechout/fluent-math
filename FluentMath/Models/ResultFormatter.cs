@@ -367,14 +367,6 @@ namespace FluentMath.Models
             };
         }
 
-        // the value rounded as the number format writes it
-        public static double RoundToFormat(double value, NumberFormat format)
-        {
-            if (!double.IsFinite(value)) return value;
-
-            return Write(value, format).Value;
-        }
-
         // up to twelve digits, with a power of ten outside of the bounds:
         // 0.005 → 5×10⁻³ in Norm1
         // 0.005 → 0.005  in Norm2

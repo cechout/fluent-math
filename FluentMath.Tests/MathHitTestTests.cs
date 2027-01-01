@@ -12,18 +12,6 @@ namespace FluentMath.Tests
     // (each address goes through MathInputManager.SetCursorPosition, and the test looks at where the caret ends up)
     public class MathHitTestTests
     {
-        // a measurer without a font: every character as wide as the font size,
-        // three quarters of it above the baseline and one quarter below;
-        // every expected number is a short multiplication that way:
-        // "12" at 10 px → width 2 × 10 = 20, ascent 7.5, descent 2.5
-        private sealed class FakeMeasurer : ITextMeasurer
-        {
-            public TextMetrics Measure(string text, double fontSizePx)
-            {
-                return new TextMetrics(text.Length * fontSizePx, fontSizePx * 0.75, fontSizePx * 0.25);
-            }
-        }
-
         // a measurer whose 1 is half as wide as every other character, as in a proportional font:
         // "119" at 10 px → width 5 + 5 + 10 = 20
         private sealed class ProportionalMeasurer : ITextMeasurer
@@ -99,7 +87,7 @@ namespace FluentMath.Tests
 
         [Theory]
         [InlineData("1", "+", "2")]
-        [InlineData("1", "frac", "2", "down", "3")]
+        [InlineData("1", "frac", "2", "right", "3")]
         [InlineData("2", "pow", "3")]
         [InlineData("sqrt", "9")]
         [InlineData("root", "3", "right", "8")]
@@ -107,7 +95,7 @@ namespace FluentMath.Tests
         [InlineData("fn:sin", "9")]
         [InlineData("1", "exp", "5")]
         [InlineData("(", "1", "+", "2", ")")]
-        [InlineData("(", "1", "frac", "2", "down", "3", ")")]
+        [InlineData("(", "1", "frac", "2", "right", "3", ")")]
         [InlineData("fn:gcd", "12", "right", "18")]
         [InlineData("fn:ranint", "right")]
         [InlineData("5", "pre:kilo", "+", "rand")]
@@ -132,7 +120,7 @@ namespace FluentMath.Tests
         [Fact]
         public void ASlotAddressWalksIntoThatSlotAndNowhereElse()
         {
-            MathInputManager manager = Keys.Press("1", "frac", "2", "down", "3");
+            MathInputManager manager = Keys.Press("1", "frac", "2");
             FractionToken fraction = (FractionToken)manager.RootTokens.Last();
 
             FractionBox box = (FractionBox)Laid(manager.RootTokens).Children.Last();
@@ -327,7 +315,7 @@ namespace FluentMath.Tests
         // spot)
         [Theory]
         [InlineData("123", "+", "456")]
-        [InlineData("1", "frac", "2", "down", "3")]
+        [InlineData("1", "frac", "2", "right", "3")]
         [InlineData("2", "pow", "3")]
         [InlineData("sqrt", "9")]
         [InlineData("root", "3", "right", "8")]
@@ -336,7 +324,7 @@ namespace FluentMath.Tests
         [InlineData("1", "exp", "5")]
         [InlineData("frac", "down", "2")]
         [InlineData("(", "1", "+", "2", ")")]
-        [InlineData("(", "1", "frac", "2", "down", "3", ")")]
+        [InlineData("(", "1", "frac", "2", "right", "3", ")")]
         [InlineData("fn:gcd", "12", "right", "18")]
         [InlineData("fn:floor", "9")]
         [InlineData("5", "ncr", "2")]
@@ -377,14 +365,14 @@ namespace FluentMath.Tests
         // - the caret: placed by the layout after a click on the point
         [Theory]
         [InlineData("1", "+", "2")]
-        [InlineData("1", "frac", "2", "down", "3")]
+        [InlineData("1", "frac", "2", "right", "3")]
         [InlineData("2", "pow", "3")]
         [InlineData("sqrt", "9")]
         [InlineData("root", "3", "right", "8")]
         [InlineData("fn:sin", "9")]
         [InlineData("frac", "down", "2")]
         [InlineData("(", "1", "+", "2", ")")]
-        [InlineData("(", "1", "frac", "2", "down", "3", ")")]
+        [InlineData("(", "1", "frac", "2", "right", "3", ")")]
         [InlineData("sum", "1", "right", "3", "right", "x")]
         [InlineData("integral", "0", "right", "1", "right", "x")]
         [InlineData("deriv", "x", "right", "2")]

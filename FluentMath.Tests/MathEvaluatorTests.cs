@@ -344,12 +344,13 @@ namespace FluentMath.Tests
         }
 
         // a part is a formula like any slot, and a calculated whole number is fine:
-        // 0.1×30 as the whole part, 1/2 → 3 1/2
-        // (0.1×30 has the exact value 3, so the rounding to fifteen digits has nothing to do here)
+        // e^ln(5) as the whole part, 1/2 → 5 1/2
+        // (e^ln(5) has no exact value and is 4.999999999999999 as a double)
         [Fact]
         public void JudgesAComputedPartAtCasioPrecision()
         {
             Assert.Equal(3.5, Value("mixed", "0.1", "*", "30", "right", "1", "right", "2"));
+            Assert.Equal(5.5, Value("mixed", "e", "pow", "fn:ln", "5", "right", "right", "right", "1", "right", "2"));
         }
 
         [Fact]
@@ -585,13 +586,19 @@ namespace FluentMath.Tests
         // an argument that is calculated to a whole number counts as one:
         // Int(10(1−0.9)) = Int(1) = 1
         // GCD(0.1×30,6)  = 3
-        // (10(1−0.9) is 0.9999999999999998 as a double)
-        // (both arguments have an exact value, so the rounding to fifteen digits has nothing to do here)
+        // (10(1−0.9) is 0.9999999999999998 as a double, but has the exact value 1)
+        //
+        // without an exact value, the fifteen digits of a Casio decide:
+        // Int(e^ln(5)) = 5, where the double is 4.999999999999999
         [Fact]
         public void JudgesAWholeNumberAtTheDigitsACasioComputesWith()
         {
             Assert.Equal(1, Value("fn:int", "10", "(", "1", "-", "0.9", ")"));
             Assert.Equal(3, Value("fn:gcd", "0.1", "*", "30", "right", "6"));
+
+            Assert.NotEqual(5, Value("e", "pow", "fn:ln", "5")); // or the two below would prove nothing
+            Assert.Equal(5, Value("fn:int", "e", "pow", "fn:ln", "5"));
+            Assert.Equal(5, Value("fn:gcd", "e", "pow", "fn:ln", "5", "right", "right", "right", "10"));
         }
 
         [Fact]
@@ -1075,7 +1082,7 @@ namespace FluentMath.Tests
         // two steps left is the end of the 10, so the delete key takes its 0 off:
         // 3×10⁵ → 3×1⁵ = 3
         [Fact]
-        public void ReportsSyntaxForAScientificTokenLeftWithoutItsMantissa()
+        public void TakesADigitOffTheTenUnderAnExponent()
         {
             Assert.Equal(3, Value("3", "exp", "5", "left", "left", "back"));
         }
