@@ -463,6 +463,17 @@ namespace FluentMath.Tests
         }
 
 
+        // the sine of a large angle is the real one, not 0 for noise that grew with the angle:
+        // sin(10¹⁴) in radians = −0.209...
+        // sin(10¹⁴) in degrees = sin(280) = −0.984..., since 10¹⁴ = 277777777777 × 360 + 280
+        [Fact]
+        public void CalculatesTheSineOfALargeAngle()
+        {
+            Assert.Equal(Math.Sin(1e14), Value(AngleMode.Radians, "fn:sin", "100000000000000"), 12);
+            Assert.Equal(Math.Sin(280 * Math.PI / 180), Value(AngleMode.Degrees, "fn:sin", "100000000000000"), 12);
+        }
+
+
         // === hyperbolic ===
 
         [Fact]
@@ -1098,6 +1109,29 @@ namespace FluentMath.Tests
 
 
         // === failures ===
+
+        // infinity minus infinity is no number, and no function has to cope with it:
+        // Int(sinh(1000)−sinh(1000)) → Math ERROR
+        [Theory]
+        [InlineData("fn:int")]
+        [InlineData("fn:intg")]
+        [InlineData("fn:floor")]
+        [InlineData("fn:ceil")]
+        [InlineData("fn:rnd")]
+        [InlineData("fn:sin")]
+        [InlineData("sqrt")]
+        public void ReportsAMathErrorForAnArgumentThatIsNoNumber(string key)
+        {
+            Assert.Equal(EvaluationError.Domain,
+                Error(key, "fn:sinh", "1000", "right", "-", "fn:sinh", "1000"));
+        }
+
+        [Fact]
+        public void ReportsAMathErrorForARoundingOfWhatIsNoNumber()
+        {
+            Assert.Equal(EvaluationError.Domain,
+                Error("fn:rndfix", "fn:sinh", "1000", "right", "-", "fn:sinh", "1000", "right", "right", "2"));
+        }
 
         [Fact]
         public void ReportsSyntaxForAnEmptySlot()

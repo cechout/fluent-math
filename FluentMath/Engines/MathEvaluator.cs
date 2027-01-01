@@ -41,6 +41,7 @@ namespace FluentMath.Engines
 
         // --- trigonometric results ---
         private const double TrigNoisePerRadian = 1e-14; // a sin or cos below this, per radian of the angle, counts as 0
+        private const double MaxTrigNoise = 1e-9; // the most that counts as 0, however large the angle is (first cut)
         private const int TrigDigits = 15; // significant digits a trigonometric result is kept to
 
         // --- whole numbers ---
@@ -695,6 +696,11 @@ namespace FluentMath.Engines
             MathValue value = ParseExpression(tokens, ref position);
 
             if (_error == EvaluationError.None && position < tokens.Count) return Fail(EvaluationError.Syntax);
+
+            // no value to go on with, and none a whole number can be made of:
+            // sinh(1000)−sinh(1000) → Math ERROR, infinity minus infinity
+            if (double.IsNaN(value.Value)) return Fail(EvaluationError.Domain);
+
             return value;
         }
 
@@ -1473,6 +1479,16 @@ namespace FluentMath.Engines
             return angle * Math.PI / HalfTurn();
         }
 
+        // the angle less its whole turns, which a double does without rounding, so a large angle converts exactly:
+        // 390° → 30°
+        // (radians stay as they are, since a turn of 2π is no exact double)
+        private double WithinOneTurn(double angle)
+        {
+            if (AngleMode == AngleMode.Radians) return angle;
+
+            return Math.IEEERemainder(angle, 2 * HalfTurn());
+        }
+
         private double FromRadians(double angle)
         {
             if (AngleMode == AngleMode.Radians) return angle;
@@ -1486,7 +1502,7 @@ namespace FluentMath.Engines
         // tan(90) → Math ERROR
         private MathValue Trigonometric(string name, MathValue angle)
         {
-            double radians = ToRadians(angle.Value);
+            double radians = ToRadians(WithinOneTurn(angle.Value));
             double sine = CleanTrigResult(Math.Sin(radians), radians);
             double cosine = CleanTrigResult(Math.Cos(radians), radians);
 
@@ -1526,9 +1542,10 @@ namespace FluentMath.Engines
         // takes the noise of the angle conversion out of a sine or cosine:
         // sin(180) → 0, not 1.2×10⁻¹⁶
         // sin(30)  → 0.5, not 0.49999999999999994
+        // (the noise grows with the angle, but only up to MaxTrigNoise: sin(10¹⁴) in radians = −0.209..., not 0)
         private static double CleanTrigResult(double value, double radians)
         {
-            if (Math.Abs(value) <= Math.Abs(radians) * TrigNoisePerRadian) return 0;
+            if (Math.Abs(value) <= Math.Min(Math.Abs(radians) * TrigNoisePerRadian, MaxTrigNoise)) return 0;
 
             return ResultFormatter.RoundToSignificantDigits(value, TrigDigits);
         }

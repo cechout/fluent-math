@@ -61,6 +61,18 @@ namespace FluentMath.Tests
             Assert.Equal("sine of 30", Spoken(viewModel));
         }
 
+        [Theory]
+        [InlineData("7/3", "2.3 recurring")]
+        [InlineData("1/6", "0.1, 6 recurring")] // the 1 does not repeat
+        public void ARecurringDecimalIsSpokenAsOneNumber(string typed, string spoken)
+        {
+            CalculatorViewModel viewModel = Typed(typed);
+            viewModel.Press(KeyMap.Calculate);
+            viewModel.ToggleAnswerFormCommand.Execute(null); // from the fraction to the recurring decimal
+
+            Assert.Equal(spoken, Spoken(viewModel));
+        }
+
         [Fact]
         public void AnEmptyDisplayIsZero()
         {

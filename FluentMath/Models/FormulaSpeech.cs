@@ -216,6 +216,17 @@ namespace FluentMath.Models
                         continue;
                     }
 
+                    // joins a period to the digits in front of it, set off where some of them do not repeat:
+                    // 2.3 with the bar over the 3  → "2.3 recurring"
+                    // 0.16 with the bar over the 6 → "0.1, 6 recurring"
+                    if (token is RecurringToken && number.Length > 0)
+                    {
+                        bool repeatsFromTheMark = number.ToString().EndsWith(_mark);
+                        words.Add(number + (repeatsFromTheMark ? "" : ", ") + Token(token));
+                        number.Clear();
+                        continue;
+                    }
+
                     if (number.Length > 0)
                     {
                         words.Add(number.ToString());
