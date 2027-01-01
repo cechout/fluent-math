@@ -176,7 +176,7 @@ namespace FluentMath.Models.Layout
     }
 
 
-    // a radical sign with an optional index
+    // a root sign with its radicand and an optional index
     // (drawn rather than set from a glyph, so it scales to whatever it encloses)
     public sealed class RootBox : MathBox
     {
