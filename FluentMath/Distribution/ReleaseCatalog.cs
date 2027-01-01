@@ -138,6 +138,8 @@ namespace FluentMath.Distribution
                 || IsMissing(UpdateService.CurrentVersion);
         }
 
+        // whether the catalog lacks the minor release a version belongs to:
+        // 2.4.1 → looks for 2.4.0
         private bool IsMissing(string? version)
         {
             if (string.IsNullOrWhiteSpace(version)) return false;
@@ -151,6 +153,10 @@ namespace FluentMath.Distribution
         // - drafts and prereleases
         // - everything below MinimumVersion
         // - patches, which belong to their minor release
+        //
+        // tag "v2.4.0" → "2.4.0"
+        // tag "v2.4.1" → left out, a patch
+        // tag "v1.3.0" → left out, below MinimumVersion
         private static List<ReleaseEntry> Parse(string json)
         {
             var entries = new List<ReleaseEntry>();

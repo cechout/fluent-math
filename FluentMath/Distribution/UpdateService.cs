@@ -65,14 +65,12 @@ namespace FluentMath.Distribution
         // (a failed check leaves LastCheckedAt alone, so a retry is never held back)
         private static readonly TimeSpan CheckCooldown = TimeSpan.FromSeconds(60);
 
-        // shared with ReleaseCatalog, so the headers GitHub requires are set in one place
-        internal static HttpClient Http => _http;
+        internal static HttpClient Http => _http; // shared with ReleaseCatalog, so the headers for GitHub are set in one place
 
         private DispatcherQueue? _dispatcherQueue;
         private bool _hasCheckedOnStartup;
 
-        // the main window, which the store context belongs to
-        private nint _ownerWindow;
+        private nint _ownerWindow; // the main window, which the store context belongs to
 
         // the release the last successful check found, and whether it is newer than the running version
         private UpdateInfo? _latestRelease;
@@ -105,12 +103,12 @@ namespace FluentMath.Distribution
         // (so the update dialog never offers a skipped version)
         public UpdateInfo? Latest => _isNewer && UiState != UpdateUiState.Skipped ? _latestRelease : null;
 
-        // the release the last successful check found, newer or not
-        public UpdateInfo? LatestRelease => _latestRelease;
+        public UpdateInfo? LatestRelease => _latestRelease; // the release the last successful check found, newer or not
 
         public static string CurrentVersion => FormatVersion(Assembly.GetExecutingAssembly().GetName().Version);
 
-        // a version as every screen shows it, with the v, e.g. "v2.4.0"; empty without a version
+        // a version as every screen shows it, with the v; empty without a version:
+        // "2.4.0" → "v2.4.0"
         // (asset names, the skipped version and comparisons use the bare version)
         public static string VersionLabel(string? version) =>
             string.IsNullOrWhiteSpace(version) ? "" : $"v{version.TrimStart('v', 'V')}";
@@ -304,7 +302,8 @@ namespace FluentMath.Distribution
             if (currentVersion == null) return null;
 
             // compares three parts only;
-            // the tag has no fourth part, which counts as -1 and would sort below the 0 of the assembly version
+            // the tag has no fourth part, which counts as -1 and would sort below the 0 of the assembly version:
+            // tag 2.5.0, running 2.5.0.0 → equal, so no update
             isNewer = Normalize(releaseVersion) > Normalize(currentVersion);
 
             string releaseUrl = root.TryGetProperty("html_url", out var htmlUrl)
@@ -347,6 +346,9 @@ namespace FluentMath.Distribution
         private static Version Normalize(Version version) =>
             new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
 
+        // three parts without the v:
+        // 2.5.0.0 → "2.5.0"
+        // 2.5     → "2.5.0"
         private static string FormatVersion(Version? version) =>
             version == null ? "" : $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
 

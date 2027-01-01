@@ -32,6 +32,9 @@ namespace FluentMath.Distribution
 
         // === public api ===
 
+        // the asset of this build in a release, by its version:
+        // installer build: "2.5.0" → "FluentMath_Installer.exe"
+        // portable build:  "2.5.0" → "FluentMath_Portable_2.5.0.zip"
         public static string PickAssetName(string version) =>
             AppDistribution.IsPortableBuild ? $"{PortableAssetPrefix}{version}.zip" : InstallerAssetName;
 

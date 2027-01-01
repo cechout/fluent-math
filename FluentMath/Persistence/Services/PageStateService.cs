@@ -7,7 +7,7 @@ namespace FluentMath.Persistence.Services
     //
     // - compact sizes: by page type name
     // - display height of the Scientific page, as its display splitter left it
-    // - unit pair of each converter: by converter key
+    // - pair of units of each converter: by converter key
     // - extended mode of each converter: by converter key
     public class PageStateService
     {
@@ -53,7 +53,7 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // the saved unit pair of a converter; null when the converter has never shown a pair
+        // the saved pair of units of a converter; null when the converter has never shown a pair
         public UnitPair? GetConverterPair(string converter)
         {
             return _data.ConverterPairs.TryGetValue(converter, out UnitPair? pair) ? pair : null;

@@ -9,8 +9,7 @@ namespace FluentMath.Persistence.Services
     {
         // === fields ===
 
-        // by window key, e.g. "Main"
-        private readonly Dictionary<string, WindowState> _states = new Dictionary<string, WindowState>();
+        private readonly Dictionary<string, WindowState> _states = new Dictionary<string, WindowState>(); // by window key, e.g. "Main"
 
 
         // === singleton instance ===

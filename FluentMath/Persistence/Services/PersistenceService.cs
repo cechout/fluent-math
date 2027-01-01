@@ -361,7 +361,8 @@ namespace FluentMath.Persistence.Services
 
         private string QuarantineFolder => Path.Combine(_rootFolder, QuarantineFolderName);
 
-        // moves a broken file into the quarantine folder, with the time of the move in its name
+        // moves a broken file into the quarantine folder, with the time of the move in its name:
+        // settings.json → quarantine\settings.json.corrupt-20270101-153000
         private void Quarantine(string path)
         {
             try

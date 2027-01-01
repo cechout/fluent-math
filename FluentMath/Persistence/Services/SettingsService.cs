@@ -40,11 +40,8 @@ namespace FluentMath.Persistence.Services
 
         // === public api ===
 
-        // the calculator setup every page holds
-        public CalculatorSettings Calculator { get; } = new CalculatorSettings();
-
-        // the converter setup every converter page holds
-        public ConverterSettings Converter { get; } = new ConverterSettings();
+        public CalculatorSettings Calculator { get; } = new CalculatorSettings(); // the calculator setup every page holds
+        public ConverterSettings Converter { get; } = new ConverterSettings(); // the converter setup every converter page holds
 
         // "Default", "Light" or "Dark"; MainWindow applies the theme
         private string _appTheme = Defaults.AppTheme;
@@ -109,8 +106,8 @@ namespace FluentMath.Persistence.Services
 
         // fills every value, without a save and without ThemeChanged;
         // a value no build writes, from a file edited by hand, is corrected:
-        // - an unknown theme or enum value: falls back to its default
-        // - a number out of range: is clamped to the range
+        // - an unknown theme or enum value: falls back to its default (AppTheme "Blue" → "Default")
+        // - a number out of range: is clamped to the range (NumberDigits 99 → 9)
         public void LoadFromData(AppSettingsData data)
         {
             _isLoading = true;

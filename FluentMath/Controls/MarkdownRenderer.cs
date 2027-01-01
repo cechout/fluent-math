@@ -68,7 +68,8 @@ namespace FluentMath.Controls
         // === dropped sections ===
 
         // the sections DropSections leaves out;
-        // part of the heading is enough, in any case, so an emoji in front of it does not matter
+        // part of the heading is enough, in any case, so an emoji in front of it does not matter:
+        // "## Installation guide" → left out
         private static readonly string[] DroppedSections = { "Installation" };
 
 
@@ -90,6 +91,13 @@ namespace FluentMath.Controls
         // - bold stands before italic, so "**bold**" is not read as italic
         // - an image stands before a link, so no "!" is left over
         // - emphasis with underscores is left out, since it would break names like Some_Name_Here
+        //
+        // "![text](https://...)" → image
+        // "[text](https://...)"  → link
+        // "**text**"             → bold
+        // "`text`"               → inline code
+        // "https://..."          → link with the address as its text
+        // "*text*"               → italic
         private static readonly Regex InlinePattern = new(
             @"(?<image>!\[(?<imageAlt>[^\]]*)\]\((?<imageUrl>[^\s)]+)\))" +
             @"|(?<link>\[(?<linkText>[^\]]+)\]\((?<linkUrl>[^\s)]+)\))" +
@@ -99,7 +107,9 @@ namespace FluentMath.Controls
             @"|(?<italic>\*(?<italicText>[^*\s][^*]*?)\*)",
             RegexOptions.Compiled);
 
-        // an image as markdown or as the html GitHub writes for a pasted one
+        // an image as markdown or as the html GitHub writes for a pasted one:
+        // "![text](https://...)"
+        // "<img src="https://..." />"
         private static readonly Regex StandaloneImagePattern = new(
             @"!\[[^\]]*\]\((?<imageUrl>[^\s)]+)\)" +
             @"|<img[^>]*?\ssrc\s*=\s*[""'](?<imageUrl>[^""']+)[""'][^>]*>",
@@ -107,10 +117,10 @@ namespace FluentMath.Controls
 
         private static readonly Regex HtmlImagePattern = new(@"<img[^>]*>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // a row of hashes without a text
-        private static readonly Regex EmptyHeadingPattern = new(@"^\s*#{1,6}\s*$", RegexOptions.Compiled);
+        private static readonly Regex EmptyHeadingPattern = new(@"^\s*#{1,6}\s*$", RegexOptions.Compiled); // hashes without a text, e.g. "##"
 
-        // the changelog line, which ends a release body
+        // the changelog line, which ends a release body:
+        // "**Full Changelog**: https://..."
         private static readonly Regex ChangelogLinkPattern = new(@"^\s*\*\*Full Changelog\*\*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // the address inside the changelog line (see ExtractChangelogLink)
@@ -311,11 +321,8 @@ namespace FluentMath.Controls
 
             public bool IsInAlert => _inAlert;
 
-            // nothing is drawn yet; a heading that comes first has no gap above it
-            public bool IsFirstBlock => !_anyBlockWritten;
-
-            // the last block is a list item; the paragraph after it brings the gap to the list
-            public bool LastBlockWasListItem => _lastWasListItem;
+            public bool IsFirstBlock => !_anyBlockWritten; // nothing is drawn yet; a first heading has no gap above it
+            public bool LastBlockWasListItem => _lastWasListItem; // the paragraph after a list item brings the gap to the list
 
             public void Add(Block block, bool isListItem = false)
             {
@@ -498,7 +505,8 @@ namespace FluentMath.Controls
 
             if (match.Groups["url"].Success)
             {
-                // cuts punctuation off the end of the address, which belongs to the sentence around it
+                // cuts punctuation off the end of the address, which belongs to the sentence around it:
+                // "https://github.com." → "https://github.com"
                 string url = match.Groups["url"].Value.TrimEnd('.', ',', ';', ':', ')');
                 return BuildHyperlink(url, url);
             }
