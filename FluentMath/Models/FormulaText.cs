@@ -7,13 +7,16 @@ namespace FluentMath.Models
     // the formula as plain text:
     // what the display shows, written on one line for the clipboard
     //
-    // a slot of more than one piece goes in brackets, so the text reads as the display does
+    // a slot of more than one piece goes in brackets, so the text reads as the display does:
+    // √ over 9+16      → √(9+16)
+    // 1+2 over 3       → (1+2)/3
+    // 2 1/3            → (2+1/3)
+    // GCD of 12 and 18 → GCD(12, 18)
     // (what PasteReader reads pastes back in: numbers, arithmetic signs, brackets, ^, √, !, % and π)
     // (a named function is text only)
     public static class FormulaText
     {
-        // an empty slot, the box of the display
-        private const string EmptySlot = "□";
+        private const string EmptySlot = "□"; // an empty slot, the box of the display
 
         public static string Write(IReadOnlyList<MathToken> tokens, string decimalMark)
         {
@@ -24,7 +27,7 @@ namespace FluentMath.Models
         private sealed class Writer
         {
             private readonly string _mark;
-            private readonly string _separator; // between two arguments; never the decimal mark
+            private readonly string _separator; // between two arguments, never the decimal mark: GCD(1.5, 2), GCD(1,5; 2)
 
             public Writer(string decimalMark)
             {
@@ -38,7 +41,8 @@ namespace FluentMath.Models
 
                 foreach (MathToken token in tokens)
                 {
-                    // puts a fraction among other pieces in brackets, so its slash does not read into its neighbours
+                    // puts a fraction among other pieces in brackets, so its slash does not read into its neighbours:
+                    // 1/2 and +3 behind it → (1/2)+3
                     string piece = Token(token);
                     if (token is FractionToken && tokens.Count > 1) piece = "(" + piece + ")";
 
@@ -48,7 +52,9 @@ namespace FluentMath.Models
                 return text.ToString();
             }
 
-            // a slot as one piece: bare when it is one already, bracketed when it is several
+            // a slot as one piece: bare when it is one already, bracketed when it is several:
+            // 9    → 9
+            // 9+16 → (9+16)
             private string Slot(IReadOnlyList<MathToken> tokens)
             {
                 if (tokens.Count == 0) return EmptySlot;
@@ -83,7 +89,8 @@ namespace FluentMath.Models
                         return "x";
 
                     case RecurringToken recurring:
-                        // the bar over the repeating digits, as a combining overline on each
+                        // the bar over the repeating digits, as a combining overline on each:
+                        // 7/3 → 2.3̅
                         return string.Concat(recurring.Value.Select(digit => digit + "\u0305"));
 
                     case PostfixToken postfix:
@@ -161,7 +168,8 @@ namespace FluentMath.Models
                 };
             }
 
-            // a slot the caller writes brackets or bars around, so it gets none of its own
+            // a slot the caller writes brackets or bars around, so it gets none of its own:
+            // sin of 30+1 → sin(30+1), not sin((30+1))
             private string Argument(List<MathToken> tokens)
             {
                 return tokens.Count == 0 ? EmptySlot : List(tokens);

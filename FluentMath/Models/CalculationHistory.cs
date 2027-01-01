@@ -24,7 +24,8 @@ namespace FluentMath.Models
             Value = value;
         }
 
-        // the formula as the calculation line reads it, with the brackets the evaluator implies
+        // the formula as the calculation line reads it, with the brackets the evaluator implies:
+        // 6÷2(1+2) → 6÷(2(1+2))
         public IReadOnlyList<MathToken> ShownFormula => MathEvaluator.CloneWithImpliedBrackets(Formula);
     }
 
@@ -34,8 +35,7 @@ namespace FluentMath.Models
     {
         public ObservableCollection<HistoryEntry> Entries { get; } = new ObservableCollection<HistoryEntry>();
 
-        // raised after every add, remove and clear that changed the entries; HistoryService saves them on it
-        public event EventHandler? Changed;
+        public event EventHandler? Changed; // the entries changed by an add, a remove or a clear; HistoryService saves them on it
 
         // adds a history entry as the newest;
         // the same calculation twice in a row is kept once (an = pressed again on its result)

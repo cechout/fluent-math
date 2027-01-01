@@ -30,14 +30,13 @@ namespace FluentMath.ViewModels
         // handed in and read at every use, never copied, so a change there counts at once
         private readonly CalculatorSettings _settings;
 
-        // the input line shows a result; the next key drops it or carries it on (see BeginInputAfterResult)
-        private bool _isShowingResult;
+        private bool _isShowingResult; // the input line shows a result; the next key drops it or carries it on
 
         // the result form of the shown result;
         // the S⇔D key cycles it, every = starts at the result form of the settings (see FirstAnswerForm)
         private AnswerForm _answerForm;
 
-        // a fraction shows mixed rather than improper;
+        // a fraction shows mixed rather than improper (2 1/3 rather than 7/3);
         // SHIFT S⇔D swaps it, every = starts at the fraction form of the settings
         private bool _mixedFraction;
 
@@ -45,8 +44,7 @@ namespace FluentMath.ViewModels
         // (LastAnswer of the evaluator keeps only its first value)
         private EvaluationResult _result;
 
-        // the power of ten the engineering result form writes the result over
-        private int _engineeringExponent;
+        private int _engineeringExponent; // the power of ten the engineering result form writes the result over
 
         // every successful =, newest first;
         // shared with the caller, which saves it
@@ -357,7 +355,10 @@ namespace FluentMath.ViewModels
 
             // an empty formula gets the 0 it shows typed in, so a key that reads an operand finds it standing there:
             // - a key that continues from a result, except the mixed fraction, whose empty template is the point
-            // - the °′″ key, whose marker stands behind the 0 (which is how 0°39′ is typed)
+            // - the °′″ key, whose marker stands behind the 0
+            //
+            // x²         → 0²
+            // °′″ 39 °′″ → 0°39′
             // (only at the root; an empty slot shows a box, not a 0)
             if (((ContinuesFromResult(sign) && sign != "cmd_frac_mixed") || sign == "cmd_dms")
                 && _inputManager.RootTokens.Count == 0)
@@ -395,7 +396,8 @@ namespace FluentMath.ViewModels
                         break;
 
                     // x²: a power with the 2 typed in;
-                    // the step to the right leaves the exponent, so typing goes on after the power
+                    // the step to the right leaves the exponent, so typing goes on after the power:
+                    // 5 x² + 1 → 5²+1
                     case "cmd_pow_2":
                         _inputManager.StartPower();
                         _inputManager.AddNumber("2");
@@ -568,7 +570,8 @@ namespace FluentMath.ViewModels
                         _inputManager.AddRandom();
                         break;
 
-                    // nPr stands between n and r as an operator, written with the letter a Casio uses
+                    // nPr stands between n and r as an operator, written with the letter a Casio uses:
+                    // 5 nPr 2 → 5P2
                     // (nCr further down likewise)
                     case "cmd_npr":
                         _inputManager.AddOperator("P");
@@ -744,6 +747,12 @@ namespace FluentMath.ViewModels
         // - an operator, or a key that continues from a result: carries the result on
         // - an arrow key: edits the formula that was evaluated
         // - any other key: starts over
+        //
+        // after 2+3 = 5:
+        // +    → 5+
+        // x²   → 5²
+        // left → 2+3
+        // 7    → 7
         private void BeginInputAfterResult(string sign)
         {
             _isShowingResult = false;
@@ -760,21 +769,25 @@ namespace FluentMath.ViewModels
             _inputManager.Clear();
         }
 
-        // the keys that take the operand on their left as a whole, so a compound result goes in brackets
-        // (not EXP, which acts as a times sign)
+        // the keys that take the operand on their left as a whole, so a compound result goes in brackets;
+        // not EXP, which acts as a times sign:
+        // −5, then x²    → (−5)²
+        // −5, then nCr   → (−5)C
+        // −5, then EXP 3 → −5×10³
         private static bool TakesTheOperandBefore(string sign)
         {
             return (ContinuesFromResult(sign) && sign != "cmd_exp") || sign == "cmd_npr" || sign == "cmd_ncr";
         }
 
         // types the shown result in as the new formula, exactly as the input line shows it, not as an Ans token:
-        // - a pair: its first value
-        // - prime factors: the product of prime powers
-        // - °′″: the angle with real markers
-        // - a fraction, also behind a recurring decimal: the fraction, improper or mixed
-        // - another exact form: real roots and π
-        // - a decimal: the written digits, with the full value behind them
+        // - a pair: its first value (Q=3, R=2 → 3)
+        // - prime factors: the product of prime powers (2³×3²×5)
+        // - °′″: the angle with real markers (2°30′0″)
+        // - a fraction, also behind a recurring decimal: the fraction, improper or mixed (7/3, 2 1/3)
+        // - another exact form: real roots and π (2√2)
+        // - a decimal: the written digits, with the full value behind them (0.333333333333)
         // - a power of ten or a prefix: the digits over the power or the prefix, with the full value behind them
+        //   (12.345×10³, 12.345k)
         private void SeedWithShownResult() => SeedWithShownResult(_inputManager);
 
         // types the shown result into target;
@@ -844,7 +857,9 @@ namespace FluentMath.ViewModels
         }
 
         // the keys that read an operand on their left;
-        // on a shown result they carry it on, as 5 = x² does on a Casio
+        // on a shown result they carry it on, as on a Casio:
+        // 5 = x² → 5²
+        // 5 = !  → 5!
         // (a key missing here clears the result to a bare 0)
         // (CommandVocabularyTests presses every key on a result)
         private static bool ContinuesFromResult(string sign)
@@ -860,8 +875,7 @@ namespace FluentMath.ViewModels
                 || sign.StartsWith(PrefixCommand);
         }
 
-        // what every decimal prefix key sends, followed by the name of its prefix
-        private const string PrefixCommand = "cmd_prefix_";
+        private const string PrefixCommand = "cmd_prefix_"; // the sign of every decimal prefix key starts with it, e.g. "cmd_prefix_kilo"
 
         // whether the sign stands between two operands: the arithmetic signs, nPr, nCr and the division with remainder
         private static bool IsOperator(string sign)
@@ -892,7 +906,8 @@ namespace FluentMath.ViewModels
         private bool CalculateResult()
         {
             // the calculation line shows the formula as read, with brackets around a product that binds
-            // tighter than the division before it
+            // tighter than the division before it:
+            // 6÷2(1+2) → 6÷(2(1+2))=
             List<MathToken> asRead = MathEvaluator.CloneWithImpliedBrackets(_inputManager.RootTokens);
 
             string readLatex = asRead.Count == 0
@@ -969,9 +984,12 @@ namespace FluentMath.ViewModels
 
         // FACT key:
         // shows the result as a product of prime powers;
-        // pressed again, it shows the decimal
+        // pressed again, it shows the decimal:
+        // 360 → 2³×3²×5 → 360
+        //
+        // a result without prime factors is a Math ERROR:
+        // 2.5 → Math ERROR
         // (during input it evaluates first)
-        // (a result without prime factors is a Math ERROR)
         // (a pair uses its first value)
         private void ShowPrimeFactors()
         {
@@ -998,8 +1016,11 @@ namespace FluentMath.ViewModels
         // ENG key and SHIFT ENG:
         // shows the result over a power of ten that is a multiple of three
         // - the first ENG: one to three digits before the point
-        // - the first SHIFT ENG: the next power up (0.123×10³ for 123)
+        // - the first SHIFT ENG: the next power up
         // - every press after: three powers further, until the mantissa would need a power itself
+        //
+        // 12345, ENG, ENG             → 12.345×10³ → 12345×10⁰
+        // 12345, SHIFT ENG, SHIFT ENG → 0.012345×10⁶ → 0.000012345×10⁹
         // (during input it evaluates first)
         // (a pair uses its first value)
         private void ShowEngineering(bool towardsSmallerPowers)
@@ -1028,7 +1049,8 @@ namespace FluentMath.ViewModels
         }
 
         // °′″ key on a result:
-        // switches the result between degrees, minutes and seconds and the decimal
+        // switches the result between degrees, minutes and seconds and the decimal:
+        // 2.5 → 2°30′0″ → 2.5
         // (a pair uses its first value)
         // (a value past the largest angle the form writes stays as it is)
         private void ToggleSexagesimal()
@@ -1048,7 +1070,8 @@ namespace FluentMath.ViewModels
         }
 
         // deg key:
-        // shows the result in decimal degrees, from any result form
+        // shows the result in decimal degrees, from any result form:
+        // 2°30′0″ → 2.5
         // (during input it evaluates first)
         private void ShowDecimalDegrees()
         {
@@ -1059,9 +1082,11 @@ namespace FluentMath.ViewModels
         }
 
         // S⇔D key:
-        // cycles the result through exact form, recurring decimal and decimal (7/3, 2.3 with a bar, 2.333333333);
-        // a form the result lacks is skipped;
-        // a pair switches both values together
+        // cycles the result through exact form, recurring decimal and decimal;
+        // a form the result lacks is skipped:
+        // 7/3 → 2.3̅ → 2.33333333333 → 7/3
+        // 2√2 → 2.82842712475 → 2√2
+        // (a pair switches both values together)
         // (a result of a logarithm or of e has only the fraction the numeric search finds)
         // (during input it evaluates first)
         private void ToggleAnswerForm()
@@ -1093,7 +1118,8 @@ namespace FluentMath.ViewModels
         }
 
         // SHIFT S⇔D, a b/c ⇔ d/c on a Casio:
-        // swaps the fraction between improper and mixed, from any result form
+        // swaps the fraction between improper and mixed, from any result form:
+        // 7/3 → 2 1/3 → 7/3
         // (a proper fraction has no mixed form and shows as it is)
         // (a result without a fraction stays in its result form)
         // (during input it evaluates first)
@@ -1108,16 +1134,18 @@ namespace FluentMath.ViewModels
         }
 
         // the exact form in the chosen fraction form;
-        // improper where the result has no mixed form
+        // improper where the result has no mixed form:
+        // 7/3, mixed chosen → 2 1/3
+        // 2/3, mixed chosen → 2/3
         private AnswerForm ExactForm()
         {
             return _mixedFraction && HasForm(AnswerForm.Mixed) ? AnswerForm.Mixed : AnswerForm.Improper;
         }
 
         // the result form a new result opens in:
-        // 1. an angle the °′″ form can write: °′″
-        // 2. with ExactFirst set and an exact form there: the exact form
-        // 3. else: the decimal
+        // 1. an angle the °′″ form can write: °′″ (2°30′ → 2°30′0″)
+        // 2. with ExactFirst set and an exact form there: the exact form (1÷4 → 1/4)
+        // 3. else: the decimal (1÷4 → 0.25 without ExactFirst)
         private AnswerForm FirstAnswerForm()
         {
             if (_result.Kind == ResultKind.Single && _result.FirstValue.IsSexagesimal
@@ -1219,7 +1247,11 @@ namespace FluentMath.ViewModels
         // the text a copy takes, what the input line shows; null while the formula is empty:
         // - a result: its decimal in the precision and the decimal mark of the settings, E before a power of ten
         // - else: the formula as text, also the one an error left
-        // (a pair gives its first value)
+        //
+        // 1/3 as the result    → 0.333333333333
+        // 2×10¹⁵ as the result → 2E15
+        // Q=3, R=2             → 3
+        // 1÷0 after its error  → 1÷0
         // (a fraction, a root or an angle gives its decimal)
         public string? CopyText()
         {

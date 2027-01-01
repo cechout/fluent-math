@@ -46,10 +46,13 @@ namespace FluentMath.Models.Layout
         public string DecimalMark { get; set; } = ".";
 
         // between two arguments and between the two values of a pair;
-        // a semicolon with a decimal comma, as on a Casio
+        // a semicolon with a decimal comma, as on a Casio:
+        // dot   → GCD(1.5, 2)
+        // comma → GCD(1,5; 2)
         public string ListSeparator => DecimalMark == "," ? ";" : ",";
 
-        // a gap every three digits of the whole part, 1 234 567
+        // a gap every three digits of the whole part:
+        // 1234567 → 1 234 567
         // (empty space rather than a character, so the gap adds no place for the caret)
         public bool GroupDigits { get; set; } = false;
         public double DigitGroupGap { get; set; } = 0.2; // width of the gap
@@ -84,9 +87,7 @@ namespace FluentMath.Models.Layout
         // (OperatorGap and OperatorRaise are in em of the sign, so they follow OperatorScale)
         public double OperatorScale { get; set; } = 0.9; // size of the sign compared to the text
         public double OperatorGap { get; set; } = 0.10;  // space on each side of the sign
-
-        // moves the sign up; a negative value moves the sign down
-        public double OperatorRaise { get; set; } = 0.0;
+        public double OperatorRaise { get; set; } = 0.0; // moves the sign up; a negative value moves the sign down
 
         // the font weight of the sign: 400 normal, 600 semibold, 700 bold
         // (not applied: ITextMeasurer measures at normal weight, so a bolder sign would get the wrong space)
@@ -101,9 +102,7 @@ namespace FluentMath.Models.Layout
 
         // the fraction bars and the middle of plus and minus stand MathAxisHeight plus MathAxisRaise above the baseline
         public double MathAxisHeight { get; set; } = 0.25;
-
-        // moves the fraction bars and the operators up together; a negative value moves both down
-        public double MathAxisRaise { get; set; } = 0.1;
+        public double MathAxisRaise { get; set; } = 0.1; // moves the fraction bars and the operators up; negative moves them down
 
         public double FractionBarThickness { get; set; } = 0.04;
         public double FractionNumeratorGap { get; set; } = 0.04;   // space between the bar and the numerator above it
@@ -155,20 +154,15 @@ namespace FluentMath.Models.Layout
 
         // === exponents and subscripts ===
 
-        // how high an exponent and a raised −1 sit, as a share of the height of the base
-        public double SuperscriptShift { get; set; } = 0.55;
-
-        // how far below the baseline the base of a logarithm sits
-        public double SubscriptShift { get; set; } = 0.2;
+        public double SuperscriptShift { get; set; } = 0.55; // how high an exponent and a raised −1 sit, as a share of the base height
+        public double SubscriptShift { get; set; } = 0.2; // how far below the baseline the base of a logarithm sits
 
 
         // === roots ===
 
         public double RadicalHookWidth { get; set; } = 0.55;     // width of the √ sign in front of the radicand
         public double RadicalRuleThickness { get; set; } = 0.07; // thickness of the bar over the radicand
-
-        // thickness of the √ sign itself, apart from the bar
-        public double RadicalHookThickness { get; set; } = 0.05;
+        public double RadicalHookThickness { get; set; } = 0.05; // thickness of the √ sign itself, apart from the bar
 
         // space between the bar and the radicand;
         // negative, since the box of the digits reaches well above the digits: closer to 0 moves the bar up
@@ -178,8 +172,7 @@ namespace FluentMath.Models.Layout
         // (a radicand deeper than a digit takes the tip down by its extra depth)
         public double RadicalBottomDrop { get; set; } = 0.10;
 
-        // space between the √ sign and the radicand
-        public double RadicalLeadingPad { get; set; } = 0.08;
+        public double RadicalLeadingPad { get; set; } = 0.08; // space between the √ sign and the radicand
 
         // how far the bar reaches past the radicand, so the caret at the end of the radicand and the caret after
         // the root stand apart
@@ -189,8 +182,7 @@ namespace FluentMath.Models.Layout
         // 1 = just as much, 0 = not at all
         public double RadicalPadScaling { get; set; } = 0.5;
 
-        // how high the index sits, the 3 of a cube root, as a share of the height of the √ sign
-        public double RadicalIndexRaise { get; set; } = 0.25;
+        public double RadicalIndexRaise { get; set; } = 0.25; // how high the index of a root sits, as a share of the height of the √ sign
 
 
         // === brackets and bars ===

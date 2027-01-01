@@ -16,9 +16,12 @@ namespace FluentMath.Models
     // the token codec:
     // turns a token tree into plain data and back, for what is saved to disk
     //
-    // a leaf is built again from its name, as MathTokenCloner does;
+    // a leaf is built again from its name, as MathTokenCloner does:
+    // 1/2 → Fraction with the slots (Number "1") and (Number "2")
+    //
     // the full value behind a seeded result is not saved, so a saved formula reads as the digits it shows
-    // (see SeededValue)
+    // (see SeededValue):
+    // 0.333333333333 from 1÷3, then ×3 → 1, and 0.999999999999 once it was saved and loaded
     public static class TokenCodec
     {
         public static List<TokenData> ToData(IReadOnlyList<MathToken> tokens)

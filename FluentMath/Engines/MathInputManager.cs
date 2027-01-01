@@ -25,8 +25,7 @@ namespace FluentMath.Engines
         private readonly List<MathToken> _rootTokens = new List<MathToken>();
         private readonly Stack<ScopeContext> _scopeStack = new Stack<ScopeContext>();
 
-        // the outermost scope; ResetToRoot and Clear push this instance again
-        private readonly ScopeContext _rootContext;
+        private readonly ScopeContext _rootContext; // the outermost scope; ResetToRoot and Clear push this instance again
 
         private List<MathToken> CurrentScope => _scopeStack.Peek().Tokens; // the token list being written into
         private ScopeContext CurrentContext => _scopeStack.Peek(); // that list with its role and its caret
@@ -58,7 +57,8 @@ namespace FluentMath.Engines
         //
         // the step can end in front of a power or a mixed fraction,
         // which is the same spot on screen as the start of its first slot;
-        // the call after the step moves the caret into that slot
+        // the call after the step moves the caret into that slot (| is the caret):
+        // |2³, then 1 → 12³, not 1×2³
         public void Move(NavDirection direction)
         {
             MoveOnce(direction);
@@ -136,8 +136,9 @@ namespace FluentMath.Engines
         }
 
         // moves a caret in front of a power or a mixed fraction into its first slot,
-        // so a digit typed there joins the number on screen;
-        // repeats, since the first slot can begin with another power or mixed fraction
+        // so a digit typed there joins the number on screen:
+        // |2³, then 1 → 12³
+        // (repeats, since the first slot can begin with another power or mixed fraction)
         private void EnterTokensThatBeginWithTheirFirstSlot()
         {
             while (true)
@@ -339,8 +340,10 @@ namespace FluentMath.Engines
         }
 
         // moves the caret into the neighbouring slot, at the end it arrives from; false when there is none
-        // (an empty slot is not skipped: the blank index of a square root and the blank base of a log are not drawn,
-        // so the arrow keys are the only way into them)
+        //
+        // an empty slot is not skipped:
+        // the empty index of a square root and the empty base of a log are drawn only while the caret is in them,
+        // so no click lands there and the arrow keys are the only way in
         private bool TryMoveToNeighbourSlot(ScopeContext context, bool next)
         {
             TokenSlot? neighbour = GetNeighbourSlot(context, next);
@@ -388,7 +391,8 @@ namespace FluentMath.Engines
         // === plain input ===
 
         // types a digit or the decimal point as a token of its own, so the caret can stand between any two;
-        // the evaluator reads a run of them as one value
+        // the evaluator reads a run of them as one value:
+        // 1 . 5 → 1.5
         public void AddNumber(string digit)
         {
             var ctx = CurrentContext;
@@ -406,9 +410,11 @@ namespace FluentMath.Engines
             ctx.CursorIndex++;
         }
 
-        // inserts the value of a history entry at the caret and puts the caret behind it
-        // (a value of more than one operand goes in brackets when the list already holds something,
-        // so 2× and 1+√2 make 2×(1+√2))
+        // inserts the value of a history entry at the caret and puts the caret behind it;
+        // a value of more than one operand goes in brackets when the list already holds something:
+        // 1+√2 behind 2×          → 2×(1+√2)
+        // 5 behind 2×             → 2×5
+        // 1+√2 into an empty list → 1+√2
         public void InsertValue(IEnumerable<MathToken> tokens)
         {
             var ctx = CurrentContext;
@@ -465,11 +471,14 @@ namespace FluentMath.Engines
         }
 
         // °′″ key:
-        // types the marker the number left of the caret needs, one key for all three as on a Casio (2°30′15″):
+        // types the marker the number left of the caret needs, one key for all three as on a Casio:
         // - a number behind a degrees marker: minutes
         // - a number behind a minutes marker: seconds
         // - anything else: degrees
-        // (the first marker is always degrees, so minutes alone are typed as 0°39′)
+        //
+        // 2 °′″ 30 °′″ 15 °′″ → 2°30′15″
+        // 39 °′″              → 39°
+        // 0 °′″ 39 °′″        → 0°39′
         public void AddSexagesimalMarker()
         {
             var ctx = CurrentContext;
@@ -512,8 +521,9 @@ namespace FluentMath.Engines
             var ctx = CurrentContext;
             var powerToken = new PowerToken();
 
-            // lifts the operand on the left into the base
-            // (without one the base stays an empty slot)
+            // lifts the operand on the left into the base:
+            // 1+23, then 4 → 1+23⁴
+            // (without an operand the base stays an empty slot)
             MoveOperandIntoSlot(ctx, powerToken.BaseTokens);
 
             ctx.Tokens.Insert(ctx.CursorIndex, powerToken);
@@ -523,8 +533,9 @@ namespace FluentMath.Engines
         }
 
         // e to the x key:
-        // inserts a power of e and opens its exponent
-        // (the operand on the left stays where it is, since the key brings its own base)
+        // inserts a power of e and opens its exponent;
+        // the operand on the left stays where it is, since the key brings its own base:
+        // 2, then 3 → 2e³
         public void StartPowerOfE()
         {
             var ctx = CurrentContext;
@@ -538,7 +549,9 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(powerToken.ExponentTokens, powerToken, ScopeRole.Exponent));
         }
 
-        // the index of the opening bracket that pairs with the closing one at closeIndex; -1 when it was never typed
+        // the index of the opening bracket that pairs with the closing one at closeIndex; -1 when it was never typed:
+        // 5×(1+2), closeIndex 6 → 2
+        // 1+2), closeIndex 3    → -1
         private static int FindMatchingBracketOpen(List<MathToken> tokens, int closeIndex)
         {
             int depth = 0;
@@ -562,6 +575,11 @@ namespace FluentMath.Engines
         // the index where the operand left of cursorIndex begins; cursorIndex itself when there is none
         // - the operand reaches back to the nearest operator, unmatched bracket or the start of the list
         // - a bracket group counts as one piece of the operand
+        //
+        // the operand at the end:
+        // 1+23     → 23
+        // 5+2(1+4) → 2(1+4)
+        // 5+       → none
         private static int FindOperandStart(List<MathToken> tokens, int cursorIndex)
         {
             int start = cursorIndex;
@@ -625,7 +643,8 @@ namespace FluentMath.Engines
         }
 
         // EXP key:
-        // types ×10 and a power on the 10, the tokens the keys for times, 1, 0 and power would type
+        // types ×10 and a power on the 10, the tokens the keys for times, 1, 0 and power would type:
+        // 3 EXP 5 → 3×10⁵
         public void StartScientific()
         {
             var ctx = CurrentContext;
@@ -655,8 +674,10 @@ namespace FluentMath.Engines
         }
 
         // fraction key:
-        // - an operand on the left: becomes the numerator, and the denominator opens, as on a Casio (5+45 lifts the 45)
+        // - an operand on the left: becomes the numerator, and the denominator opens, as on a Casio
         // - no operand on the left: the numerator opens
+        //
+        // 5+45, then 9 → 5+(45/9), not (5+45)/9
         public void StartFraction()
         {
             var ctx = CurrentContext;
@@ -679,7 +700,9 @@ namespace FluentMath.Engines
         // mixed fraction key:
         // - an operand on the left: becomes the whole part, and the numerator opens
         // - no operand on the left: the whole part opens
-        // (a minus in front of the operand stays outside)
+        //
+        // a minus in front of the operand stays outside:
+        // −2, then 1 and 3 → −(2 1/3), not (−2) 1/3
         public void StartMixedFraction()
         {
             var ctx = CurrentContext;
@@ -699,8 +722,9 @@ namespace FluentMath.Engines
             _scopeStack.Push(new ScopeContext(mixedToken.WholeTokens, mixedToken, ScopeRole.WholePart));
         }
 
-        // inserts Σ, Π or the integral and opens the lower bound, its first slot
-        // (the operand on the left stays where it is, since none of the three reads one)
+        // inserts Σ, Π or the integral and opens the lower bound, its first slot;
+        // the operand on the left stays where it is, since none of the three reads one:
+        // 2, then the Σ key → 2Σ
         public void StartLargeOperator(LargeOperatorKind kind)
         {
             var ctx = CurrentContext;
@@ -752,7 +776,9 @@ namespace FluentMath.Engines
         // - a token left of the caret: goes, a structure as a whole
         // - the start of a slot: the structure goes and the contents of its slots stay
         // - the start of the formula: nothing happens
-        // (two numbers can run together that way, as on a Casio: 2sin(30) leaves 230)
+        //
+        // two numbers can run together when a structure goes, as on a Casio (| is the caret):
+        // 2sin(|30) → 2|30
         public void Backspace()
         {
             var ctx = CurrentContext;
@@ -770,8 +796,9 @@ namespace FluentMath.Engines
             ctx.CursorIndex--;
         }
 
-        // takes the structure out and puts the contents of all its slots in its place
-        // (5^7 leaves 57, and only the 5 once the 7 is deleted)
+        // takes the structure out and puts the contents of all its slots in its place:
+        // 5⁷                       → 57
+        // 5 with an empty exponent → 5
         private void DissolveStructure(MathToken structureToken, List<MathToken> leavingSlot)
         {
             _scopeStack.Pop();
@@ -788,8 +815,9 @@ namespace FluentMath.Engines
         }
 
         // the contents of every slot of a dissolved structure, in reading order;
-        // cursorOffset is how many tokens stand before the contents of leavingSlot, which is where the caret lands
-        // (out of 2sin(30) the caret lands between the 2 and the 30)
+        // cursorOffset is how many tokens stand before the contents of leavingSlot, which is where the caret lands:
+        // 5⁷, left from the exponent → 57, cursorOffset 1
+        // 5⁷, left from the base     → 57, cursorOffset 0
         private static List<MathToken> SalvagedTokens(MathToken structureToken, List<MathToken> leavingSlot,
             out int cursorOffset)
         {
@@ -815,6 +843,8 @@ namespace FluentMath.Engines
         // an address like 2.0/5.1@3:
         // - 2.0 and 5.1: one step into a slot each, tokenIndex.slotIndex
         // - 3: the place of the caret in the last slot; a place past its end counts as its end
+        //
+        // 2.1@0 in 3×10⁵ → in front of the 5
         public bool SetCursorPosition(string address)
         {
             if (string.IsNullOrEmpty(address)) return false;
@@ -887,8 +917,9 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = 0;
         }
 
-        // puts a shown result in place of the formula, as digits that are editable one by one
-        // (the digits carry fullValue until one of them is edited, see SeededValue)
+        // puts a shown result in place of the formula, as digits that are editable one by one;
+        // the digits carry fullValue until one of them is edited (see SeededValue):
+        // 1÷3 → 0.333333333333, and ×3 after it → 1
         public void SeedWithValue(string numberText, MathValue? fullValue = null)
         {
             Clear();
@@ -921,8 +952,9 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // puts a result shown as a mixed fraction in place of the formula, as a MixedFractionToken
-        // (the minus stands inside the whole part, so x² squares the negative number)
+        // puts a result shown as a mixed fraction in place of the formula, as a MixedFractionToken;
+        // the minus stands inside the whole part, so x² squares the negative number:
+        // −2 1/3, then x² → (−2 1/3)² = 49/9
         public void SeedWithMixedFraction(long whole, long numerator, long denominator)
         {
             Clear();
@@ -948,7 +980,8 @@ namespace FluentMath.Engines
             if (fullValue is MathValue value) CarryFullValue(value);
         }
 
-        // puts a result shown over a power of ten in place of the formula, in the tokens the EXP key types
+        // puts a result shown over a power of ten in place of the formula, in the tokens the EXP key types:
+        // "1.5" and 12 → 1.5×10¹²
         // (the digits carry the full mantissa; the power is exact as it stands)
         public void SeedWithScientific(string mantissaText, MathValue fullMantissa, int exponent)
         {
@@ -963,7 +996,8 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // puts a result shown with a decimal prefix in place of the formula, as the engineering result form writes it
+        // puts a result shown with a decimal prefix in place of the formula, as the engineering result form writes it:
+        // "1.234" and "kilo" → 1.234k
         // (the digits carry the full mantissa)
         public void SeedWithPrefix(string mantissaText, MathValue fullMantissa, string prefix)
         {
@@ -973,8 +1007,10 @@ namespace FluentMath.Engines
             _rootContext.CursorIndex = _rootTokens.Count;
         }
 
-        // puts a seeded result of more than one operand in brackets, so −5 squared is 25, as a Casio squares Ans
-        // (a negative number, a power of ten, a product of prime factors, a sum of roots)
+        // puts a seeded result of more than one operand in brackets, as a Casio squares Ans:
+        // −5, then x²   → (−5)² = 25, not −(5²)
+        // 1+√2, then x² → (1+√2)²
+        // 5, then x²    → 5²
         public void EncloseIfCompound()
         {
             if (FindOperandStart(_rootTokens, _rootTokens.Count) == 0) return;
@@ -985,7 +1021,8 @@ namespace FluentMath.Engines
         }
 
         // adds one token per character, as typing the number would;
-        // a minus becomes the operator
+        // a minus becomes the operator:
+        // "-12" → − 1 2
         private static void FillWithDigits(List<MathToken> tokens, string numberText)
         {
             foreach (char character in numberText)

@@ -5,11 +5,15 @@ using System.Text;
 namespace FluentMath.Models
 {
     // the spoken formula:
-    // puts a formula and a move of the caret into words for a screen reader, e.g. "1 over 2, plus 3"
+    // puts a formula and a move of the caret into words for a screen reader
     //
     // - a slot of one piece: spoken bare
     // - a slot of several pieces: closed with "end ...", so the listener hears where the slot stops
     // - a structure with more behind it: closed with a comma
+    //
+    // √9      → "square root of 9"
+    // √(9+16) → "square root of 9 plus 16, end root"
+    // (1/2)+3 → "1 over 2, plus 3"
     public static class FormulaSpeech
     {
         private const string EmptySlot = "empty";
@@ -25,8 +29,9 @@ namespace FluentMath.Models
 
         // === caret ===
 
-        // what to say when the caret moved from one token list to another, e.g. "in the denominator" or
-        // "after the fraction"; null when there is nothing to tell
+        // what to say when the caret moved from one token list to another; null when there is nothing to tell:
+        // from the numerator of 1/2 down → "in the denominator"
+        // out of 1/2 to the right        → "after the fraction"
         // (from is null after a result)
         // (the lists are compared by reference, which tells two empty slots apart)
         public static string? CaretMove(IReadOnlyList<MathToken> root, IReadOnlyList<MathToken>? from,
@@ -195,7 +200,8 @@ namespace FluentMath.Models
                 _mark = decimalMark;
             }
 
-            // the tokens in words, joined by spaces; a run of digits is one number
+            // the tokens in words, joined by spaces; a run of digits is one number:
+            // 12+3 → "12 plus 3"
             public string List(IReadOnlyList<MathToken> tokens)
             {
                 List<string> words = new List<string>();
@@ -225,7 +231,9 @@ namespace FluentMath.Models
                 return string.Join(" ", words);
             }
 
-            // a slot as a phrase: bare when it is one piece, closed with "end ..." when it is several
+            // a slot as a phrase: bare when it is one piece, closed with "end ..." when it is several:
+            // 3 in an exponent   → "3"
+            // 1+3 in an exponent → "1 plus 3, end power"
             private string Slot(IReadOnlyList<MathToken> tokens, string end)
             {
                 if (tokens.Count == 0) return EmptySlot;
