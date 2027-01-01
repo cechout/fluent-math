@@ -34,7 +34,9 @@ namespace FluentMath.Tests
     {
         // === helpers ===
 
-        // three units: a is 1, b is 10 and c is 100 of the base unit
+        // three units, a on the top line and b on the bottom line:
+        // 1 b = 10 a
+        // 1 c = 100 a
         private static LinearUnitSource Source(string key) => new LinearUnitSource(key, "a", "b", new[]
         {
             ("a", "a", "A", 1.0),
@@ -138,6 +140,8 @@ namespace FluentMath.Tests
             Assert.Equal("70", viewModel.TopText);
         }
 
+        // 125 a = 12.5 b, and the delete key edits the 12.5:
+        // 12.5 → 12. → 12
         [Fact]
         public void BackspaceAfterTheSwitchEditsTheValue()
         {
@@ -277,6 +281,9 @@ namespace FluentMath.Tests
             Assert.Equal(1, redraws);
         }
 
+        // 10 EUR = 10.8427 USD:
+        // 2 decimals → 10.84
+        // 0 decimals → 11
         [Fact]
         public void MoneyRoundsToTheCurrencyDecimals()
         {

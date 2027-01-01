@@ -6,14 +6,17 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // layout is arithmetic, so it is checked with numbers chosen here, through the fake measurer below
-    // (no font is involved anywhere in this file)
+    // the layout of a row:
+    // numbers, operators, their gaps and their places
+    // (the layout is arithmetic over boxes, so a measurer with round numbers stands in for the font)
     public class MathLayoutTests
     {
         // === the fake ===
 
-        // one unit of width per character per pixel of font size, and a box three quarters above the
-        // baseline and one quarter below, so every expected number below is a short multiplication
+        // a measurer without a font: every character as wide as the font size,
+        // three quarters of it above the baseline and one quarter below;
+        // every expected number is a short multiplication that way:
+        // "12" at 10 px → width 2 × 10 = 20, ascent 7.5, descent 2.5
         private sealed class FakeMeasurer : ITextMeasurer
         {
             public TextMetrics Measure(string text, double fontSizePx)
@@ -99,7 +102,7 @@ namespace FluentMath.Tests
 
             RowBox row = Engine(style).BuildRow(new List<MathToken> { Digit("1"), Operator("+") });
 
-            // the digit reaches higher than the half size operator even after the raise
+            // the digit reaches 7.5 up, the half size + only 3.75 and its raise of 1
             Assert.Equal(FontSize * 0.75, row.Ascent);
         }
 
@@ -130,7 +133,7 @@ namespace FluentMath.Tests
             RowBox row = Engine(style).BuildRow(new List<MathToken> { Operator("+") });
 
             MathBox op = Assert.Single(row.Children);
-            double expected = FontSize * 0.5 * 0.2; // em of the operator, not of the text around it
+            double expected = FontSize * 0.5 * 0.2; // in em of the operator, not of the text: 10 × 0.5 × 0.2 = 1
             Assert.Equal(expected, op.LeadingGap);
             Assert.Equal(expected, op.TrailingGap);
         }
@@ -149,14 +152,18 @@ namespace FluentMath.Tests
 
             double operatorSize = FontSize * 0.5;
             double gap = operatorSize * 0.2;
-            Assert.Equal(operatorSize + gap + gap, row.Width);
+            Assert.Equal(operatorSize + gap + gap, row.Width); // 5 + 1 + 1 = 7
         }
 
-        // the same rule the air around a radicand follows, and the reason it is written once: a gap in em
-        // shrinks with its own piece, and inside a structure that is set smaller it shrinks twice over
+        // how much of its gap a smaller operator keeps, set by OperatorGapScaling
+        // (the air around a radicand follows the same rule)
+        //
+        // a gap in em shrinks with its operator, and a second time inside a smaller structure:
+        // + in the text      → 10 × 0.5 × 0.2 = 1
+        // + at half the size → 5 × 0.5 × 0.2  = 0.5
         [Theory]
         [InlineData(1.0, 0.5)]  // fully proportional: half the size, half the gap
-        [InlineData(0.0, 1.0)]  // held: the gap of a full size operator, whatever size this one is
+        [InlineData(0.0, 1.0)]  // held: the gap of a full size operator at every size
         [InlineData(0.5, 0.75)] // half way between the two
         public void TheGapOfAnOperatorFollowsItsSizeOnlyAsFarAsItsScalingSays(
             double scaling, double expectedShare)
@@ -169,11 +176,11 @@ namespace FluentMath.Tests
                 OperatorGapScaling = scaling
             };
 
-            // set at half the size of the line it is in, the way one inside a fraction is
+            // builds the row at half the size of the line, like a slot one level in
             RowBox row = Engine(style).BuildRow(
                 new List<MathToken> { Operator("+") }, FontSize * 0.5, 1);
 
-            double fullGap = FontSize * 0.5 * 0.2;
+            double fullGap = FontSize * 0.5 * 0.2; // the gap of a full size operator
             Assert.Equal(fullGap * expectedShare, row.Children.Single().LeadingGap, 9);
         }
 
@@ -191,7 +198,7 @@ namespace FluentMath.Tests
             RowBox row = Engine(style).BuildRow(new List<MathToken> { Operator("+") });
 
             MathBox op = Assert.Single(row.Children);
-            Assert.Equal(FontSize * 0.5 * 0.25, op.Raise);
+            Assert.Equal(FontSize * 0.5 * 0.25, op.Raise); // in em of the operator
         }
 
         [Fact]
@@ -257,8 +264,8 @@ namespace FluentMath.Tests
 
             row.Place(100, 50);
 
-            Assert.Equal(100, row.Children[0].X);            // the two digit run
-            Assert.Equal(100 + FontSize * 2, row.Children[1].X); // Ans starts after it
+            Assert.Equal(100, row.Children[0].X);                // the 12
+            Assert.Equal(100 + FontSize * 2, row.Children[1].X); // Ans, right behind it
         }
 
         [Fact]
@@ -280,8 +287,8 @@ namespace FluentMath.Tests
             double gap = operatorSize * 0.2;
 
             Assert.Equal(0, row.Children[0].X);
-            Assert.Equal(FontSize + gap, row.Children[1].X);
-            Assert.Equal(FontSize + gap + operatorSize + gap, row.Children[2].X);
+            Assert.Equal(FontSize + gap, row.Children[1].X); // 10 + 1 = 11
+            Assert.Equal(FontSize + gap + operatorSize + gap, row.Children[2].X); // 10 + 1 + 5 + 1 = 17
         }
 
         [Fact]
@@ -329,7 +336,9 @@ namespace FluentMath.Tests
             Assert.Equal(3, run.Tokens.Count);
         }
 
-        // a comma between two values would read as a decimal comma, so it turns into a semicolon
+        // a comma between two arguments would read as a decimal comma:
+        // decimal dot   → GCD(4,6)
+        // decimal comma → GCD(4;6)
         [Fact]
         public void SeparatesTwoArgumentsWithASemicolonBesideADecimalComma()
         {
@@ -344,6 +353,7 @@ namespace FluentMath.Tests
             Assert.Equal(";", ((TextRunBox)arguments.Children[1]).Text);
         }
 
+        // 1234567.8912 → 1 234 567.8912
         [Fact]
         public void GroupsTheWholePartInThreesAndLeavesTheDecimalsAlone()
         {
@@ -353,10 +363,11 @@ namespace FluentMath.Tests
             RowBox row = Engine(style).BuildRow(tokens);
 
             Assert.Equal(new[] { "1", "234", "567.8912" }, row.Children.Cast<TextRunBox>().Select(run => run.Text));
-            Assert.Equal(FontSize * 0.2 * 2 + 12 * FontSize, row.Width, 9);
+            Assert.Equal(FontSize * 0.2 * 2 + 12 * FontSize, row.Width, 9); // two gaps and 12 characters
         }
 
-        // the place between two groups is the middle of the gap, where the caret stands and a click lands
+        // the caret between two digit groups stands in the middle of the gap, and a click there lands on it:
+        // 1 234: the 1 is 10 wide and the gap 2 → 10 + 2 ÷ 2 = 11
         [Fact]
         public void PutsThePlaceBetweenTwoGroupsInTheMiddleOfTheGap()
         {

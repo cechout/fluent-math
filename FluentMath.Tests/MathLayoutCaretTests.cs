@@ -6,11 +6,17 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the caret:
-    // it may not move anything, overlapping the digit beside it is fine; the same formula is laid out
-    // twice and every box compared (widths alone miss a run split in two)
+    // the caret in the layout:
+    // it moves nothing in the formula, and it stands at the right box, in the right line and at the right size
+    //
+    // the tests of the first part lay the same formula out with and without the caret and compare every box
+    // (the width alone would miss a number split in two: 20 + 10 = 30)
     public class MathLayoutCaretTests
     {
+        // a measurer without a font: every character as wide as the font size,
+        // three quarters of it above the baseline and one quarter below;
+        // every expected number is a short multiplication that way:
+        // "12" at 10 px → width 2 × 10 = 20, ascent 7.5, descent 2.5
         private sealed class FakeMeasurer : ITextMeasurer
         {
             public TextMetrics Measure(string text, double fontSizePx)
@@ -48,7 +54,8 @@ namespace FluentMath.Tests
             return digits.Select(character => Digit(character.ToString())).ToList();
         }
 
-        // every box of both trees, in the same order, so the two can be compared position by position
+        // every box of a formula, each one before the boxes inside it, so two layouts can be compared box by box
+        // (looks inside rows, fractions and roots, the only boxes with parts that these tests build)
         private static List<MathBox> Flatten(MathBox box)
         {
             List<MathBox> all = new List<MathBox> { box };
@@ -122,7 +129,6 @@ namespace FluentMath.Tests
         [Fact]
         public void ACaretInAnEmptySlotLeavesEveryBoxExactlyWhereItWas()
         {
-            // an empty slot keeps its size when the caret walks into it
             FractionToken fraction = new FractionToken();
             List<MathToken> tokens = new List<MathToken> { fraction };
 
@@ -194,7 +200,7 @@ namespace FluentMath.Tests
             (RowBox row, CaretPlacement? caret) = WithCaret(Number("123"), 2);
 
             Assert.Same(row.Children[0], caret.Value.Box);
-            Assert.Equal(FontSize * 2, caret.Value.Offset); // two digits of the fake measurer
+            Assert.Equal(FontSize * 2, caret.Value.Offset); // 2 × 10 = 20
         }
 
         [Fact]
@@ -224,9 +230,10 @@ namespace FluentMath.Tests
             Assert.NotSame(box.Numerator, caret.Value.Box);
         }
 
+
         // === how high it stands ===
 
-        // the caret takes its baseline from its row, not from an operator riding above it
+        // the caret takes its baseline from its row, not from an operator that stands higher
         [Fact]
         public void ACaretInFrontOfAnOperatorStandsOnTheBaselineOfItsRowRatherThanOnTheOperators()
         {
@@ -235,18 +242,18 @@ namespace FluentMath.Tests
                 Digit("1"), new MathToken(TokenType.Operator, "+"), Digit("1")
             };
 
-            // the raise is pinned here; at zero the row and the operator coincide and nothing is asserted
+            // lifts the + well above the baseline of the row
             MathLayoutStyle raised = Style();
             raised.OperatorRaise = 0.2;
 
             (RowBox row, CaretPlacement? beforeOperator) = WithCaret(tokens, 1, raised);
             CaretPlacement? beforeDigit = WithCaret(tokens, 2, raised).Caret;
 
-            // the two hang off different boxes, and one of those sits higher than the other
+            // the caret in front of the + hangs off the +, whose baseline is not that of the row
             Assert.Same(row.Children[1], beforeOperator.Value.Box);
             Assert.NotEqual(row.Baseline, beforeOperator.Value.Box.Baseline);
 
-            // and both stand at the same height all the same
+            // it still stands on the baseline of the row, as the caret in front of the digit does
             Assert.Same(row, beforeOperator.Value.Line);
             Assert.Equal(row.Baseline, beforeOperator.Value.Line.Baseline);
             Assert.Equal(beforeOperator.Value.Line.Baseline, beforeDigit.Value.Line.Baseline);
@@ -262,8 +269,8 @@ namespace FluentMath.Tests
             List<MathToken> tokens = new List<MathToken> { power };
             (RowBox row, CaretPlacement? caret) = Lay(tokens, new CaretTarget(power.ExponentTokens, 1));
 
-            // an exponent is a row of its own with a raise on it, so the line the caret reports is that
-            // row and the caret is drawn as high as the digit beside it
+            // the exponent is a raised row of its own, so the caret stands as high as the digit beside it
+            // (y grows downwards, so a smaller baseline is higher)
             Assert.True(caret.Value.Line.Baseline < row.Baseline);
         }
 
@@ -294,7 +301,7 @@ namespace FluentMath.Tests
 
             Assert.Same(row, caret.Value.Box);
             Assert.Equal(0, caret.Value.Offset);
-            Assert.Equal(FontSize * 0.75, row.Ascent); // still as tall as a digit
+            Assert.Equal(FontSize * 0.75, row.Ascent); // as tall as a digit
         }
 
 
@@ -326,12 +333,13 @@ namespace FluentMath.Tests
 
             List<MathToken> tokens = new List<MathToken> { logarithm };
 
-            // name, open bracket, parameter, close bracket
+            // without the caret: "log", opening bracket, 8, closing bracket
             Assert.Equal(4, ((RowBox)WithoutCaret(tokens).Children.Single()).Children.Count);
 
             (RowBox row, CaretPlacement? caret) = Lay(tokens, new CaretTarget(logarithm.BaseTokens, 0));
             RowBox box = (RowBox)row.Children.Single();
 
+            // with the caret: the square of the base behind "log"
             Assert.Equal(5, box.Children.Count);
             Assert.Same(box.Children[1], caret.Value.Box);
         }

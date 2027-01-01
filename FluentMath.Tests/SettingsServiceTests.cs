@@ -72,8 +72,8 @@ namespace FluentMath.Tests
         }
 
         [Theory]
-        [InlineData(42, 9)]
-        [InlineData(-3, 0)]
+        [InlineData(42, 9)] // above the range of 0 to 9
+        [InlineData(-3, 0)] // below it
         public void ADigitCountOutOfRangeIsClampedToIt(int saved, int expected)
         {
             Service.LoadFromData(new AppSettingsData { NumberNotation = NumberNotation.Fix, NumberDigits = saved });

@@ -35,6 +35,8 @@ namespace FluentMath.Tests
             Assert.Equal("3", UnitFormat.Amount(2.5, isMoney: true, Precision(currencyDecimals: 0)));
         }
 
+        // 2 decimals in an amount → 4 in the rate
+        // 4 decimals in an amount → 6 in the rate
         [Fact]
         public void TheCurrencyRateKeepsTwoDecimalsMoreThanAnAmount()
         {
@@ -46,8 +48,8 @@ namespace FluentMath.Tests
         // === measures ===
 
         [Theory]
-        [InlineData(1 / 0.3048, "3.2808")]
-        [InlineData(12.000000000000002, "12")]
+        [InlineData(1 / 0.3048, "3.2808")]     // 1 m in feet
+        [InlineData(12.000000000000002, "12")] // the rounding noise of a double
         [InlineData(1234567890123.0, "1234567890123")]
         [InlineData(0.00012, "0.0001")]
         [InlineData(0.0, "0")]
@@ -57,10 +59,10 @@ namespace FluentMath.Tests
         }
 
         [Theory]
-        [InlineData(6.21371192e-7, "6.2137e-7")]
+        [InlineData(6.21371192e-7, "6.2137e-7")] // 1 mm in miles
         [InlineData(1.5e-12, "1.5e-12")]
-        [InlineData(0.00004, "4e-5")]
-        [InlineData(2e15, "2e15")]
+        [InlineData(0.00004, "4e-5")]            // would round to 0
+        [InlineData(2e15, "2e15")]               // too long
         [InlineData(1.23456789e20, "1.2346e20")]
         public void AMeasureThatRoundsToNothingOrIsTooLongGetsAPowerOfTen(double value, string expected)
         {
@@ -70,8 +72,8 @@ namespace FluentMath.Tests
         [Fact]
         public void TheEdgesOfThePlainRange()
         {
-            Assert.Equal("0.0001", UnitFormat.Amount(0.00005, isMoney: false, Defaults));
-            Assert.Equal("999999999999999", UnitFormat.Amount(999999999999999, isMoney: false, Defaults));
+            Assert.Equal("0.0001", UnitFormat.Amount(0.00005, isMoney: false, Defaults)); // the smallest that does not round to 0
+            Assert.Equal("999999999999999", UnitFormat.Amount(999999999999999, isMoney: false, Defaults)); // one below 1e15
         }
 
         [Fact]
@@ -89,7 +91,7 @@ namespace FluentMath.Tests
         [InlineData("1234567.5", "1 234 567,5")]
         [InlineData("123", "123")]
         [InlineData("1234", "1 234")]
-        [InlineData("0.", "0,")]
+        [InlineData("0.", "0,")]           // while it is typed
         [InlineData("1.5e-12", "1,5e-12")]
         [InlineData("12345e20", "12 345e20")]
         public void DisplayPutsInTheMarkAndTheGaps(string plain, string expected)

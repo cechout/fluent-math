@@ -6,10 +6,15 @@ using Xunit;
 
 namespace FluentMath.Tests
 {
-    // the structured tokens: fractions, powers, roots, logarithms, functions and the scientific form
-    // (the fake measurer of MathLayoutTests, so every expected number is a short multiplication)
+    // the layout of the structures:
+    // fractions, powers, roots, logarithms, functions, brackets, recurring decimals, postfix signs, Σ, Π, the integral
+    // and the derivative, and the square an empty slot shows
     public class MathLayoutStructureTests
     {
+        // a measurer without a font: every character as wide as the font size,
+        // three quarters of it above the baseline and one quarter below;
+        // every expected number is a short multiplication that way:
+        // "12" at 10 px → width 2 × 10 = 20, ascent 7.5, descent 2.5
         private sealed class FakeMeasurer : ITextMeasurer
         {
             public TextMetrics Measure(string text, double fontSizePx)
@@ -20,14 +25,14 @@ namespace FluentMath.Tests
 
         private const double FontSize = 10;
 
-        // a style with the shaping knobs at round numbers, so an assertion reads as arithmetic rather
-        // than as a pile of defaults
+        // a style with round numbers, so an expected value can be worked out by head;
+        // a value that is not set here keeps its default
         private static MathLayoutStyle Style()
         {
             return new MathLayoutStyle
             {
                 FontSizePx = FontSize,
-                UseDisplayFractions = false, // most tests reach a deeper level through a fraction, so its halves shrink here
+                UseDisplayFractions = false, // the halves of a fraction shrink, which most tests use to get a level deeper
                 ScriptScale = 0.5,
                 ScriptScriptScale = 0.25,
                 MathAxisHeight = 0.2,
@@ -112,7 +117,7 @@ namespace FluentMath.Tests
             FractionBox box3 = (FractionBox)((RowBox)box2.Numerator).Children.Single();
             RowBox deepest = (RowBox)box3.Numerator;
 
-            // the step from scriptscript to the level below it is a factor of one
+            // the font size per level: 10 → 5 → 2.5 → 2.5
             Assert.Equal(FontSize * 0.25, ((TextRunBox)deepest.Children.Single()).FontSize);
         }
 
@@ -144,9 +149,9 @@ namespace FluentMath.Tests
 
             FractionBox box = (FractionBox)Row(fraction).Children.Single();
 
-            double half = FontSize * 0.5;              // script size
-            double padding = FontSize * 0.5;           // FractionSidePadding
-            Assert.Equal(half * 2 + padding * 2, box.Width);
+            double half = FontSize * 0.5;    // a digit at script size
+            double padding = FontSize * 0.5; // FractionSidePadding
+            Assert.Equal(half * 2 + padding * 2, box.Width); // 5 × 2 + 5 × 2 = 20
         }
 
         [Fact]
@@ -161,7 +166,7 @@ namespace FluentMath.Tests
 
             double axis = FontSize * 0.2;
             double thickness = FontSize * 0.1;
-            Assert.Equal(100 - axis - thickness / 2, box.BarTop);
+            Assert.Equal(100 - axis - thickness / 2, box.BarTop); // 100 - 2 - 0.5 = 97.5
         }
 
         [Fact]
@@ -174,12 +179,12 @@ namespace FluentMath.Tests
             FractionBox box = (FractionBox)Row(fraction).Children.Single();
 
             double axis = FontSize * 0.2;
-            double half = FontSize * 0.1 / 2;
+            double half = FontSize * 0.1 / 2; // of the bar
             double gap = FontSize * 0.1;
-            double halfHeight = FontSize * 0.5; // script size, ascent plus descent
+            double halfHeight = FontSize * 0.5; // of a digit at script size, ascent plus descent
 
-            Assert.Equal(axis + half + gap + halfHeight, box.Ascent);
-            Assert.Equal(gap + halfHeight - (axis - half), box.Descent);
+            Assert.Equal(axis + half + gap + halfHeight, box.Ascent); // 2 + 0.5 + 1 + 5 = 8.5
+            Assert.Equal(gap + halfHeight - (axis - half), box.Descent); // 1 + 5 - (2 - 0.5) = 4.5
         }
 
         [Fact]
@@ -211,8 +216,8 @@ namespace FluentMath.Tests
             return mixed;
         }
 
-        // nothing is drawn in front of the whole part, which is what lets the cursor skip the place in front
-        // of the token the way it skips the one in front of a power
+        // a mixed fraction is two boxes, the whole part and the fraction, with nothing drawn in front of them;
+        // the arrow keys rely on that and skip the place in front of a mixed fraction, as in front of a power
         [Fact]
         public void AMixedFractionIsItsWholePartAtFullSizeBesideAnOrdinaryFraction()
         {
@@ -275,7 +280,7 @@ namespace FluentMath.Tests
             RowBox box = Assert.IsType<RowBox>(Row(power).Children.Single());
 
             double baseAscent = FontSize * 0.75;
-            Assert.Equal(baseAscent * 0.5, box.Children[1].Raise);
+            Assert.Equal(baseAscent * 0.5, box.Children[1].Raise); // 7.5 × 0.5 = 3.75
         }
 
         [Fact]
@@ -302,7 +307,7 @@ namespace FluentMath.Tests
         [Fact]
         public void TheScientificFormIsAMultiplicationAndAPowerLikeAnyOther()
         {
-            // the EXP key spells out times, one, zero, power, nothing the layout has to know about
+            // what the EXP key types behind a number: ×10⁵
             PowerToken power = new PowerToken();
             power.BaseTokens.Add(Digit("1"));
             power.BaseTokens.Add(Digit("0"));
@@ -344,7 +349,7 @@ namespace FluentMath.Tests
 
             RootBox box = (RootBox)Engine(style).BuildRow(new List<MathToken> { root }).Children.Single();
 
-            Assert.Equal(FontSize * 0.75 + FontSize * 0.1 + FontSize * 0.05, box.SignAscent);
+            Assert.Equal(FontSize * 0.75 + FontSize * 0.1 + FontSize * 0.05, box.SignAscent); // 7.5 + 1 + 0.5 = 9
         }
 
         [Fact]
@@ -358,8 +363,7 @@ namespace FluentMath.Tests
 
             RootBox box = (RootBox)Engine(style).BuildRow(new List<MathToken> { root }).Children.Single();
 
-            // the digit box reaches 0.25 below the baseline, so the tip sits inside it and the box keeps
-            // the depth of the digit
+            // the tip reaches 1 below the baseline, the box of the digit 2.5, so the root keeps the depth of the digit
             Assert.Equal(FontSize * 0.1, box.SignDescent, 9);
             Assert.Equal(FontSize * 0.25, box.Descent, 9);
         }
@@ -396,8 +400,7 @@ namespace FluentMath.Tests
             RootBox box = (RootBox)Engine(style).BuildRow(new List<MathToken> { root }).Children.Single();
             box.Place(0, 100);
 
-            // the sign fills the hook to its last pixel, so the pad is the only thing between it and the
-            // first glyph of what it encloses
+            // index 2.5 + hook 5 + RadicalLeadingPad 2 = 9.5
             Assert.Equal(box.IndexWidth + FontSize * 0.5 + FontSize * 0.2, box.Radicand.X);
         }
 
@@ -409,15 +412,16 @@ namespace FluentMath.Tests
 
             RootBox box = (RootBox)Row(root).Children.Single();
 
-            // hook, the air in front, the digit, the air behind
+            // hook 5 + air 2 + digit 10 + air 2 = 19
             Assert.Equal(FontSize * 0.5 + FontSize * 0.2 + FontSize + FontSize * 0.2, box.Width);
         }
 
-        // a root set inside a fraction is drawn at script size, and air written in em alone shrinks with
-        // it until the sign sits on its content
+        // how much of its air a smaller root keeps, set by RadicalPadScaling
+        // (a root inside a fraction is drawn at script size;
+        // air in em alone would shrink with it until the √ touches the radicand)
         [Theory]
         [InlineData(1.0, 0.5)]  // fully proportional: half the size, half the air
-        [InlineData(0.0, 1.0)]  // held: the air a full size root keeps, whatever size this one is
+        [InlineData(0.0, 1.0)]  // held: the air of a full size root at every size
         [InlineData(0.5, 0.75)] // half way between the two
         public void TheAirAroundARadicandFollowsTheSizeOnlyAsFarAsItsScalingSays(
             double scaling, double expectedShare)
@@ -438,8 +442,7 @@ namespace FluentMath.Tests
             RootBox nested = (RootBox)((RowBox)box.Numerator).Children.Single();
             nested.Place(0, 100);
 
-            // the numerator is set at ScriptScale, which this style pins at a half
-            double size = FontSize * 0.5;
+            double size = FontSize * 0.5; // the numerator, at ScriptScale
             double pad = nested.Radicand.X - nested.X - nested.IndexWidth - size * 0.5;
 
             Assert.Equal(FontSize * 0.2 * expectedShare, pad, 9);
@@ -527,7 +530,7 @@ namespace FluentMath.Tests
 
             RowBox box = (RowBox)Row(logarithm).Children.Single();
 
-            // name, open bracket, parameter, close bracket, and nothing between the name and the bracket
+            // "log", opening bracket, 8, closing bracket
             Assert.Equal(4, box.Children.Count);
             Assert.IsType<DelimiterBox>(box.Children[1]);
         }
@@ -586,8 +589,8 @@ namespace FluentMath.Tests
             Assert.Equal(close, ((DelimiterBox)box.Children[2]).Kind);
         }
 
-        // the comma is drawn rather than typed, and it is what keeps the end of the first argument and the
-        // start of the second apart on screen
+        // GCD(4,6): the comma is drawn, not typed;
+        // it keeps the end of the first argument and the start of the second apart on screen
         [Fact]
         public void ATwoArgumentFunctionDrawsACommaBetweenItsArguments()
         {
@@ -617,7 +620,9 @@ namespace FluentMath.Tests
             Assert.IsType<PlaceholderBox>(arguments.Children[2]);
         }
 
-        // the way a Casio prints them and the way their keys are labelled, sin⁻¹ rather than arcsin
+        // an inverse function is written as on a Casio and on its key:
+        // arcsin → sin⁻¹
+        // arcoth → coth⁻¹
         [Theory]
         [InlineData("arcsin", "sin")]
         [InlineData("arccot", "cot")]
@@ -633,7 +638,7 @@ namespace FluentMath.Tests
             Assert.Equal("−1", ((TextRunBox)box.Children[1]).Text);
         }
 
-        // a letter stands on the baseline beside the digits, where a plus is lifted to the math axis
+        // 5C2+1: the C stands on the baseline like a digit, the + is lifted to the math axis
         [Fact]
         public void TheLetterOfACombinationStandsOnTheBaseline()
         {
@@ -654,8 +659,10 @@ namespace FluentMath.Tests
             Assert.True(row.Children[3].Raise > 0);
         }
 
-        // the sign on the axis like a divided by, the R on the baseline like the letter of nCr, and the
-        // operator gaps around the two of them
+        // 7÷R2:
+        // - ÷: on the math axis, as in a plain division
+        // - R: on the baseline, as the C of 5C2
+        // - gaps: those of an operator, around the two together
         [Fact]
         public void TheDivisionWithRemainderIsADivisionSignWithAnROnTheBaseline()
         {
@@ -709,9 +716,10 @@ namespace FluentMath.Tests
             Assert.Equal(content.Descent, open.Descent);
         }
 
+
         // === typed brackets ===
 
-        // a typed bracket grows with what it encloses exactly like the bracket of a function
+        // a typed bracket grows with what it encloses, as the bracket of a function does
 
         private static MathToken Open() => new MathToken(TokenType.BracketOpen, "(");
 
@@ -759,8 +767,7 @@ namespace FluentMath.Tests
             Assert.True(((DelimiterBox)flat.Children[0]).Ascent < ((DelimiterBox)tall.Children[0]).Ascent);
         }
 
-        // the pairs resolve from the inside out, so an outer bracket is measured against an inner one
-        // that has already grown rather than against the one it was built at
+        // ((1/2)): the inner pair grows first, and the outer pair is measured against the grown one
         [Fact]
         public void AnOuterTypedBracketReachesPastTheOneInsideIt()
         {
@@ -793,8 +800,7 @@ namespace FluentMath.Tests
             Assert.Equal(row.Children[0].Ascent, ((DelimiterBox)row.Children[1]).Ascent);
         }
 
-        // a pair around nothing has no content to measure, and a bracket of no height at all is not
-        // what an empty pair should look like
+        // () has no content to measure, so it takes the height of (1)
         [Fact]
         public void AnEmptyPairStandsAsTallAsOneAroundADigit()
         {
@@ -818,7 +824,7 @@ namespace FluentMath.Tests
 
             Assert.Equal(air, row.Children[0].TrailingGap);
             Assert.Equal(air, row.Children[2].LeadingGap);
-            Assert.Equal(bracket + air + FontSize + air + bracket, row.Width);
+            Assert.Equal(bracket + air + FontSize + air + bracket, row.Width); // 4 + 2 + 10 + 2 + 4 = 22
         }
 
         [Fact]
@@ -835,6 +841,7 @@ namespace FluentMath.Tests
 
         // === recurring decimals ===
 
+        // 0.36 with the bar over the 36
         [Fact]
         public void ThePeriodStandsUnderABarThatSpansExactlyIt()
         {
@@ -850,7 +857,7 @@ namespace FluentMath.Tests
             Assert.Equal("36", digits.Text);
             Assert.Equal(digits.Width, period.Width);
 
-            // the digits reach 0.75 em up, the gap and the bar sit on top of that
+            // digits 7.5 + gap 2 + bar 1 = 10.5
             double reach = FontSize * (0.75 + 0.2 + 0.1);
             Assert.Equal(reach, period.Ascent, 9);
 
@@ -858,7 +865,7 @@ namespace FluentMath.Tests
             Assert.Equal(100 - reach, period.BarTop, 9);
         }
 
-        // the period is one token, so the caret has a place in front of it and one behind it
+        // the period is one token, so the caret stands in front of it or behind it, never between its digits
         [Fact]
         public void ThePeriodIsOnePlaceForTheCaret()
         {
@@ -905,7 +912,7 @@ namespace FluentMath.Tests
 
         // === calculus ===
 
-        // round knobs for the calculus structures on top of the round ones above
+        // the round numbers of Style, and round ones for the calculus structures
         private static MathLayoutStyle CalculusStyle()
         {
             MathLayoutStyle style = Style();
@@ -950,18 +957,19 @@ namespace FluentMath.Tests
             Assert.Equal(-FontSize * 0.2, sign.Raise, 9);
             Assert.Equal("x=", ((TextRunBox)lower.Children[0]).Text);
 
-            // the bounds are scripts, measured from the baseline of the sign to their own
+            // the bounds are at script size, and their distance to the sign runs from baseline to baseline
             Assert.Equal(FontSize * 0.5, ((TextRunBox)((RowBox)upper).Children.Single()).FontSize);
             Assert.Equal(sign.Raise + FontSize * 1, upper.Raise, 9);
             Assert.Equal(sign.Raise - FontSize * 0.5, lower.Raise, 9);
 
-            // and all three are centred over each other
+            // the three stand centred above each other
             Assert.Equal(stack.Width / 2, upper.LeadingGap + upper.Width / 2, 9);
             Assert.Equal(stack.Width / 2, sign.LeadingGap + sign.Width / 2, 9);
             Assert.Equal(stack.Width / 2, lower.LeadingGap + lower.Width / 2, 9);
         }
 
-        // a fraction reaches further below its baseline than a digit, and the bound moves up by the difference
+        // a fraction as the upper bound reaches further below its baseline than a digit;
+        // the bound moves up by the difference, so it keeps its distance to the Σ
         [Fact]
         public void ABoundTallerThanADigitMovesAwayFromTheSign()
         {
@@ -977,7 +985,7 @@ namespace FluentMath.Tests
             StackBox stack = (StackBox)box.Children[0];
             MathBox upper = stack.Children[0];
 
-            double digitDescent = FontSize * 0.5 * 0.25;
+            double digitDescent = FontSize * 0.5 * 0.25; // at script size
             Assert.True(upper.Descent > digitDescent);
             Assert.Equal(stack.Children[1].Raise + FontSize * 1 + upper.Descent - digitDescent, upper.Raise, 9);
         }
@@ -1062,12 +1070,12 @@ namespace FluentMath.Tests
             FractionBox box = (FractionBox)Row(fraction).Children.Single();
 
             PlaceholderBox placeholder = Assert.IsType<PlaceholderBox>(box.Numerator);
-            Assert.Equal(FontSize * 0.5 * 0.6, placeholder.Width); // script size times PlaceholderSize
+            Assert.Equal(FontSize * 0.5 * 0.6, placeholder.Width); // script size × PlaceholderSize: 5 × 0.6 = 3
             Assert.True(placeholder.Width > 0);
         }
 
-        // the square is centred on the middle of a digit rather than on the middle of the box, which reaches
-        // well above the digits
+        // the square of an empty slot is centred on the middle of a digit, PlaceholderRaise above the baseline
+        // (not on the middle of the box, which reaches well above the digits in a real font)
         [Fact]
         public void TheSquareOfAnEmptySlotStandsWhereADigitWould()
         {
@@ -1083,8 +1091,7 @@ namespace FluentMath.Tests
             Assert.Equal(placeholder.Baseline - FontSize * 0.5 * 0.35 - side / 2, placeholder.SquareTop, 9);
         }
 
-        // x= and the bound behind it are one row, so a digit typed into the bound stands on the baseline of
-        // the x=
+        // x=1 under the Σ is one row, so the 1 stands on the baseline of the x=
         [Fact]
         public void TheLowerBoundOfASumStandsOnTheBaselineOfItsXEquals()
         {
@@ -1100,7 +1107,7 @@ namespace FluentMath.Tests
         [Fact]
         public void AnEmptySlotIsExactlyAsTallAsOneHoldingADigit()
         {
-            // a fresh fraction is as tall as a filled one; the placeholder takes the height of the text
+            // an empty fraction is as tall as a filled one, so the formula keeps its height while the slots are filled
             FractionToken empty = new FractionToken();
 
             FractionToken filled = new FractionToken();
@@ -1119,8 +1126,7 @@ namespace FluentMath.Tests
         [Fact]
         public void EveryKindOfEmptySlotKeepsTheHeightOfItsText()
         {
-            // it goes through BuildSlot for all of them, so a root, a logarithm and a function have to
-            // agree with a fraction
+            // an empty slot takes the height of a digit in every structure, not only in a fraction
             RootToken root = new RootToken();
             FunctionToken function = new FunctionToken("sin");
             LogarithmToken logarithm = new LogarithmToken();

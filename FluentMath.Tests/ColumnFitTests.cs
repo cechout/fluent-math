@@ -12,6 +12,10 @@ namespace FluentMath.Tests
         {
             double[] widths = { 50, 60, 40, 70 };
 
+            // the columns and the gaps of 10 between them:
+            // 4 columns → 50 + 60 + 40 + 70 + 3 × 10 = 250
+            // 3 columns → 70 + 60 + 40 + 2 × 10      = 190
+            // 2 columns → 50 + 70 + 10               = 130
             Assert.Equal(new double[] { 50, 60, 40, 70 }, ColumnFit.Choose(widths, 300, 10));
             Assert.Equal(new double[] { 70, 60, 40 }, ColumnFit.Choose(widths, 190, 10));
             Assert.Equal(new double[] { 50, 70 }, ColumnFit.Choose(widths, 189, 10));
@@ -20,6 +24,7 @@ namespace FluentMath.Tests
         [Fact]
         public void AColumnIsAsWideAsItsWidestItem()
         {
+            // two columns: 30 over 80, and 90 over 20
             double[] widths = { 30, 90, 80, 20 };
 
             Assert.Equal(new double[] { 80, 90 }, ColumnFit.Choose(widths, 180, 10));
@@ -34,8 +39,9 @@ namespace FluentMath.Tests
         [Fact]
         public void MoreColumnsCanBeWiderThanFewer()
         {
-            // the second wide item stands under the first one at four columns, and in a column of its own at three;
-            // so four columns fit into 210, where three would need 230
+            // the second wide item stands under the first one at four columns, and in a column of its own at three:
+            // 4 columns → 100 + 10 + 10 + 10 + 3 × 10 = 160
+            // 3 columns → 100 + 100 + 10 + 2 × 10     = 230
             double[] widths = { 100, 10, 10, 10, 100, 10 };
 
             Assert.Equal(new double[] { 100, 10, 10, 10 }, ColumnFit.Choose(widths, 210, 10));
