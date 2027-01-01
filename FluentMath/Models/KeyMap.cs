@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace FluentMath.Models
 {
@@ -111,6 +112,7 @@ namespace FluentMath.Models
         // - a calculator page: reads plain notation (see PasteReader)
         //
         // "1,5" on a converter page    → 1 . 5
+        // "1,5e-3" on a converter page → 1 . 5 e-3, the exponent as one sign
         // "1.5 km" on a converter page → null
         // "1 + 2" on a calculator page → 1 + 2
         public static List<string>? ForPaste(string text, PadKind pad)
@@ -126,8 +128,20 @@ namespace FluentMath.Models
             List<string> signs = new List<string>();
             bool hasMark = false;
 
-            foreach (char c in text)
+            for (int i = 0; i < text.Length; i++)
             {
+                char c = text[i];
+                if ((c == 'e' || c == 'E') && signs.Exists(s => s != "."))
+                {
+                    string? exponent = ExponentSign(text.Substring(i + 1));
+                    if (exponent == null) return null;
+
+                    signs.Add(exponent);
+
+                    // refuses a number past the range of a double
+                    return double.IsFinite(double.Parse(string.Concat(signs), CultureInfo.InvariantCulture)) ? signs : null;
+                }
+
                 string? sign = ForCharacter(c, PadKind.Converter);
                 if (sign == null) return null;
 
@@ -142,11 +156,28 @@ namespace FluentMath.Models
             return signs.Exists(s => s != ".") ? signs : null;
         }
 
+        // the text behind the e of a number as one sign; null when it is no whole number:
+        // "-9" → "e-9"
+        // "+3" → "e3"
+        private static string? ExponentSign(string text)
+        {
+            string digits = text.TrimStart('+', '-', '−');
+            if (text.Length - digits.Length > 1 || digits.Length == 0) return null;
+
+            foreach (char c in digits)
+            {
+                if (!char.IsAsciiDigit(c)) return null;
+            }
+
+            bool isNegative = text[0] == '-' || text[0] == '−';
+            return (isNegative ? "e-" : "e") + digits;
+        }
+
         // the reader of a text pasted on a calculator page:
         // turns plain notation into signs: numbers, + - * /, brackets, and the few marks a text editor can write
         //
         // - ^ and √: take a number, π or a bracketed group into their slot, without the brackets, and leave with Right
-        // - E behind a number: the EXP key
+        // - e or E between two numbers: the EXP key
         // - any other letter: refuses the text, since letters are shortcuts and never text
         //
         // "2^3"     → 2 cmd_pow_n 3 cmd_nav_right
@@ -236,7 +267,7 @@ namespace FluentMath.Models
             // reads one number, with one decimal mark at most:
             // "1,5"   → 1 . 5
             // "1.2.3" → false
-            // (an E right behind the number is the EXP key, see ReadExponent)
+            // (an e or E right behind the number is the EXP key, see ReadExponent)
             private bool ReadNumber()
             {
                 bool hasMark = false;
@@ -257,7 +288,7 @@ namespace FluentMath.Models
                     _index++;
                 }
 
-                if (_index < _text.Length && _text[_index] == 'E') return ReadExponent();
+                if (_index < _text.Length && (_text[_index] == 'e' || _text[_index] == 'E')) return ReadExponent();
                 return true;
             }
 

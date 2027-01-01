@@ -59,6 +59,40 @@ namespace FluentMath.Tests
             Assert.True(addressesChecked > 1000, "only " + addressesChecked + " addresses were checked");
         }
 
+        // after a delete the caret never stands in front of a power or a mixed fraction, only inside its first slot,
+        // so the next digit joins the number on screen
+        [Fact]
+        public void ADeleteNeverLeavesTheCaretInFrontOfAPower()
+        {
+            var random = new Random(Seed);
+            int checkedDeletes = 0;
+
+            for (int run = 0; run < Sequences; run++)
+            {
+                string[] keys = NextSequence(random, new[]
+                {
+                    "1", "2", "+", "(", "pow", "mixed", "frac", "sqrt", "left", "left", "left", "right", "up", "down"
+                });
+                string trail = string.Join(" ", keys);
+                MathInputManager manager = Keys.Press(keys);
+
+                // deletes until nothing is left in front of the caret
+                for (int i = 0; i < LongestSequence; i++)
+                {
+                    manager.Backspace();
+                    checkedDeletes++;
+
+                    int index = manager.ActiveCursorIndex;
+                    if (index >= manager.ActiveTokens.Count) continue;
+
+                    MathToken next = manager.ActiveTokens[index];
+                    Assert.False(next is PowerToken || next is MixedFractionToken, trail + " and " + (i + 1) + " deletes");
+                }
+            }
+
+            Assert.Equal(Sequences * LongestSequence, checkedDeletes);
+        }
+
         // hands every address in the LaTeX back to SetCursorPosition, which has to accept it, and counts them:
         // htmlData{p=0.1@0} → 0.1@0
         private static int AssertEveryAddressResolves(MathInputManager manager, string latex, string trail)

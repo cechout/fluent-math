@@ -716,5 +716,57 @@ namespace FluentMath.Tests
             Assert.Single(manager.RootTokens);
             Assert.Equal(7, Value(manager));
         }
+
+
+        // === a delete in front of a power ===
+
+        // a digit typed right in front of a power or a mixed fraction joins its first slot,
+        // since nothing on screen stands between the two (| is the caret):
+        // √(2³) without its root: |2³, then 1 → 12³ = 1728
+        [Theory]
+        [InlineData(1728, "sqrt", "2", "pow", "3", "left", "left", "left", "left", "back", "1")]
+        [InlineData(12.5, "sqrt", "mixed", "2", "right", "1", "right", "2", "left", "left", "left", "left", "left", "left", "back", "1")]
+        public void ADigitAfterADeleteJoinsTheNumberBehindIt(double expected, params string[] keys)
+        {
+            Assert.Equal(expected, Value(Keys.Press(keys)));
+        }
+
+        // in front of a plain number nothing changes:
+        // √ deleted in front of 23: |23, then 1 → 123
+        [Fact]
+        public void ADigitAfterADeleteInFrontOfANumberJoinsItToo()
+        {
+            Assert.Equal(123, Value(Keys.Press("sqrt", "right", "2", "3", "left", "left", "left", "back", "1")));
+        }
+
+
+        // === refused addresses ===
+
+        // an address that fails on a later step leaves the caret where it is, at every place of 7+2³+
+        [Theory]
+        [InlineData("2.0/9.0@0")] // no token 9 in the base
+        [InlineData("2.0/0.0@0")] // a digit has no slots
+        [InlineData("2.0/0@0")]   // a step without a slot
+        [InlineData("2.0/x.0@0")] // a step that is no number
+        [InlineData("2.7@0")]     // a power has no slot 7
+        public void ARefusedAddressLeavesTheCaretAlone(string address)
+        {
+            for (int place = 0; place <= 4; place++)
+            {
+                MathInputManager manager = Keys.Press("7", "+", "2", "pow", "3", "right", "+");
+                Assert.True(manager.SetCursorPosition("@" + place));
+                string before = manager.GetLatexString(withCursor: true);
+
+                Assert.False(manager.SetCursorPosition(address));
+                Assert.Equal(before, manager.GetLatexString(withCursor: true));
+
+                // inside a slot, the caret of the list around it counts as well, which shows on the way out
+                MathInputManager untouched = Keys.Press("7", "+", "2", "pow", "3", "right", "+");
+                untouched.SetCursorPosition("@" + place);
+                manager.Move(NavDirection.Left);
+                untouched.Move(NavDirection.Left);
+                Assert.Equal(untouched.GetLatexString(withCursor: true), manager.GetLatexString(withCursor: true));
+            }
+        }
     }
 }

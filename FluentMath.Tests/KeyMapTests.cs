@@ -137,6 +137,8 @@ namespace FluentMath.Tests
         [InlineData("√(7+9)", "4")] // the whole group is
         [InlineData("3²", "9")]
         [InlineData("1.5E-3*2", "0.003")]
+        [InlineData("1.5e-3*2", "0.003")]
+        [InlineData("2e3", "2000")]
         [InlineData("2E3", "2000")]
         [InlineData("4!", "24")]
         public void APasteReadsPlainNotation(string text, string result)
