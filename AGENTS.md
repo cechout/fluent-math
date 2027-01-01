@@ -71,10 +71,10 @@ FluentMath/
 ├── Controls/     the formula display: CalculatorDisplay, CalculatorDisplayAutomationPeer, MathPanel,
 │                 XamlTextMeasurer;
 │                 the converter layout every converter page shares: ConverterPanel, ExtendedColumnsLayout;
-│                 the release notes body: MarkdownRenderer; the history list: HistoryPanel
+│                 the release notes body: MarkdownRenderer, MarkdownInline; the history list: HistoryPanel
 ├── Distribution/ the channel the running build came from, installer, portable or store, and the
 │                 update check for each: AppDistribution, UpdateService, UpdateInstaller,
-│                 StoreUpdateSource; the release history: ReleaseCatalog
+│                 UpdateScripts, StoreUpdateSource; the release history: ReleaseCatalog
 ├── Engines/      the input model and the evaluator, both UI-free: MathInputManager, MathEvaluator
 ├── Models/       the token model, the exact values, the calculator setup and the currency logic:
 │                 MathToken, NavigationMetadata, EvaluationMetadata, ExactValue, ResultFormatter,

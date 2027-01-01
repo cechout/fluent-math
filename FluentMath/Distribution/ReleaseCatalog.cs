@@ -67,7 +67,7 @@ namespace FluentMath.Distribution
         // - a complete disk copy is not fetched again, so opening the release history costs none of the 60 requests
         //   GitHub allows per hour
         // - one fetch per run at most, so a local build numbered above every release does not ask at every opening
-        //   (a failed fetch counts)
+        //   (a failed fetch does not count, so the release history fills once the network is back)
         public async Task<IReadOnlyList<ReleaseEntry>?> EnsureCurrentAsync()
         {
             var cached = LoadCached();
@@ -75,9 +75,10 @@ namespace FluentMath.Distribution
             if (cached.Count > 0 && !IsMissingLatest()) return null;
             if (_hasFetchedThisRun) return null;
 
-            _hasFetchedThisRun = true;
+            var fresh = await RefreshAsync();
+            _hasFetchedThisRun = fresh != null;
 
-            return await RefreshAsync();
+            return fresh;
         }
 
         // the releases of this run, or else the disk copy; empty without one

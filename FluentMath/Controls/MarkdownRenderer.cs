@@ -87,26 +87,6 @@ namespace FluentMath.Controls
             @"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // every inline form in one pattern, in the order they are tried:
-        // - bold stands before italic, so "**bold**" is not read as italic
-        // - an image stands before a link, so no "!" is left over
-        // - emphasis with underscores is left out, since it would break names like Some_Name_Here
-        //
-        // "![text](https://...)" → image
-        // "[text](https://...)"  → link
-        // "**text**"             → bold
-        // "`text`"               → inline code
-        // "https://..."          → link with the address as its text
-        // "*text*"               → italic
-        private static readonly Regex InlinePattern = new(
-            @"(?<image>!\[(?<imageAlt>[^\]]*)\]\((?<imageUrl>[^\s)]+)\))" +
-            @"|(?<link>\[(?<linkText>[^\]]+)\]\((?<linkUrl>[^\s)]+)\))" +
-            @"|(?<bold>\*\*(?<boldText>.+?)\*\*)" +
-            @"|(?<code>`(?<codeText>[^`]+)`)" +
-            @"|(?<url>https?://[^\s<>""]+)" +
-            @"|(?<italic>\*(?<italicText>[^*\s][^*]*?)\*)",
-            RegexOptions.Compiled);
-
         // an image as markdown or as the html GitHub writes for a pasted one:
         // "![text](https://...)"
         // "<img src="https://..." />"
@@ -474,7 +454,7 @@ namespace FluentMath.Controls
         {
             int position = 0;
 
-            foreach (Match match in InlinePattern.Matches(text))
+            foreach (Match match in MarkdownInline.Pattern.Matches(text))
             {
                 if (match.Index > position)
                 {
@@ -505,9 +485,7 @@ namespace FluentMath.Controls
 
             if (match.Groups["url"].Success)
             {
-                // cuts punctuation off the end of the address, which belongs to the sentence around it:
-                // "https://github.com." → "https://github.com"
-                string url = match.Groups["url"].Value.TrimEnd('.', ',', ';', ':', ')');
+                string url = match.Groups["url"].Value;
                 return BuildHyperlink(url, url);
             }
 
