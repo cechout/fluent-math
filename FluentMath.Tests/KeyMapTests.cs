@@ -252,6 +252,23 @@ namespace FluentMath.Tests
             Assert.Equal("27,5", target.CopyText());
         }
 
+        // a typed pair of brackets is enough, and the copy reads back as the same formula:
+        // (1+2)^3 → (1+2)^3, not ((1+2))^3
+        [Theory]
+        [InlineData("(1+2)^3", "27")]
+        [InlineData("(-5)^2", "25")]
+        [InlineData("√(9+16)", "5")]
+        [InlineData("2^((1+1)(1+1))", "16")] // two groups are not one piece
+        public void ACopyBracketsNothingTwice(string text, string result)
+        {
+            CalculatorViewModel viewModel = new CalculatorViewModel(new CalculatorSettings { DecimalMark = DecimalMark.Dot });
+            Assert.True(viewModel.Paste(text, PadKind.Scientific));
+
+            string copied = FormulaText.Write(viewModel.InputTokens, ".");
+            Assert.Equal(text, copied);
+            Assert.Equal(result, Pasted(copied));
+        }
+
         // the + after Right stands behind the fraction:
         // 1/2, Right, +3 → (1/2)+3
         [Fact]

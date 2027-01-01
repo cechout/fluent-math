@@ -43,8 +43,9 @@ namespace FluentMath.Models
                 {
                     // puts a fraction among other pieces in brackets, so its slash does not read into its neighbours:
                     // 1/2 and +3 behind it → (1/2)+3
+                    // 1/2 in typed brackets → (1/2), not ((1/2))
                     string piece = Token(token);
-                    if (token is FractionToken && tokens.Count > 1) piece = "(" + piece + ")";
+                    if (token is FractionToken && tokens.Count > 1 && !(tokens.Count == 3 && IsBracketGroup(tokens))) piece = "(" + piece + ")";
 
                     text.Append(piece);
                 }
@@ -55,6 +56,7 @@ namespace FluentMath.Models
             // a slot as one piece: bare when it is one already, bracketed when it is several:
             // 9    → 9
             // 9+16 → (9+16)
+            // (1+2), the brackets typed → (1+2), not ((1+2))
             private string Slot(IReadOnlyList<MathToken> tokens)
             {
                 if (tokens.Count == 0) return EmptySlot;
@@ -66,10 +68,28 @@ namespace FluentMath.Models
             private static bool IsOnePiece(IReadOnlyList<MathToken> tokens)
             {
                 if (tokens.All(token => token.Type == TokenType.Number || token.Type == TokenType.Recurring)) return true;
+                if (IsBracketGroup(tokens)) return true;
                 if (tokens.Count != 1) return false;
 
                 return tokens[0].Type is TokenType.Constant or TokenType.Answer or TokenType.Random
                     or TokenType.Variable or TokenType.SimpleFunction or TokenType.Logarithm;
+            }
+
+            // whether one pair of typed brackets encloses the whole list:
+            // (1+2)      → true
+            // (1+2)(3+4) → false
+            private static bool IsBracketGroup(IReadOnlyList<MathToken> tokens)
+            {
+                int depth = 0;
+                for (int index = 0; index < tokens.Count; index++)
+                {
+                    if (tokens[index].Type == TokenType.BracketOpen) depth++;
+                    if (tokens[index].Type == TokenType.BracketClose) depth--;
+
+                    if (depth <= 0) return depth == 0 && index > 0 && index == tokens.Count - 1;
+                }
+
+                return false;
             }
 
             private string Token(MathToken token)
