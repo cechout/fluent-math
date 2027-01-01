@@ -3,14 +3,19 @@ using System.Collections.Generic;
 
 namespace FluentMath.Models.Layout
 {
-    // turns a point in the display back into a place in the token tree, as the address
-    // MathInputManager.SetCursorPosition parses
-    // (the line first, then the position in it; scored together, a click on the base of a power could
-    // land in front of the whole power)
+    // the hit test:
+    // turns a point in the display into the nearest place of the caret, as the address
+    // MathInputManager.SetCursorPosition parses:
+    // 12³, a click on the left half of the 1  → 0.0@0, in the base
+    // 12³, a click on the right half of the 3 → 0.1@1, behind the 3
+    //
+    // 1. the line: the token list the point was aimed at
+    // 2. the place in that line
+    // (scored together, a click on the base of a power could land in front of the whole power)
     public static class MathHitTest
     {
-        // one token list as it was laid out: the box that holds it, how many lists it sits inside, and
-        // every place the caret could stand in it
+        // one token list as it was laid out:
+        // the box that holds it, how many lists it sits inside, and every place the caret could stand in it
         private sealed class Line
         {
             public MathBox Box { get; }
@@ -48,7 +53,8 @@ namespace FluentMath.Models.Layout
             return line == null ? null : NearestStop(line, x)?.Address;
         }
 
-        // the same walk, answering with where the caret would be drawn, as the CaretPlacement of the real one
+        // where a caret at the nearest place would be drawn, as the CaretPlacement of the real one
+        // (the same walk as NearestAddress, so the caret preview shows where a click lands)
         public static CaretPlacement? NearestCaret(MathBox root, double x, double y)
         {
             Line line = Target(root, ref x, ref y);
@@ -78,7 +84,7 @@ namespace FluentMath.Models.Layout
             List<Line> lines = new List<Line>();
             Collect(root, 0, lines);
 
-            // clamped into the root, so only the lines the point fell in stay in the running
+            // the point lies in the root, so only the lines it fell in stay in the running
             double nearest = double.MaxValue;
             foreach (Line line in lines)
             {
@@ -136,8 +142,8 @@ namespace FluentMath.Models.Layout
             }
         }
 
-        // a row with an end address is a token list the cursor can stand in; one without is a construction
-        // such as a power, with no position of its own
+        // a box as a line, with every place of the caret in it; null for a box that is no token list
+        // (a row with an EndAddress is a token list; one without is a construction such as a power)
         private static Line LineOf(MathBox box, int depth)
         {
             if (box is PlaceholderBox placeholder)
@@ -173,7 +179,9 @@ namespace FluentMath.Models.Layout
             return line;
         }
 
-        // how far the point lies outside this box, zero when it fell inside it
+        // how far the point lies outside this box, both directions added up:
+        // 3 left of it and 4 below it → 7
+        // inside it                   → 0
         private static double Misses(MathBox box, double x, double y)
         {
             double dx = x < box.X ? box.X - x : Math.Max(0, x - box.X - box.Width);

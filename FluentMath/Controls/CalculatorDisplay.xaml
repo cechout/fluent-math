@@ -8,24 +8,30 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <!--  two MathPanels  -->
-    <!--  the previous calculation over the formula being typed  -->
+    <!--  display:  -->
+    <!--
+        first row: calculation line
+        second row: input line
+    -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="2*" />
             <RowDefinition Height="3*" MinHeight="40" />
         </Grid.RowDefinitions>
 
+        <!--  calculation line  -->
         <controls:MathPanel
             x:Name="MathDisplay1"
             Grid.Row="0"
             Margin="4,4,4,0"
             Ink="{ThemeResource TextFillColorSecondaryBrush}" />
 
-        <!--  the input line, scrolling sideways once the formula is wider than the display  -->
+        <!--  input line:  -->
         <!--
-            (a transparent background, so the air beside a short formula takes the tap;
-            the panel keeps 4px free at the bottom for the scrollbar)
+            shows the formula while it is typed, then its result or the error text;
+            scrolls sideways once the formula is wider than the display
+            (a transparent background, so the empty room beside a short formula takes the tap)
+            (the panel keeps 4 px free at the bottom for the scroll bar)
         -->
         <ScrollViewer
             x:Name="InputScroller"

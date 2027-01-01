@@ -3,8 +3,9 @@ using System.Collections.Generic;
 
 namespace FluentMath.Models.Layout
 {
-    // the layout result for one piece of a formula; a width and the two reaches around the baseline, so a
-    // row lines up a fraction, a root and a digit on one baseline
+    // the layout result for one piece of a formula:
+    // a width and the two reaches around the baseline, so a row lines up a fraction, a root and a digit on one baseline
+    // (in px)
     public abstract class MathBox
     {
         // === measured ===
@@ -15,15 +16,10 @@ namespace FluentMath.Models.Layout
 
         public double Height => Ascent + Descent;
 
-        // how far this box rides above the baseline of its row; negative drops it (a logarithm base)
-        public double Raise { get; internal set; }
-
-        // space the row leaves in front of and behind this box
-        public double LeadingGap { get; internal set; }
-        public double TrailingGap { get; internal set; }
-
-        // the cursor address right in front of this box; null on a box that is no token, a drawn delimiter
-        public string CursorAddress { get; internal set; }
+        public double Raise { get; internal set; } // how far this box rides above the baseline of its row; negative drops it (a logarithm base)
+        public double LeadingGap { get; internal set; } // space the row leaves in front of this box
+        public double TrailingGap { get; internal set; } // space the row leaves behind this box
+        public string CursorAddress { get; internal set; } // the place of the caret right in front of this box; null on a box that is no token
 
 
         // === placed ===
@@ -36,7 +32,8 @@ namespace FluentMath.Models.Layout
         public double Top => Baseline - Ascent;
         public double Bottom => Baseline + Descent;
 
-        // takes the raise off the row baseline, so everything downstream reads Baseline and ignores Raise
+        // takes the raise off the row baseline, so everything downstream reads Baseline and ignores Raise:
+        // row baseline 20, raise 5 → Baseline 15, since y grows downward
         public virtual void Place(double x, double baseline)
         {
             X = x;
@@ -53,10 +50,12 @@ namespace FluentMath.Models.Layout
         public double FontSize { get; }
         public IReadOnlyList<MathToken> Tokens { get; }
 
-        // one cursor address per token, so a click between two digits lands between them
+        // one address per token, so a click between two digits lands between them:
+        // 12 → @0, @1
         public IReadOnlyList<string> TokenAddresses { get; internal set; }
 
-        // where each token begins in the run, measured, the same numbers the caret is placed at
+        // where each token begins in the run, measured, the same numbers the caret is placed at:
+        // 12 → 0, the width of the 1
         // (set together with the addresses)
         public IReadOnlyList<double> TokenOffsets { get; internal set; }
 
@@ -79,11 +78,11 @@ namespace FluentMath.Models.Layout
     {
         public IReadOnlyList<MathBox> Children { get; }
 
-        // the position after the last token, which no child stands in front of
+        // the place after the last token, which no child stands in front of:
+        // 12 → @2
+        // (null on a row that is no token list, as the row of a power)
         public string EndAddress { get; internal set; }
-
-        // the size of a caret in this row; (only on a row with an EndAddress)
-        public double FontSize { get; internal set; }
+        public double FontSize { get; internal set; } // the font size a caret in this row is sized by; only on a row with an EndAddress
 
         public RowBox(IReadOnlyList<MathBox> children)
         {
@@ -93,7 +92,8 @@ namespace FluentMath.Models.Layout
             {
                 Width += child.LeadingGap + child.Width + child.TrailingGap;
 
-                // a raised child reaches that much higher and hangs that much less low
+                // a raised child reaches that much higher and hangs that much less low:
+                // ascent 8, descent 2, raise 1 → 9 up, 1 down
                 Ascent = Math.Max(Ascent, child.Ascent + child.Raise);
                 Descent = Math.Max(Descent, child.Descent - child.Raise);
             }
@@ -130,7 +130,7 @@ namespace FluentMath.Models.Layout
         public MathBox Denominator { get; }
 
         public double BarThickness { get; }
-        public double BarAxis { get; }  // em above the baseline, to the centre of the bar
+        public double BarAxis { get; }  // above the baseline, to the centre of the bar
 
         private readonly double _numeratorGap;
         private readonly double _denominatorGap;
@@ -149,12 +149,14 @@ namespace FluentMath.Models.Layout
             double half = barThickness / 2;
 
             Width = Math.Max(numerator.Width, denominator.Width) + sidePadding * 2;
+
+            // up: the axis, half the bar, the gap, the numerator
+            // down: the gap and the denominator, less the room between the baseline and the lower edge of the bar
             Ascent = barAxis + half + numeratorGap + numerator.Height;
             Descent = denominatorGap + denominator.Height - (barAxis - half);
         }
 
-        // where the bar is drawn, once the box has been placed
-        public double BarTop => Baseline - BarAxis - BarThickness / 2;
+        public double BarTop => Baseline - BarAxis - BarThickness / 2; // where the bar is drawn, once the box has been placed
 
         public override void Place(double x, double baseline)
         {
@@ -163,8 +165,8 @@ namespace FluentMath.Models.Layout
             double half = BarThickness / 2;
             double centre = X + Width / 2;
 
-            // the numerator hangs above the bar by its own descent plus the gap, the denominator below it
-            // by its own ascent plus the gap
+            // the baseline of the numerator stands its own descent and the gap above the bar;
+            // the baseline of the denominator stands its own ascent and the gap below it
             Numerator.Place(centre - Numerator.Width / 2,
                 Baseline - BarAxis - half - _numeratorGap - Numerator.Descent);
 
@@ -174,8 +176,8 @@ namespace FluentMath.Models.Layout
     }
 
 
-    // a radical sign with an optional index, drawn rather than set from a glyph so it scales to whatever
-    // it encloses
+    // a radical sign with an optional index
+    // (drawn rather than set from a glyph, so it scales to whatever it encloses)
     public sealed class RootBox : MathBox
     {
         public MathBox Index { get; }  // null without an index
@@ -185,12 +187,9 @@ namespace FluentMath.Models.Layout
         public double RuleThickness { get; }   // the bar over the radicand
         public double HookThickness { get; }   // the sign in front of it
 
-        // how tall the sign itself is, which is less than Ascent whenever an index reaches higher
-        public double SignAscent { get; }
-
-        // how far below the baseline the tip of the sign reaches, which is less than Descent whenever the
-        // radicand reaches lower
-        public double SignDescent { get; }
+        // the reach of the sign alone, around the baseline
+        public double SignAscent { get; } // less than Ascent where the index or the box of the radicand reaches higher
+        public double SignDescent { get; } // less than Descent where the radicand reaches lower
 
         public double IndexWidth => Index?.Width ?? 0;
 
@@ -211,21 +210,20 @@ namespace FluentMath.Models.Layout
             SignAscent = radicand.Ascent + verticalGap + ruleThickness;
             SignDescent = signDescent;
 
-            // the bar runs the full width, over both pads
+            // the bar runs from the sign to the right edge, over both pads
             _leadingPad = leadingPad;
             Width = IndexWidth + hookWidth + leadingPad + radicand.Width + trailingPad;
             Descent = Math.Max(radicand.Descent, signDescent);
 
-            // at least as high as the radicand, though the bar is pulled down into the room above its
-            // digits; an index standing higher sets the height
+            // at least as high as the radicand, though the bar is pulled down into the room above its digits;
+            // an index standing higher sets the height
             double indexTop = index == null ? 0 : SignAscent * indexRaise + index.Height;
             Ascent = Math.Max(Math.Max(SignAscent, radicand.Ascent), indexTop);
 
             _indexRaise = indexRaise;
         }
 
-        // the bar over the radicand, once the box has been placed
-        public double RuleTop => Baseline - SignAscent;
+        public double RuleTop => Baseline - SignAscent; // the bar over the radicand, once the box has been placed
 
         public override void Place(double x, double baseline)
         {
@@ -237,7 +235,8 @@ namespace FluentMath.Models.Layout
     }
 
 
-    // boxes above each other rather than side by side: the bounds of Σ, Π and ∫ around their sign
+    // boxes above each other rather than side by side:
+    // the bounds of Σ and Π with the sign between them, and the two bounds of ∫ beside its sign
     // (the engine sets LeadingGap and Raise of each child; this box only adds them up)
     public sealed class StackBox : MathBox
     {
@@ -286,8 +285,7 @@ namespace FluentMath.Models.Layout
             Ascent = Math.Max(content.Ascent, content.Ascent + gap + barThickness);
         }
 
-        // where the bar is drawn, once the box has been placed
-        public double BarTop => Baseline - Content.Ascent - _gap - BarThickness;
+        public double BarTop => Baseline - Content.Ascent - _gap - BarThickness; // where the bar is drawn, once the box has been placed
 
         public override void Place(double x, double baseline)
         {
@@ -298,7 +296,7 @@ namespace FluentMath.Models.Layout
     }
 
 
-    // a bracket or a bar that takes its height from what it stands beside
+    // the shapes of a delimiter: ( ) | ⌊ ⌋ ⌈ ⌉
     public enum DelimiterKind
     {
         ParenthesisOpen,
@@ -310,6 +308,7 @@ namespace FluentMath.Models.Layout
         CeilingClose
     }
 
+    // a bracket or a bar that takes its height from what it stands beside
     public sealed class DelimiterBox : MathBox
     {
         public DelimiterKind Kind { get; }
@@ -340,12 +339,11 @@ namespace FluentMath.Models.Layout
         public double Side { get; }
         public double Thickness { get; }
 
-        // the caret size, like a row; a slot is a line with one position
-        public double FontSize { get; internal set; }
+        public double FontSize { get; internal set; } // the font size a caret in it is sized by, as on a row
 
         private readonly double _squareRaise;
 
-        // the reaches of the text that would fill the slot, so a fraction does not jump on the first digit
+        // takes the reaches of the text that would fill the slot, so a fraction does not jump on the first digit
         public PlaceholderBox(double side, double thickness, double squareRaise, TextMetrics strut)
         {
             Side = side;
