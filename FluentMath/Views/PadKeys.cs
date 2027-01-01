@@ -74,7 +74,9 @@ namespace FluentMath.Views
             }
         }
 
-        // the sign of a key; null for a button without a command or without a text to send
+        // the sign of a key; null for a button without a command or without a text to send:
+        // number key 7 → "7"
+        // equals key   → "="
         private string? SignOf(Button button)
         {
             if (button.Command == null) return null;

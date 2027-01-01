@@ -226,8 +226,7 @@ namespace FluentMath.Controls
         public string SpokenFormula { get; private set; } = "0";
         public string SpokenCalculation { get; private set; } = "";
 
-        // the token list the caret was in when last spoken; null on a result
-        private IReadOnlyList<MathToken>? _spokenCaret;
+        private IReadOnlyList<MathToken>? _spokenCaret; // the token list the caret was in when last spoken; null on a result
 
         protected override AutomationPeer OnCreateAutomationPeer() => new CalculatorDisplayAutomationPeer(this);
 

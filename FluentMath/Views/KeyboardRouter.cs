@@ -52,7 +52,7 @@ namespace FluentMath.Views
             bool inPage = IsForPage(focused);
 
             // Space presses a button only where the Tab key put the focus, never one a click left it on
-            // (a dead ^ that waits for the Space is lost with it; ^ followed by a digit still types both)
+            // (a dead ^ that waits for the Space is lost with it: ^ Space → nothing, ^ 2 → ^2)
             if (e.Key == VirtualKey.Space && !IsKeyboardFocused(focused))
             {
                 e.Handled = true;

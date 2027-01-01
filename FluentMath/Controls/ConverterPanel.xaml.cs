@@ -24,13 +24,11 @@ namespace FluentMath.Controls
     // - keypad: grows in on every way onto the page; its key labels shrink while it is short (see SmallKeyLabels)
     public sealed partial class ConverterPanel : UserControl
     {
-        // set by the page before the panel is loaded, since the bindings read it once
-        public ConverterViewModel ViewModel { get; set; } = null!;
+        public ConverterViewModel ViewModel { get; set; } = null!; // set by the page before the panel is loaded, since the bindings read it once
 
         public string Title { get; set; } = "";
 
-        // the keys of the keypad by their sign, so a key typed on the keyboard shows pressed on its key
-        private PadKeys? _keys;
+        private PadKeys? _keys; // the keys by their sign, so a key typed on the keyboard shows pressed on the page
 
         // --- row floors ---
         // in px

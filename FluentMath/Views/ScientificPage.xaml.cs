@@ -29,11 +29,8 @@ namespace FluentMath.Views
     {
         public CalculatorViewModel ViewModel { get; }
 
-        // the keys of the page by their sign, so a key typed on the keyboard shows pressed on its key
-        private readonly PadKeys _keys;
-
-        // the history pane or the history sheet, whichever the page width calls for
-        private readonly HistoryHost _history;
+        private readonly PadKeys _keys; // the keys by their sign, so a key typed on the keyboard shows pressed on the page
+        private readonly HistoryHost _history; // the history pane or the history sheet, whichever the page width calls for
 
         // --- display ---
         // in px
@@ -179,8 +176,7 @@ namespace FluentMath.Views
 
         // === panel bar ===
 
-        // the share of the visible panel bar one click on a chevron scrolls
-        private const double PanelScrollRatio = 0.7;
+        private const double PanelScrollRatio = 0.7; // the share of the visible panel bar one click on a chevron scrolls
 
         // panel bar: it is laid out for the first time
         private void PanelScroller_Loaded(object sender, RoutedEventArgs e)
@@ -239,13 +235,11 @@ namespace FluentMath.Views
 
         // --- panel bar fade ---
 
-        // in px; how far in from the edge the panel bar is back at full strength, chevron included
-        private const double PanelFadeWidth = 44;
+        private const double PanelFadeWidth = 44; // in px; from the edge to full strength, the chevron included
 
-        // the panel bar stays, the panel bar disappears
-        // (a mask reads only the alpha)
-        private static readonly Color MaskKeep = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
-        private static readonly Color MaskDrop = Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF);
+        // (a mask reads only the alpha of its color)
+        private static readonly Color MaskKeep = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF); // the panel bar shows at full strength
+        private static readonly Color MaskDrop = Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF); // the panel bar is gone
 
         // fades the panel bar out toward the window edge without painting over it, so the Mica still shows through:
         // - one visual surface captures the panel bar, a second one the gradient of PanelStripMask

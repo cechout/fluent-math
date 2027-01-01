@@ -20,11 +20,11 @@ namespace FluentMath.Views
     {
         // === fields ===
 
-        // the folder of the banners, one per release, named by its version with dashes for dots, e.g. "v2-4-0.png"
+        // the folder of the banners, one per release, named by its version with dashes for the dots:
+        // v2.4.0 → "v2-4-0.png"
         private static readonly string HeroFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "Releases");
 
-        // the version of the release; the banner needs it once the page has a width (see Page_Loaded)
-        private string _version = "";
+        private string _version = ""; // for the banner, which waits for the width of the page (see Page_Loaded)
 
         private int _heroPixelWidth; // the pixel width the banner was last rendered at
         private int _heroRender; // counts the renders, so a slow one never lands after a newer one
@@ -171,8 +171,8 @@ namespace FluentMath.Views
             ChangelogRow.Visibility = Visibility.Visible;
         }
 
-        // the text of the changelog link: the last part of its address, e.g. "v2.2.0...v2.3.0";
-        // the host when the address has no path
+        // the text of the changelog link; the last part of its address, or the host without a path:
+        // https://github.com/<owner>/<repo>/compare/v2.2.0...v2.3.0 → "v2.2.0...v2.3.0"
         private static string CompareLabel(Uri uri)
         {
             string last = uri.Segments.Length > 0 ? uri.Segments[^1].Trim('/') : "";

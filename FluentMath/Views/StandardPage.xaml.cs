@@ -21,11 +21,8 @@ namespace FluentMath.Views
     {
         public CalculatorViewModel ViewModel { get; }
 
-        // the keys of the keypad by their sign, so a key typed on the keyboard shows pressed on its key
-        private readonly PadKeys _keys;
-
-        // the history pane or the history sheet, whichever the page width calls for
-        private readonly HistoryHost _history;
+        private readonly PadKeys _keys; // the keys by their sign, so a key typed on the keyboard shows pressed on the page
+        private readonly HistoryHost _history; // the history pane or the history sheet, whichever the page width calls for
 
         // --- display ---
         // in px

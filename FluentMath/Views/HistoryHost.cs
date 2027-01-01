@@ -102,8 +102,7 @@ namespace FluentMath.Views
 
         // === public api ===
 
-        // false in compact mode, which shows no history
-        public bool IsAvailable => !_isCompact;
+        public bool IsAvailable => !_isCompact; // false in compact mode, which shows no history
 
         // opens or closes the history
         public void Toggle()

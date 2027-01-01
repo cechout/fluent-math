@@ -155,8 +155,7 @@ namespace FluentMath
             if (inactive) Keyboard.ReleaseHeld(); // releases a held key, whose key up goes to the other window
         }
 
-        // the page whose history divider the title bar divider continues
-        private object? _titleBarDividerOwner;
+        private object? _titleBarDividerOwner; // the page whose history divider the title bar divider continues
 
         // title bar divider:
         // shows it at x in the window; null hides it

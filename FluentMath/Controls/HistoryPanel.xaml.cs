@@ -25,11 +25,8 @@ namespace FluentMath.Controls
 
         private CalculatorViewModel? _viewModel;
 
-        // the right click menu, one for all history entries; it reads its history entry from the item it opens on
-        private readonly MenuFlyout _entryMenu;
-
-        // the result of a history entry was typed in; HistoryHost closes the history sheet then
-        public event EventHandler? EntryRecalled;
+        private readonly MenuFlyout _entryMenu; // the right click menu, one for all; its history entry is the item it opens on
+        public event EventHandler? EntryRecalled; // a result was typed in from the history list; HistoryHost closes the history sheet
 
 
         // === constructor ===

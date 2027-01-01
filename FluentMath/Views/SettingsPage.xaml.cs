@@ -30,8 +30,7 @@ namespace FluentMath.Views
     // not cached, so it is built again on every way onto it
     public sealed partial class SettingsPage : Page
     {
-        // the constructor fills the controls; their change handlers write nothing until it is done
-        private bool _isLoading = true;
+        private bool _isLoading = true; // the constructor fills the controls; no change handler saves yet
 
         // --- text icons ---
         // sizes in px
