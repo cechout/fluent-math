@@ -247,7 +247,7 @@ namespace FluentMath.Tests
         [InlineData(1.5)]
         [InlineData(1e20)]
         [InlineData(1e-20)]
-        public void WhereverToLatexWritesAFractionOrAPowerToTokensBuildsOne(double value)
+        public void WhereverToLatexWritesAPowerToTokensBuildsOne(double value)
         {
             string latex = ResultFormatter.ToLatex(value);
             List<MathToken> tokens = ResultFormatter.ToTokens(value);

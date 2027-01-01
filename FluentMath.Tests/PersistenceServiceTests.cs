@@ -295,7 +295,8 @@ namespace FluentMath.Tests
 
         // === reset ===
 
-        private PersistenceService ServiceWithAllThreeFiles()
+        // the settings, the window states and the page states; the history has tests of its own
+        private PersistenceService ServiceWithTheThreeStateFiles()
         {
             var service = new PersistenceService(_folder);
             service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Dark" });
@@ -308,7 +309,7 @@ namespace FluentMath.Tests
         [Fact]
         public void ResettingTheSettingsLeavesTheWindowAndPageStatesAlone()
         {
-            ServiceWithAllThreeFiles().ResetSettings();
+            ServiceWithTheThreeStateFiles().ResetSettings();
 
             Assert.False(File.Exists(FilePath(PersistenceService.SettingsFileName)));
             Assert.True(File.Exists(FilePath(PersistenceService.WindowStateFileName)));
@@ -318,7 +319,7 @@ namespace FluentMath.Tests
         [Fact]
         public void ResettingTheWindowAndPageStatesLeavesTheSettingsAlone()
         {
-            ServiceWithAllThreeFiles().ResetWindowAndPageStates();
+            ServiceWithTheThreeStateFiles().ResetWindowAndPageStates();
 
             Assert.True(File.Exists(FilePath(PersistenceService.SettingsFileName)));
             Assert.False(File.Exists(FilePath(PersistenceService.WindowStateFileName)));
@@ -341,7 +342,7 @@ namespace FluentMath.Tests
         [Fact]
         public void NothingIsWrittenAfterAReset()
         {
-            PersistenceService service = ServiceWithAllThreeFiles();
+            PersistenceService service = ServiceWithTheThreeStateFiles();
             service.ResetAll();
 
             service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Light" });
@@ -359,7 +360,7 @@ namespace FluentMath.Tests
         [Fact]
         public void AnExportedBackupImportsBackOverChangedState()
         {
-            ServiceWithAllThreeFiles().ExportBackup(ZipPath);
+            ServiceWithTheThreeStateFiles().ExportBackup(ZipPath);
 
             var changed = new PersistenceService(_folder);
             changed.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Light" });
@@ -403,7 +404,7 @@ namespace FluentMath.Tests
         [Fact]
         public void NothingIsWrittenAfterAnImport()
         {
-            ServiceWithAllThreeFiles().ExportBackup(ZipPath);
+            ServiceWithTheThreeStateFiles().ExportBackup(ZipPath);
 
             var service = new PersistenceService(_folder);
             Assert.True(service.ImportBackup(ZipPath));
@@ -420,7 +421,7 @@ namespace FluentMath.Tests
         [InlineData(PersistenceService.SettingsFileName, "{ \"AngleMode\": \"Turns\" }")]
         public void ABackupWithAnUnknownOrBrokenEntryChangesNothing(string entryName, string content)
         {
-            ServiceWithAllThreeFiles();
+            ServiceWithTheThreeStateFiles();
             using (ZipArchive zip = ZipFile.Open(ZipPath, ZipArchiveMode.Create))
             {
                 using var writer = new StreamWriter(zip.CreateEntry(entryName).Open());
@@ -437,7 +438,7 @@ namespace FluentMath.Tests
         [Fact]
         public void TheRatesAreKeptButNeitherBackedUpNorReset()
         {
-            PersistenceService service = ServiceWithAllThreeFiles();
+            PersistenceService service = ServiceWithTheThreeStateFiles();
             service.SaveRates(new RateTable { Rates = { ["EUR"] = 1, ["USD"] = 1.0842 } });
 
             service.ExportBackup(ZipPath);
@@ -454,7 +455,7 @@ namespace FluentMath.Tests
         [Fact]
         public void AFileThatIsNotAZipChangesNothing()
         {
-            ServiceWithAllThreeFiles();
+            ServiceWithTheThreeStateFiles();
             File.WriteAllText(ZipPath, "not a zip");
 
             var service = new PersistenceService(_folder);

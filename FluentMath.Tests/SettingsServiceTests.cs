@@ -1,4 +1,5 @@
 using FluentMath.Models;
+using FluentMath.Models.Converters;
 using FluentMath.Persistence.Models;
 using FluentMath.Persistence.Services;
 using Xunit;
@@ -27,6 +28,10 @@ namespace FluentMath.Tests
             Assert.Equal(setup.UsePrefixes, data.UsePrefixes);
             Assert.Equal(setup.GroupDigits, data.GroupDigits);
             Assert.Equal(setup.DecimalMark, data.DecimalMark);
+
+            var converter = new ConverterSettings();
+            Assert.Equal(converter.CurrencyDecimals, data.CurrencyDecimals);
+            Assert.Equal(converter.UnitDecimals, data.UnitDecimals);
         }
 
         [Fact]
@@ -44,7 +49,9 @@ namespace FluentMath.Tests
                 NumberDigits = 6,
                 UsePrefixes = true,
                 GroupDigits = true,
-                DecimalMark = DecimalMark.Dot
+                DecimalMark = DecimalMark.Dot,
+                CurrencyDecimals = 3,
+                UnitDecimals = 7
             };
 
             Service.LoadFromData(data);
@@ -55,6 +62,8 @@ namespace FluentMath.Tests
             Assert.Equal(NumberNotation.Sci, Service.Calculator.NumberFormat.Notation);
             Assert.Equal(6, Service.Calculator.NumberFormat.Digits);
             Assert.Equal(DecimalMark.Dot, Service.Calculator.DecimalMark);
+            Assert.Equal(3, Service.Converter.CurrencyDecimals);
+            Assert.Equal(7, Service.Converter.UnitDecimals);
 
             AppSettingsData back = Service.ToData();
 
@@ -69,6 +78,19 @@ namespace FluentMath.Tests
             Assert.Equal(data.UsePrefixes, back.UsePrefixes);
             Assert.Equal(data.GroupDigits, back.GroupDigits);
             Assert.Equal(data.DecimalMark, back.DecimalMark);
+            Assert.Equal(data.CurrencyDecimals, back.CurrencyDecimals);
+            Assert.Equal(data.UnitDecimals, back.UnitDecimals);
+        }
+
+        [Theory]
+        [InlineData(99, 6, 10)] // above both ranges
+        [InlineData(-1, 0, 0)]  // below them
+        public void ConverterDecimalsOutOfRangeAreClampedToIt(int saved, int currency, int unit)
+        {
+            Service.LoadFromData(new AppSettingsData { CurrencyDecimals = saved, UnitDecimals = saved });
+
+            Assert.Equal(currency, Service.Converter.CurrencyDecimals);
+            Assert.Equal(unit, Service.Converter.UnitDecimals);
         }
 
         [Theory]

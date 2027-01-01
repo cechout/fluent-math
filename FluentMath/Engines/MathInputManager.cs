@@ -27,8 +27,7 @@ namespace FluentMath.Engines
 
         private readonly ScopeContext _rootContext; // the outermost scope; ResetToRoot and Clear push this instance again
 
-        private List<MathToken> CurrentScope => _scopeStack.Peek().Tokens; // the token list being written into
-        private ScopeContext CurrentContext => _scopeStack.Peek(); // that list with its role and its caret
+        private ScopeContext CurrentContext => _scopeStack.Peek(); // the token list being written into, with its role and its caret
 
 
         // === constructor ===
@@ -40,7 +39,7 @@ namespace FluentMath.Engines
         }
 
         // takes the caret out of every slot to the end of the formula; the formula stays as typed
-        public void ResetToRoot()
+        private void ResetToRoot()
         {
             _scopeStack.Clear();
             _scopeStack.Push(_rootContext);

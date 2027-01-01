@@ -12,18 +12,6 @@ namespace FluentMath.Tests
     // every press has to move it to another spot on screen
     public class CursorWalkTests
     {
-        // a measurer without a font: every character as wide as the font size,
-        // three quarters of it above the baseline and one quarter below;
-        // every expected number is a short multiplication that way:
-        // "12" at 10 px → width 2 × 10 = 20, ascent 7.5, descent 2.5
-        private sealed class FakeMeasurer : ITextMeasurer
-        {
-            public TextMetrics Measure(string text, double fontSizePx)
-            {
-                return new TextMetrics(text.Length * fontSizePx, fontSizePx * 0.75, fontSizePx * 0.25);
-            }
-        }
-
         private const double FontSize = 10;
 
         // where the caret of the manager is drawn
@@ -67,7 +55,7 @@ namespace FluentMath.Tests
         [Theory]
         [InlineData("2", "pow", "3")]                  // a power, whose base begins where the token does
         [InlineData("3", "*", "10", "pow", "5")]       // the same inside a formula
-        [InlineData("1", "frac", "2", "down", "3")]
+        [InlineData("1", "frac", "2", "right", "3")]
         [InlineData("sqrt", "9")]
         [InlineData("root", "3", "right", "8")]
         [InlineData("logb", "2", "right", "8")]

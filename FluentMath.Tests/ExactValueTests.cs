@@ -58,11 +58,11 @@ namespace FluentMath.Tests
         }
 
         // each side is cut to its leading bits before it becomes a double:
-        // (3×10³⁰⁰+1)/10³⁰⁰ → 3
+        // (3×10⁴⁰⁰+1)/10⁴⁰⁰ → 3, although a double ends near 1.8×10³⁰⁸
         [Fact]
         public void ReadsAFractionOfTwoHugeNumbersAsADouble()
         {
-            BigInteger large = BigInteger.Pow(10, 300);
+            BigInteger large = BigInteger.Pow(10, 400);
             Rational value = new Rational(large * 3 + 1, large);
 
             Assert.Equal(3, value.ToDouble(), 12);

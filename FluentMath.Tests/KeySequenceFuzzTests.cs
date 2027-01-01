@@ -13,7 +13,7 @@ namespace FluentMath.Tests
     // - the input line always holds something
     // - every address written into the LaTeX can be handed back
     // (a fixed seed, so a failure comes back on the next run)
-    // (most of the asserts print the sequence, a throw does not)
+    // (every failure prints the sequence, a throw included)
     public class KeySequenceFuzzTests
     {
         private const int Seed = 20260920;
@@ -31,16 +31,16 @@ namespace FluentMath.Tests
                 string[] keys = NextSequence(random, Keys.All);
                 string trail = string.Join(" ", keys);
 
-                MathInputManager manager = Keys.Press(keys);
+                MathInputManager manager = Traced(trail, () => Keys.Press(keys));
 
                 string latex = manager.GetLatexString(withCursor: true, withAddresses: true);
                 Assert.False(string.IsNullOrEmpty(latex), trail);
-                Assert.Equal(CountOf(latex, '{'), CountOf(latex, '}'));
+                Assert.True(CountOf(latex, '{') == CountOf(latex, '}'), trail);
 
                 // the same formula without a caret and without addresses
                 Assert.False(string.IsNullOrEmpty(manager.GetLatexString(withCursor: false)), trail);
 
-                EvaluationResult result = new MathEvaluator().Evaluate(manager.RootTokens);
+                EvaluationResult result = Traced(trail, () => new MathEvaluator().Evaluate(manager.RootTokens));
                 if (result.IsSuccess)
                 {
                     Assert.False(double.IsNaN(result.Value), trail);
@@ -49,7 +49,7 @@ namespace FluentMath.Tests
                 }
                 else
                 {
-                    Assert.NotEqual(EvaluationError.None, result.Error);
+                    Assert.True(result.Error != EvaluationError.None, trail);
                 }
 
                 addressesChecked += AssertEveryAddressResolves(manager, latex, trail);
@@ -85,12 +85,30 @@ namespace FluentMath.Tests
             {
                 string[] keys = NextSequence(random, vocabulary.ToArray());
 
-                var viewModel = new CalculatorViewModel();
-                CalculatorViewModelTests.Press(viewModel, keys);
-
                 string trail = string.Join(" ", keys);
+
+                var viewModel = new CalculatorViewModel();
+                Traced(trail, () =>
+                {
+                    CalculatorViewModelTests.Press(viewModel, keys);
+                    return true;
+                });
+
                 Assert.False(string.IsNullOrEmpty(viewModel.InputAndResultText), trail);
-                Assert.NotNull(viewModel.CalculationText);
+                Assert.True(viewModel.CalculationText != null, trail);
+            }
+        }
+
+        // runs a step and puts the key sequence in front of whatever it throws
+        private static T Traced<T>(string trail, Func<T> step)
+        {
+            try
+            {
+                return step();
+            }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException("threw after: " + trail, exception);
             }
         }
 

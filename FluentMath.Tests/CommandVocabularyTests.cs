@@ -180,8 +180,8 @@ namespace FluentMath.Tests
             PressOn(key);                                    // empty input
             PressOn(key, "5");                               // a plain number
             PressOn(key, "1", "+", "1", "=");                // a shown result
-            PressOn(key, "3", "frac");                       // 3 and the letters f, r, a and c, each typed as a digit
-            PressOn(key, "3", "frac", "=");                  // the Syntax ERROR of those letters on screen
+            PressOn(key, "3", "cmd_frac");                   // an empty denominator
+            PressOn(key, "3", "cmd_frac", "=");              // the Syntax ERROR of it on screen
             PressOn(key, "cmd_sqrt");                        // inside an empty radicand
             PressOn(key, "2", "cmd_exp", "5");               // inside a scientific exponent
             PressOn(key, "1", "cmd_frac", "2", "cmd_nav_up"); // inside a numerator

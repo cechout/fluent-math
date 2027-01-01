@@ -95,13 +95,12 @@ namespace FluentMath.Tests
             Assert.False(ResultFormatter.TryPrimeFactors(1e12, out _));
         }
 
-        // a product of doubles that comes out whole has prime factors:
-        // 0.1×30 → 3
-        // (0.1×30 is exactly 3 as a double, so the rounding to twelve digits has nothing to do here)
+        // judged on the twelve digits the display shows, so noise behind them does not count:
+        // 3.0000000000000004 → 3
         [Fact]
         public void JudgesTheNumberTheDisplayShows()
         {
-            Assert.True(ResultFormatter.TryPrimeFactors(0.1 * 30, out var factors));
+            Assert.True(ResultFormatter.TryPrimeFactors(Math.BitIncrement(3.0), out var factors));
             Assert.Equal(new (long, int)[] { (3, 1) }, factors);
         }
 
@@ -423,8 +422,8 @@ namespace FluentMath.Tests
         [Fact]
         public void HandsBackTheNumberItWrote()
         {
-            Assert.Equal(1230, ResultFormatter.RoundToFormat(1234, new NumberFormat(NumberNotation.Sci, 3)));
-            Assert.Equal(1.23e15, ResultFormatter.RoundToFormat(1.234e15, new NumberFormat(NumberNotation.Fix, 2)));
+            Assert.Equal(1230, ResultFormatter.Write(1234, new NumberFormat(NumberNotation.Sci, 3)).Value);
+            Assert.Equal(1.23e15, ResultFormatter.Write(1.234e15, new NumberFormat(NumberNotation.Fix, 2)).Value);
         }
 
 

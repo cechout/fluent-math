@@ -449,7 +449,7 @@ namespace FluentMath.Models
     // 10³ → {10}^{3}
     public class PowerToken : MathToken
     {
-        public List<MathToken> BaseTokens { get; set; } = new List<MathToken>();
+        public List<MathToken> BaseTokens { get; } = new List<MathToken>();
         public List<MathToken> ExponentTokens { get; } = new List<MathToken>();
 
         public PowerToken() : base(TokenType.Power) { }
