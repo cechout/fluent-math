@@ -54,6 +54,8 @@ namespace FluentMath.Persistence.Services
 
                 // creates the Persistence folder at once, which doubles as the write check:
                 // in a zip unpacked somewhere read only it throws, where every later save would be lost silently
+                // (a folder that is there already passes even when it is read only: its settings still load,
+                // where %LocalAppData% would show the app without them)
                 string portableFolder = Path.Combine(appFolder, PortableFolderName);
                 Directory.CreateDirectory(portableFolder);
                 return portableFolder;

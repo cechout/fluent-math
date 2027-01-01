@@ -15,6 +15,7 @@ namespace FluentMath.Persistence.Services
     //
     // - load: a missing or broken file gives the defaults
     // - save: debounced per file; the rates are written at once
+    // - locked file: waited for briefly; one that could not be read is not overwritten in this run
     // - quarantine: a file that does not parse is moved aside
     // - backup: exports and imports the files as one zip
     // - reset: deletes the files of one group
@@ -42,6 +43,12 @@ namespace FluentMath.Persistence.Services
         // a save waits until no further change came for this long,
         // so rapid changes (a window drag above all) are written once
         private const int DebounceMs = 1000;
+
+        // a file another program holds open (a backup, a virus scanner) is tried again for a moment:
+        // 5 attempts, 100 ms apart → 400 ms at most
+        // (first cut)
+        private const int FileAttempts = 5;
+        private const int FileRetryMs = 100;
 
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
@@ -97,10 +104,10 @@ namespace FluentMath.Persistence.Services
 
         // --- load ---
         // a missing or broken file gives the defaults
-        public AppSettingsData LoadSettings() => LoadFile<AppSettingsData>(_settings.Path) ?? new AppSettingsData();
-        public Dictionary<string, WindowState> LoadWindowStates() => LoadFile<Dictionary<string, WindowState>>(_windowStates.Path) ?? new Dictionary<string, WindowState>();
-        public PageStateData LoadPageState() => LoadFile<PageStateData>(_pageState.Path) ?? new PageStateData();
-        public HistoryData LoadHistory() => LoadFile<HistoryData>(_history.Path) ?? new HistoryData();
+        public AppSettingsData LoadSettings() => LoadFile<AppSettingsData>(_settings) ?? new AppSettingsData();
+        public Dictionary<string, WindowState> LoadWindowStates() => LoadFile<Dictionary<string, WindowState>>(_windowStates) ?? new Dictionary<string, WindowState>();
+        public PageStateData LoadPageState() => LoadFile<PageStateData>(_pageState) ?? new PageStateData();
+        public HistoryData LoadHistory() => LoadFile<HistoryData>(_history) ?? new HistoryData();
 
         // --- debounced save ---
         // the data is serialized at once, so a later change to the data cannot reach this write
@@ -126,7 +133,7 @@ namespace FluentMath.Persistence.Services
         // the saved rates; null without a file or with an empty table
         public RateTable? LoadRates()
         {
-            RateTable? rates = LoadFile<RateTable>(_ratesPath);
+            RateTable? rates = LoadFile<RateTable>(_ratesPath, out _);
             return rates?.Rates?.Count > 0 ? rates : null;
         }
 
@@ -286,6 +293,10 @@ namespace FluentMath.Persistence.Services
             public string Path { get; }
             public Timer? Timer { get; set; }
             public string? Json { get; set; }
+
+            // the file is there but could not be read, so the app runs on the defaults of its area;
+            // a save would replace the good file with them
+            public bool IsUnread { get; set; }
         }
 
         // serializes data and starts the debounce of file again; a json still waiting is replaced
@@ -295,7 +306,7 @@ namespace FluentMath.Persistence.Services
 
             lock (_gate)
             {
-                if (_isSuspended) return;
+                if (_isSuspended || file.IsUnread) return;
 
                 file.Json = json;
                 file.Timer?.Dispose();
@@ -303,7 +314,8 @@ namespace FluentMath.Persistence.Services
             }
         }
 
-        // writes the pending json of file, if there is one
+        // writes the pending json of file, if there is one;
+        // a json that could not be written stays pending for the next flush, after the next change or on exit
         //
         // the write itself stays inside the lock, so an older json can never land after a newer one
         private void Flush(PendingFile file)
@@ -315,37 +327,71 @@ namespace FluentMath.Persistence.Services
 
                 if (file.Json == null) return;
 
-                WriteFile(file.Path, file.Json);
-                file.Json = null;
+                if (WriteFile(file.Path, file.Json)) file.Json = null;
             }
         }
 
-        // writes json through a temp file, so a crash mid write leaves the last good file and not half a file
-        private void WriteFile(string path, string json)
+        // writes json through a temp file, so a crash mid write leaves the last good file and not half a file;
+        // false when it could not be written
+        private bool WriteFile(string path, string json)
         {
             try
             {
                 Directory.CreateDirectory(_rootFolder);
 
                 string temp = path + ".tmp";
-                File.WriteAllText(temp, json);
-                File.Move(temp, path, overwrite: true);
+                Retry(() =>
+                {
+                    File.WriteAllText(temp, json);
+                    File.Move(temp, path, overwrite: true);
+                    return true;
+                });
+                return true;
             }
             catch
             {
                 // best effort; a failed save never takes the app down
+                return false;
             }
         }
 
-        // the content of a file; null when the file is missing, broken or cannot be read
-        // (a broken file goes to the quarantine)
-        private T? LoadFile<T>(string path) where T : class
+        // runs a file access up to FileAttempts times while another program holds the file;
+        // the last failure is thrown
+        // (Windows reports a move onto an open file as a denied access, not as a sharing violation)
+        private static T Retry<T>(Func<T> access)
         {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return access();
+                }
+                catch (Exception ex) when (attempt < FileAttempts && ex is (IOException or UnauthorizedAccessException))
+                {
+                    Thread.Sleep(FileRetryMs);
+                }
+            }
+        }
+
+        // the content of a file, which also notes whether a save may replace the file (see IsUnread)
+        private T? LoadFile<T>(PendingFile file) where T : class
+        {
+            T? data = LoadFile<T>(file.Path, out bool isUnread);
+            file.IsUnread = isUnread;
+            return data;
+        }
+
+        // the content of a file; null when the file is missing, broken or cannot be read
+        // (a broken file goes to the quarantine; isUnread is set only for one that cannot be read)
+        private T? LoadFile<T>(string path, out bool isUnread) where T : class
+        {
+            isUnread = false;
+
             try
             {
                 if (!File.Exists(path)) return null;
 
-                return JsonSerializer.Deserialize<T>(File.ReadAllText(path), JsonOptions);
+                return JsonSerializer.Deserialize<T>(Retry(() => File.ReadAllText(path)), JsonOptions);
             }
             catch (JsonException)
             {
@@ -354,7 +400,8 @@ namespace FluentMath.Persistence.Services
             }
             catch
             {
-                // the file cannot be read right now (a lock, for instance) and stays where it is
+                // the file cannot be read right now (a lock, for instance) and stays as it is
+                isUnread = true;
                 return null;
             }
         }

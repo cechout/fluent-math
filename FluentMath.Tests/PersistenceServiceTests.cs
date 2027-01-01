@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Threading;
 using FluentMath.Models;
 using FluentMath.Persistence.Models;
 using FluentMath.Persistence.Services;
@@ -256,6 +257,125 @@ namespace FluentMath.Tests
 
             Assert.Empty(Directory.GetFiles(_folder, "*.tmp"));
             Assert.Equal(3, Directory.GetFiles(_folder, "*.json").Length);
+        }
+
+
+        // === locked files ===
+
+        // a file another program holds open, as a backup or a virus scanner does
+        private FileStream Lock(string name) => new FileStream(FilePath(name), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        private void WriteSettings(string theme)
+        {
+            var service = new PersistenceService(_folder);
+            service.SaveSettingsDebounced(new AppSettingsData { AppTheme = theme });
+            service.FlushAll();
+        }
+
+        private string ThemeOnDisk() => new PersistenceService(_folder).LoadSettings().AppTheme;
+
+        // the app then runs on the defaults, which must not replace what the file holds
+        [Fact]
+        public void AFileThatCouldNotBeReadIsNotOverwritten()
+        {
+            WriteSettings("Dark");
+            var service = new PersistenceService(_folder);
+
+            using (Lock(PersistenceService.SettingsFileName))
+            {
+                Assert.Equal("Default", service.LoadSettings().AppTheme);
+            }
+
+            service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Light" });
+            service.SavePageStateDebounced(new PageStateData { ScientificDisplayHeight = 100 });
+            service.FlushAll();
+
+            Assert.Equal("Dark", ThemeOnDisk());
+            Assert.Equal(100, new PersistenceService(_folder).LoadPageState().ScientificDisplayHeight); // the other files still save
+            Assert.False(Directory.Exists(QuarantineFolder));
+        }
+
+        [Fact]
+        public void AFileReadOnASecondLoadSavesAgain()
+        {
+            WriteSettings("Dark");
+            var service = new PersistenceService(_folder);
+
+            using (Lock(PersistenceService.SettingsFileName)) service.LoadSettings();
+            Assert.Equal("Dark", service.LoadSettings().AppTheme);
+
+            service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Light" });
+            service.FlushAll();
+
+            Assert.Equal("Light", ThemeOnDisk());
+        }
+
+        [Fact]
+        public void AShortLockIsWaitedFor()
+        {
+            WriteSettings("Dark");
+
+            FileStream held = Lock(PersistenceService.SettingsFileName);
+            using var release = new Timer(_ => held.Dispose(), null, 120, Timeout.Infinite);
+
+            Assert.Equal("Dark", ThemeOnDisk());
+        }
+
+        [Fact]
+        public void AFileThatCouldNotBeReadIsStillReset()
+        {
+            WriteSettings("Dark");
+            var service = new PersistenceService(_folder);
+            using (Lock(PersistenceService.SettingsFileName)) service.LoadSettings();
+
+            service.ResetSettings();
+
+            Assert.False(File.Exists(FilePath(PersistenceService.SettingsFileName)));
+        }
+
+        // a save that fails waits for the next flush, which comes with the next change or on exit
+        [Fact]
+        public void AFailedSaveIsWrittenByTheNextFlush()
+        {
+            WriteSettings("Dark");
+            var service = new PersistenceService(_folder);
+            service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Light" });
+
+            using (Lock(PersistenceService.SettingsFileName)) service.FlushAll();
+            Assert.Equal("Dark", ThemeOnDisk());
+
+            service.FlushAll();
+            Assert.Equal("Light", ThemeOnDisk());
+        }
+
+        [Fact]
+        public void AFailedSaveNeverReplacesANewerOne()
+        {
+            WriteSettings("Dark");
+            var service = new PersistenceService(_folder);
+            service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Light" });
+            using (Lock(PersistenceService.SettingsFileName)) service.FlushAll();
+
+            service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Default" });
+            service.FlushAll();
+            service.FlushAll();
+
+            Assert.Equal("Default", ThemeOnDisk());
+        }
+
+        // the last flush of a run has no later one, so it waits for a short lock as well
+        [Fact]
+        public void AFlushWaitsForAShortLock()
+        {
+            WriteSettings("Dark");
+            var service = new PersistenceService(_folder);
+            service.SaveSettingsDebounced(new AppSettingsData { AppTheme = "Light" });
+
+            FileStream held = Lock(PersistenceService.SettingsFileName);
+            using var release = new Timer(_ => held.Dispose(), null, 120, Timeout.Infinite);
+            service.FlushAll();
+
+            Assert.Equal("Light", ThemeOnDisk());
         }
 
 
